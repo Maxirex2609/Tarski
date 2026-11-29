@@ -6,14 +6,15 @@ CFLAGS_ASAN         := $(CFLAGS_COMMON) -g3 -O1 -fsanitize=address,undefined -fn
 CFLAGS_TEST_RELEASE := $(CFLAGS_COMMON) -O3
 CFLAGS_RELEASE      := $(CFLAGS_COMMON) -O3 -DNDEBUG
 
-BUILD_DIR     := build
-CORE_SRCS     := core/arena.c core/intern.c core/sha256.c
-NDJSON_SRCS   := decompiler/ndjson_stream.c
-DAG_SRCS      := $(CORE_SRCS) $(NDJSON_SRCS) decompiler/dag.c
-GAUNTLET_SRCS := core/sha256.c gauntlet/runner.c
-REGISTRY_SRCS := $(DAG_SRCS) registry/spec_registry.c
-LEDGER_SRCS   := $(REGISTRY_SRCS) gauntlet/runner.c ledger/receipt.c ledger/html_report.c
-ALL_SRCS      := $(LEDGER_SRCS) main.c
+BUILD_DIR      := build
+CORE_SRCS      := core/arena.c core/intern.c core/sha256.c
+NDJSON_SRCS    := decompiler/ndjson_stream.c
+DAG_SRCS       := $(CORE_SRCS) $(NDJSON_SRCS) decompiler/dag.c
+GAUNTLET_SRCS  := core/sha256.c gauntlet/runner.c
+REGISTRY_SRCS  := $(DAG_SRCS) registry/spec_registry.c
+PREFLIGHT_SRCS := preflight/fuzzer.c
+LEDGER_SRCS    := $(REGISTRY_SRCS) gauntlet/runner.c ledger/receipt.c ledger/html_report.c
+ALL_SRCS       := $(LEDGER_SRCS) $(PREFLIGHT_SRCS) main.c
 
 .PHONY: all debug asan release clean
 
@@ -28,6 +29,7 @@ debug: $(BUILD_DIR)
 	$(CC) $(CFLAGS_DEBUG) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_DEBUG) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_DEBUG) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
+	$(CC) $(CFLAGS_DEBUG) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_DEBUG) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
 	$(CC) $(CFLAGS_DEBUG) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
@@ -35,6 +37,7 @@ debug: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_registry
+	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
 
 asan: $(BUILD_DIR)
@@ -43,6 +46,7 @@ asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_ASAN) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_ASAN) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
+	$(CC) $(CFLAGS_ASAN) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_ASAN) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
 	$(CC) $(CFLAGS_ASAN) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
@@ -50,6 +54,7 @@ asan: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_registry
+	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
 
 release: $(BUILD_DIR)
@@ -58,6 +63,7 @@ release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_TEST_RELEASE) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_TEST_RELEASE) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_TEST_RELEASE) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
+	$(CC) $(CFLAGS_TEST_RELEASE) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_TEST_RELEASE) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
 	$(CC) $(CFLAGS_RELEASE) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
@@ -65,6 +71,7 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_registry
+	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
 
 clean:

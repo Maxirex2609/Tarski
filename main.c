@@ -2,6 +2,7 @@
 #include "gauntlet/runner.h"
 #include "ledger/html_report.h"
 #include "ledger/receipt.h"
+#include "preflight/fuzzer.h"
 #include "registry/spec_registry.h"
 
 #include <stdbool.h>
@@ -12,10 +13,11 @@
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v0.2 — Zero-Trust Lean 4 Verification & Proof Decompiler\n\n"
+        "TARSKI v0.2 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
-        "  %s audit <repo_path> --target <TheoremName> [options]\n\n"
-        "Options:\n"
+        "  %s audit <repo_path> --target <TheoremName> [options]\n"
+        "  %s preflight --builtin <name> [--iters <N>] [--seed <S>]\n\n"
+        "Audit Options:\n"
         "  --target <name>     Fully-qualified Lean theorem name (required)\n"
         "  --module <name>     Lean module to export/check (default: inferred from --target)\n"
         "  --export <path>     Path to lean4export NDJSON file (default: <repo>/.tarski_export.ndjson)\n"
@@ -23,9 +25,10 @@ static void print_usage(const char *prog) {
         "  --skip-build        Skip `lake build` and `lean4export` (audit existing --export file)\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
-        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n"
-        "  -h, --help          Show this help message\n",
-        prog);
+        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n\n"
+        "Pre-Flight Builtins:\n"
+        "  double_add, cheated_double, broken_mod_dist, fermat_cube\n",
+        prog, prog);
 }
 
 static void print_node_list(const char *label, const TarskiDag *dag, const uint32_t *nodes, uint32_t count) {
@@ -43,14 +46,78 @@ static void print_node_list(const char *label, const TarskiDag *dag, const uint3
     printf("\n");
 }
 
+static int run_preflight_cli(int argc, char **argv) {
+    const char *builtin = NULL;
+    uint64_t iters = 1000000u;
+    uint64_t seed = 0u;
+
+    for (int i = 2; i < argc; ++i) {
+        if (strcmp(argv[i], "--builtin") == 0 && i + 1 < argc) {
+            builtin = argv[++i];
+        } else if (strcmp(argv[i], "--iters") == 0 && i + 1 < argc) {
+            iters = strtoull(argv[++i], NULL, 10);
+        } else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) {
+            seed = strtoull(argv[++i], NULL, 10);
+        } else {
+            fprintf(stderr, "error: unknown or incomplete preflight option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
+
+    if (!builtin) {
+        fprintf(stderr, "error: --builtin <name> is required (e.g., double_add, cheated_double, broken_mod_dist)\n");
+        return 1;
+    }
+
+    uint32_t arity = 0u;
+    int64_t mn = 0, mx = 0;
+    TarskiPredicateFn pred = tarski_preflight_find_builtin(builtin, &arity, &mn, &mx);
+    if (!pred) {
+        fprintf(stderr, "error: unknown builtin predicate '%s'\n", builtin);
+        return 1;
+    }
+
+    TarskiPreflightConfig cfg = { iters, seed, arity, mn, mx };
+    TarskiPreflightResult res;
+    if (!tarski_preflight_run(NULL, &cfg, pred, NULL, &res)) {
+        fprintf(stderr, "error: preflight execution failed\n");
+        return 1;
+    }
+
+    printf("============================================================\n");
+    printf("TARSKI LAYER 1 — PRE-FLIGHT KILLER\n");
+    printf("============================================================\n");
+    printf("  %-18s: %s\n", "Status", tarski_preflight_status_str(res.status));
+    printf("  %-18s: %s\n", "Predicate", builtin);
+    printf("  %-18s: %s\n", "Backend", res.backend_name ? res.backend_name : "unknown");
+    printf("  %-18s: %llu\n", "Evaluations", (unsigned long long)res.iterations_run);
+    printf("  %-18s: %llu ms (%.2f M evals/sec)\n",
+           "Throughput", (unsigned long long)res.elapsed_ms, res.evals_per_sec / 1e6);
+    if (res.status == TARSKI_PREFLIGHT_KILLED) {
+        printf("  %-18s: (", "Counterexample");
+        for (uint32_t i = 0u; i < res.counterexample_arity; ++i) {
+            if (i > 0u) printf(", ");
+            printf("%lld", (long long)res.counterexample[i]);
+        }
+        printf(")\n");
+    }
+    printf("============================================================\n");
+
+    return (res.status == TARSKI_PREFLIGHT_SURVIVED) ? 0 : 3;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0) {
         print_usage(argv[0]);
         return (argc < 2) ? 1 : 0;
     }
 
+    if (strcmp(argv[1], "preflight") == 0) {
+        return run_preflight_cli(argc, argv);
+    }
+
     if (strcmp(argv[1], "audit") != 0 || argc < 3) {
-        fprintf(stderr, "error: expected `audit <repo_path> --target <TheoremName>`\n\n");
+        fprintf(stderr, "error: expected `audit <repo_path> --target <TheoremName>` or `preflight`\n\n");
         print_usage(argv[0]);
         return 1;
     }
@@ -104,7 +171,6 @@ int main(int argc, char **argv) {
         export_path = default_export;
     }
 
-    /* Optional Layer 4: Load Canonical Spec Registry */
     TarskiSpecRegistry spec_reg;
     tarski_spec_registry_init(&spec_reg);
     if (spec_path) {
@@ -115,7 +181,6 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* Layer 2: Sandboxed Multi-Kernel Gauntlet */
     TarskiGauntletConfig gcfg;
     memset(&gcfg, 0, sizeof(gcfg));
     gcfg.repo_path = repo_path;
@@ -129,7 +194,6 @@ int main(int argc, char **argv) {
     TarskiGauntletReport gauntlet;
     tarski_gauntlet_run(&gcfg, &gauntlet);
 
-    /* Layer 3: Zero-Copy NDJSON Stream + CSR Proof DAG + Axiom Audit */
     TarskiDag dag;
     if (!tarski_dag_build_from_file(&dag, export_path)) {
         fprintf(stderr, "error: failed to parse lean4export NDJSON file '%s'\n", export_path);
@@ -145,11 +209,9 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    /* Layer 4: Structural AST Spec Verification */
     TarskiSpecCheckResult spec_check;
     tarski_spec_verify(spec_path ? &spec_reg : NULL, &dag, &audit, &spec_check);
 
-    /* Layer 5: Deterministic Receipt + Self-Contained HTML/Canvas Report */
     TarskiReceiptInput rin = { repo_path, target, &gauntlet, &dag, &audit, &spec_check };
     if (!tarski_receipt_write_json(&rin, receipt_path)) {
         fprintf(stderr, "error: failed to write JSON receipt '%s'\n", receipt_path);
