@@ -1,0 +1,10 @@
+{
+  "specs": [
+    {
+      "name": "TarskiDemo.total_energy_lower_bound",
+      "type_sha256": "e01f79f8d2d8d1a64cfb5365c39619c9db22c4071fc9d82a57807bbe20c2dac1",
+      "spec_sha256": "48b41124e72a0ca767ff16192974e5a85564f3906ad6f77867370e48fd18c3d3",
+      "description": "Multi-module energy lower bound"
+    }
+  ]
+}

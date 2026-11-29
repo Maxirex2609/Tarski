@@ -295,6 +295,69 @@ bool tarski_spec_registry_load_file(TarskiSpecRegistry *reg, const char *path) {
     return ok;
 }
 
+bool tarski_spec_registry_upsert(TarskiSpecRegistry *reg, const TarskiSpecEntry *entry) {
+    if (!reg || !entry || entry->name[0] == '\0') {
+        return false;
+    }
+    for (uint32_t i = 0u; i < reg->count; ++i) {
+        if (strcmp(reg->entries[i].name, entry->name) == 0) {
+            reg->entries[i] = *entry;
+            return true;
+        }
+    }
+    return reg_push_entry(reg, entry);
+}
+
+static void write_reg_json_str(FILE *fp, const char *s) {
+    fputc('"', fp);
+    if (s) {
+        for (const unsigned char *p = (const unsigned char *)s; *p != '\0'; ++p) {
+            unsigned char ch = *p;
+            switch (ch) {
+                case '"':  fputs("\\\"", fp); break;
+                case '\\': fputs("\\\\", fp); break;
+                case '\n': fputs("\\n", fp);  break;
+                case '\r': fputs("\\r", fp);  break;
+                case '\t': fputs("\\t", fp);  break;
+                default:
+                    if (ch < 0x20u) fprintf(fp, "\\u%04x", (unsigned int)ch);
+                    else fputc((int)ch, fp);
+                    break;
+            }
+        }
+    }
+    fputc('"', fp);
+}
+
+bool tarski_spec_registry_write_file(const TarskiSpecRegistry *reg, const char *path) {
+    if (!reg || !path) {
+        return false;
+    }
+    FILE *fp = fopen(path, "wb");
+    if (!fp) {
+        return false;
+    }
+    fputs("{\n  \"specs\": [\n", fp);
+    for (uint32_t i = 0u; i < reg->count; ++i) {
+        const TarskiSpecEntry *e = &reg->entries[i];
+        fputs("    {\n      \"name\": ", fp);
+        write_reg_json_str(fp, e->name);
+        fputs(",\n      \"type_sha256\": ", fp);
+        write_reg_json_str(fp, e->type_sha256);
+        fputs(",\n      \"spec_sha256\": ", fp);
+        write_reg_json_str(fp, e->spec_sha256);
+        fputs(",\n      \"description\": ", fp);
+        write_reg_json_str(fp, e->description);
+        fprintf(fp, "\n    }%s\n", (i + 1u < reg->count) ? "," : "");
+    }
+    fputs("  ]\n}\n", fp);
+    bool ok = !ferror(fp);
+    if (fclose(fp) != 0) {
+        ok = false;
+    }
+    return ok;
+}
+
 typedef struct DefSortItem {
     uint32_t node_id;
     const char *name;

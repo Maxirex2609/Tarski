@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Canonical proof: CustomDef uses Nat.add; MainThm has type app(CustomDef, Nat). */
 static const char *CANONICAL_NDJSON =
     "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"Nat\"}}\n"
     "{\"in\":2,\"str\":{\"pre\":1,\"str\":\"add\"}}\n"
@@ -20,7 +19,6 @@ static const char *CANONICAL_NDJSON =
     "{\"def\":{\"name\":4,\"type\":0,\"value\":2}}\n"
     "{\"thm\":{\"name\":5,\"type\":4,\"value\":0}}\n";
 
-/* Spoofed definition: same theorem type, but CustomDef body changed from Nat.add -> Nat! */
 static const char *SPOOFED_DEF_NDJSON =
     "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"Nat\"}}\n"
     "{\"in\":2,\"str\":{\"pre\":1,\"str\":\"add\"}}\n"
@@ -34,7 +32,6 @@ static const char *SPOOFED_DEF_NDJSON =
     "{\"def\":{\"name\":4,\"type\":0,\"value\":1}}\n"
     "{\"thm\":{\"name\":5,\"type\":4,\"value\":0}}\n";
 
-/* Spoofed statement: theorem type weakened to sort(0) instead of app(CustomDef, Nat)! */
 static const char *SPOOFED_STMT_NDJSON =
     "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"Nat\"}}\n"
     "{\"in\":2,\"str\":{\"pre\":1,\"str\":\"add\"}}\n"
@@ -47,7 +44,6 @@ static const char *SPOOFED_STMT_NDJSON =
     "{\"thm\":{\"name\":5,\"type\":0,\"value\":0}}\n";
 
 static void test_spec_match_and_spoofing_detection(void) {
-    /* 1. Compute canonical fingerprints from reference proof */
     TarskiDag canon_dag;
     assert(tarski_dag_build_from_buffer(&canon_dag, CANONICAL_NDJSON, strlen(CANONICAL_NDJSON)));
     TarskiAuditResult canon_audit;
@@ -57,35 +53,39 @@ static void test_spec_match_and_spoofing_detection(void) {
     char spec_hex[TARSKI_SHA256_HEX_SIZE];
     assert(tarski_spec_compute_fingerprints(&canon_dag, &canon_audit, type_hex, spec_hex));
 
-    /* Build a registry JSON pinning those exact hashes */
-    char reg_json[512];
-    int n = snprintf(reg_json, sizeof(reg_json),
-        "{\"specs\":[{\"name\":\"Prob.MainThm\",\"type_sha256\":\"%s\",\"spec_sha256\":\"%s\",\"description\":\"Canonical test\"}]}",
-        type_hex, spec_hex);
-    assert(n > 0 && (size_t)n < sizeof(reg_json));
-
+    /* Upsert + file round-trip test */
     TarskiSpecRegistry reg;
     tarski_spec_registry_init(&reg);
-    assert(tarski_spec_registry_load_buffer(&reg, reg_json, (size_t)n));
-    assert(reg.count == 1u);
+    TarskiSpecEntry entry;
+    memset(&entry, 0, sizeof(entry));
+    snprintf(entry.name, sizeof(entry.name), "Prob.MainThm");
+    snprintf(entry.type_sha256, sizeof(entry.type_sha256), "%s", type_hex);
+    snprintf(entry.spec_sha256, sizeof(entry.spec_sha256), "%s", spec_hex);
+    snprintf(entry.description, sizeof(entry.description), "Canonical test");
+    assert(tarski_spec_registry_upsert(&reg, &entry));
 
-    /* 2. Canonical proof must return SPEC_MATCH */
+    const char *tmp_reg = "/tmp/tarski_test_canon_reg.json";
+    assert(tarski_spec_registry_write_file(&reg, tmp_reg));
+    tarski_spec_registry_destroy(&reg);
+
+    tarski_spec_registry_init(&reg);
+    assert(tarski_spec_registry_load_file(&reg, tmp_reg));
+    assert(reg.count == 1u);
+    remove(tmp_reg);
+
     TarskiSpecCheckResult chk;
     tarski_spec_verify(&reg, &canon_dag, &canon_audit, &chk);
     assert(chk.status == TARSKI_SPEC_MATCH);
     assert(chk.statement_match && chk.defs_match);
 
-    /* 3. Spoofed custom definition must return SPEC_MISMATCH (statement_match=true, defs_match=false) */
     TarskiDag def_dag;
     assert(tarski_dag_build_from_buffer(&def_dag, SPOOFED_DEF_NDJSON, strlen(SPOOFED_DEF_NDJSON)));
     TarskiAuditResult def_audit;
     assert(tarski_dag_audit_target(&def_dag, "Prob.MainThm", &def_audit));
     tarski_spec_verify(&reg, &def_dag, &def_audit, &chk);
     assert(chk.status == TARSKI_SPEC_MISMATCH);
-    assert(chk.statement_match);
-    assert(!chk.defs_match);
+    assert(chk.statement_match && !chk.defs_match);
 
-    /* 4. Spoofed theorem statement must return SPEC_MISMATCH (statement_match=false) */
     TarskiDag stmt_dag;
     assert(tarski_dag_build_from_buffer(&stmt_dag, SPOOFED_STMT_NDJSON, strlen(SPOOFED_STMT_NDJSON)));
     TarskiAuditResult stmt_audit;
@@ -105,6 +105,6 @@ static void test_spec_match_and_spoofing_detection(void) {
 
 int main(void) {
     test_spec_match_and_spoofing_detection();
-    printf("[PASS] Phase 2.2 registry/spec_registry tests passed under sanitizers.\n");
+    printf("[PASS] Phase 2.2 + 3.3 registry/spec_registry tests passed under sanitizers.\n");
     return 0;
 }

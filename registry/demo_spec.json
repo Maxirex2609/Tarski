@@ -1,0 +1,10 @@
+{
+  "specs": [
+    {
+      "name": "TarskiDemo.double_add",
+      "type_sha256": "cb00227caccdef1968f06b40c8cd8b576c6fc723ec4d1cd3a2e658c3c82580e0",
+      "spec_sha256": "c70fad81aab4dd14cd5373bf1a1950a9d38941776c128ec48fcf8508adfc71c0",
+      "description": "Additivity of TarskiDemo.myDouble"
+    }
+  ]
+}

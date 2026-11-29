@@ -11,9 +11,9 @@
 #define TARSKI_MAX_SPECS 256u
 
 typedef enum TarskiSpecStatus {
-    TARSKI_SPEC_NONE = 0,     /* No registry provided or target not pinned in registry */
-    TARSKI_SPEC_MATCH,        /* Target statement AND custom definitions match canonical spec */
-    TARSKI_SPEC_MISMATCH      /* Statement or custom definition spoofed / diverged */
+    TARSKI_SPEC_NONE = 0,
+    TARSKI_SPEC_MATCH,
+    TARSKI_SPEC_MISMATCH
 } TarskiSpecStatus;
 
 typedef struct TarskiSpecEntry {
@@ -46,6 +46,8 @@ void tarski_spec_registry_destroy(TarskiSpecRegistry *reg);
 
 bool tarski_spec_registry_load_file(TarskiSpecRegistry *reg, const char *path);
 bool tarski_spec_registry_load_buffer(TarskiSpecRegistry *reg, const char *buf, size_t len);
+bool tarski_spec_registry_upsert(TarskiSpecRegistry *reg, const TarskiSpecEntry *entry);
+bool tarski_spec_registry_write_file(const TarskiSpecRegistry *reg, const char *path);
 
 bool tarski_spec_compute_fingerprints(
     const TarskiDag *dag,

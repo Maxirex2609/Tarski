@@ -11,27 +11,29 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
         "TARSKI v0.3 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
+        "  %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>] [--desc <text>]\n"
         "  %s keygen [--dir <path>]\n"
         "  %s verify <tarski.receipt.json>\n"
         "  %s preflight --builtin <name> [--iters <N>] [--seed <S>]\n\n"
-        "Audit Options:\n"
+        "Audit / Pin-Spec Options:\n"
         "  --target <name>     Fully-qualified Lean theorem name (required)\n"
         "  --module <name>     Lean module to export/check (default: inferred from --target)\n"
         "  --export <path>     Path to lean4export NDJSON file (default: <repo>/.tarski_export.ndjson)\n"
         "  --spec <path>       Canonical Spec Registry JSON file for anti-spoofing verification\n"
         "  --key <dir>         Directory holding tarski.key (default: $HOME/.tarski)\n"
-        "  --skip-build        Skip `lake build` and `lean4export` (audit existing --export file)\n"
+        "  --skip-build        Skip `lake build` and `lean4export` (use existing --export file)\n"
         "  --show-internals    Keep Init/Std/Mathlib internal nodes in the proof DAG\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
         "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n",
-        prog, prog, prog, prog);
+        prog, prog, prog, prog, prog);
 }
 
 static void default_key_dir(char *out, size_t cap) {
@@ -161,18 +163,150 @@ static int run_preflight_cli(int argc, char **argv) {
     return (res.status == TARSKI_PREFLIGHT_SURVIVED) ? 0 : 3;
 }
 
+static int run_pin_spec_cli(int argc, char **argv) {
+    if (argc < 3) {
+        fprintf(stderr, "error: usage: %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>]\n", argv[0]);
+        return 1;
+    }
+    const char *repo_path = argv[2];
+    const char *target = NULL;
+    const char *module_name = NULL;
+    const char *export_path = NULL;
+    const char *out_path = "registry/canonical_specs.json";
+    const char *desc = "Pinned canonical specification";
+    bool skip_build = false;
+    uint32_t timeout_ms = 120000u;
+
+    for (int i = 3; i < argc; ++i) {
+        if (strcmp(argv[i], "--target") == 0 && i + 1 < argc) {
+            target = argv[++i];
+        } else if (strcmp(argv[i], "--module") == 0 && i + 1 < argc) {
+            module_name = argv[++i];
+        } else if (strcmp(argv[i], "--export") == 0 && i + 1 < argc) {
+            export_path = argv[++i];
+        } else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
+            out_path = argv[++i];
+        } else if (strcmp(argv[i], "--desc") == 0 && i + 1 < argc) {
+            desc = argv[++i];
+        } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
+            unsigned long v = strtoul(argv[++i], NULL, 10);
+            timeout_ms = (v > 0ul && v <= UINT32_MAX) ? (uint32_t)v : 120000u;
+        } else if (strcmp(argv[i], "--skip-build") == 0) {
+            skip_build = true;
+        } else {
+            fprintf(stderr, "error: unknown or incomplete pin-spec option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
+
+    if (!target || target[0] == '\0') {
+        fprintf(stderr, "error: --target <TheoremName> is required\n");
+        return 1;
+    }
+
+    char default_export[1024];
+    if (!export_path) {
+        int n = snprintf(default_export, sizeof(default_export), "%s/.tarski_export.ndjson", repo_path);
+        if (n < 0 || (size_t)n >= sizeof(default_export)) return 1;
+        export_path = default_export;
+    }
+
+    if (!skip_build) {
+        char mod_buf[256];
+        if (!module_name) {
+            const char *dot = strchr(target, '.');
+            size_t len = dot ? (size_t)(dot - target) : strlen(target);
+            if (len >= sizeof(mod_buf)) len = sizeof(mod_buf) - 1u;
+            memcpy(mod_buf, target, len);
+            mod_buf[len] = '\0';
+            module_name = mod_buf;
+        }
+        const char *const lake_argv[] = { "lake", "build", NULL };
+        TarskiExecSpec bspec = { lake_argv, repo_path, NULL, timeout_ms, 0u, 0u };
+        TarskiExecResult bres;
+        if (!tarski_exec_sandboxed(&bspec, &bres) || bres.status != TARSKI_KERNEL_PASS) {
+            fprintf(stderr, "error: `lake build` failed in '%s'\n", repo_path);
+            return 1;
+        }
+        const char *const exp_argv[] = { "lake", "env", "lean4export", module_name, NULL };
+        TarskiExecSpec espec = { exp_argv, repo_path, export_path, timeout_ms, 0u, 0u };
+        TarskiExecResult eres;
+        if (!tarski_exec_sandboxed(&espec, &eres) || eres.status != TARSKI_KERNEL_PASS) {
+            fprintf(stderr, "error: `lake env lean4export %s` failed\n", module_name);
+            return 1;
+        }
+    }
+
+    TarskiDag dag;
+    if (!tarski_dag_build_from_file(&dag, export_path)) {
+        fprintf(stderr, "error: failed to parse '%s'\n", export_path);
+        return 1;
+    }
+
+    TarskiAuditResult audit;
+    if (!tarski_dag_audit_target(&dag, target, &audit) || !audit.target_found) {
+        fprintf(stderr, "error: target '%s' not found in '%s'\n", target, export_path);
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        return 1;
+    }
+
+    TarskiSpecEntry entry;
+    memset(&entry, 0, sizeof(entry));
+    snprintf(entry.name, sizeof(entry.name), "%s", target);
+    snprintf(entry.description, sizeof(entry.description), "%s", desc);
+    if (!tarski_spec_compute_fingerprints(&dag, &audit, entry.type_sha256, entry.spec_sha256)) {
+        fprintf(stderr, "error: failed to compute structural AST fingerprints\n");
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        return 1;
+    }
+
+    TarskiSpecRegistry reg;
+    tarski_spec_registry_init(&reg);
+    if (access(out_path, R_OK) == 0) {
+        if (!tarski_spec_registry_load_file(&reg, out_path)) {
+            fprintf(stderr, "error: failed to load existing registry '%s'\n", out_path);
+            tarski_spec_registry_destroy(&reg);
+            tarski_audit_result_destroy(&audit);
+            tarski_dag_destroy(&dag);
+            return 1;
+        }
+    }
+
+    if (!tarski_spec_registry_upsert(&reg, &entry) ||
+        !tarski_spec_registry_write_file(&reg, out_path)) {
+        fprintf(stderr, "error: failed to write registry '%s'\n", out_path);
+        tarski_spec_registry_destroy(&reg);
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        return 1;
+    }
+
+    printf("Pinned canonical spec for %s -> %s (%u total specs)\n",
+           target, out_path, reg.count);
+    printf("  Type AST SHA-256 : %s\n", entry.type_sha256);
+    printf("  Spec AST SHA-256 : %s\n", entry.spec_sha256);
+
+    tarski_spec_registry_destroy(&reg);
+    tarski_audit_result_destroy(&audit);
+    tarski_dag_destroy(&dag);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0) {
         print_usage(argv[0]);
         return (argc < 2) ? 1 : 0;
     }
 
+    if (strcmp(argv[1], "pin-spec") == 0)  return run_pin_spec_cli(argc, argv);
     if (strcmp(argv[1], "keygen") == 0)    return run_keygen_cli(argc, argv);
     if (strcmp(argv[1], "verify") == 0)    return run_verify_cli(argc, argv);
     if (strcmp(argv[1], "preflight") == 0) return run_preflight_cli(argc, argv);
 
     if (strcmp(argv[1], "audit") != 0 || argc < 3) {
-        fprintf(stderr, "error: expected `audit`, `keygen`, `verify`, or `preflight`\n\n");
+        fprintf(stderr, "error: expected `audit`, `pin-spec`, `keygen`, `verify`, or `preflight`\n\n");
         print_usage(argv[0]);
         return 1;
     }
