@@ -11,10 +11,11 @@ NDJSON_SRCS   := decompiler/ndjson_stream.c
 DAG_SRCS      := $(CORE_SRCS) $(NDJSON_SRCS) decompiler/dag.c
 GAUNTLET_SRCS := core/sha256.c gauntlet/runner.c
 LEDGER_SRCS   := $(DAG_SRCS) gauntlet/runner.c ledger/receipt.c ledger/html_report.c
+ALL_SRCS      := $(LEDGER_SRCS) main.c
 
 .PHONY: all debug asan release clean
 
-all: debug
+all: release
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -25,6 +26,7 @@ debug: $(BUILD_DIR)
 	$(CC) $(CFLAGS_DEBUG) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_DEBUG) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_DEBUG) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
+	$(CC) $(CFLAGS_DEBUG) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_dag
@@ -37,6 +39,7 @@ asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_ASAN) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_ASAN) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
+	$(CC) $(CFLAGS_ASAN) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_dag
@@ -49,6 +52,7 @@ release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_RELEASE) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_RELEASE) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_RELEASE) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
+	$(CC) $(CFLAGS_RELEASE) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_dag
@@ -56,4 +60,4 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_ledger
 
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf $(BUILD_DIR) tarski
