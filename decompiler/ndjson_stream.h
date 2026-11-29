@@ -24,8 +24,19 @@ typedef enum TarskiExprKind {
     TARSKI_EXPR_FORALL,
     TARSKI_EXPR_LET,
     TARSKI_EXPR_PROJ,
-    TARSKI_EXPR_MDATA
+    TARSKI_EXPR_MDATA,
+    TARSKI_EXPR_BVAR,
+    TARSKI_EXPR_SORT,
+    TARSKI_EXPR_NATVAL,
+    TARSKI_EXPR_STRVAL
 } TarskiExprKind;
+
+typedef enum TarskiBinderInfo {
+    TARSKI_BI_DEFAULT = 0,
+    TARSKI_BI_IMPLICIT,
+    TARSKI_BI_STRICT_IMPLICIT,
+    TARSKI_BI_INST_IMPLICIT
+} TarskiBinderInfo;
 
 typedef enum TarskiDeclKind {
     TARSKI_DECL_AXIOM = 0,
@@ -59,9 +70,13 @@ typedef struct TarskiExportEvent {
         struct {
             uint32_t id;
             TarskiExprKind expr_kind;
-            uint32_t const_name_id; /* Valid for CONST and PROJ (typeName), else TARSKI_ID_NONE */
-            uint32_t children[3];   /* Up to 3 child expr IDs, unused slots = TARSKI_ID_NONE */
+            uint32_t const_name_id;   /* CONST (name), PROJ (typeName), or binder name (LAM/FORALL/LET) */
+            uint32_t children[3];     /* Up to 3 child expr IDs, unused slots = TARSKI_ID_NONE */
             uint8_t child_count;
+            uint8_t binder_info;      /* TarskiBinderInfo for LAM/FORALL */
+            uint32_t aux_idx;         /* bvar index, sort level id, or proj idx */
+            const char *lit_str;      /* Zero-copy slice for natVal/strVal (not NUL-terminated) */
+            size_t lit_len;
         } expr;
 
         struct {
@@ -82,10 +97,8 @@ typedef struct TarskiStreamStats {
     uint64_t error_line; /* 0 on success, 1-based line number on parse failure */
 } TarskiStreamStats;
 
-/* Callback invoked per parsed event. Return false to abort streaming early. */
 typedef bool (*TarskiEventCallback)(const TarskiExportEvent *ev, void *user_ctx);
 
-/* Parses an in-memory NDJSON buffer with zero heap allocations in the hot loop. */
 bool tarski_ndjson_parse_buffer(
     const char *buf,
     size_t len,
@@ -94,7 +107,6 @@ bool tarski_ndjson_parse_buffer(
     TarskiStreamStats *out_stats
 );
 
-/* Memory-maps `path` read-only with POSIX_MADV_SEQUENTIAL and streams it zero-copy. */
 bool tarski_ndjson_parse_file(
     const char *path,
     TarskiEventCallback cb,
