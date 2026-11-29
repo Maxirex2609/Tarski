@@ -1,0 +1,92 @@
+#ifndef TARSKI_DECOMPILER_DAG_H
+#define TARSKI_DECOMPILER_DAG_H
+
+#include "core/intern.h"
+#include "decompiler/ndjson_stream.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* Node classification flags (bitmask). */
+#define TARSKI_NODE_BOILERPLATE      (1u << 0)
+#define TARSKI_NODE_AXIOM_ALLOWED    (1u << 1)
+#define TARSKI_NODE_AXIOM_FORBIDDEN  (1u << 2)
+#define TARSKI_NODE_CUSTOM_DEF       (1u << 3)
+
+typedef struct TarskiDag {
+    TarskiIntern intern;
+
+    /* Structure-of-Arrays (SoA) per declaration node (0..node_count-1). */
+    TarskiSymId *node_sym;
+    TarskiDeclKind *node_kind;
+    uint16_t *node_flags;
+    uint32_t node_count;
+
+    /* O(1) map from TarskiSymId -> node_id (TARSKI_ID_NONE if not a declared constant). */
+    uint32_t *sym_to_node;
+    uint32_t sym_to_node_cap;
+
+    /* Compressed Sparse Row (CSR) directed dependency graph:
+     * Dependencies of node `u` are col_idx[row_ptr[u] .. row_ptr[u + 1]). */
+    uint32_t *row_ptr;
+    uint32_t *col_idx;
+    uint32_t edge_count;
+
+    TarskiStreamStats stream_stats;
+} TarskiDag;
+
+typedef struct TarskiPrunedEdge {
+    uint32_t from; /* Node ID in TarskiDag */
+    uint32_t to;   /* Node ID in TarskiDag */
+} TarskiPrunedEdge;
+
+typedef struct TarskiAuditResult {
+    bool target_found;
+    bool axiom_audit_passed; /* True iff target_found && forbidden_axiom_count == 0 */
+    uint32_t target_node;
+    uint32_t reachable_total;
+    uint32_t boilerplate_pruned;
+
+    uint32_t *allowed_axioms;
+    uint32_t allowed_axiom_count;
+
+    uint32_t *forbidden_axioms;
+    uint32_t forbidden_axiom_count;
+
+    uint32_t *custom_defs;
+    uint32_t custom_def_count;
+
+    /* Pruned proof DAG: load-bearing non-boilerplate nodes + reachable axioms. */
+    uint32_t *pruned_nodes;
+    uint32_t pruned_node_count;
+
+    TarskiPrunedEdge *pruned_edges;
+    uint32_t pruned_edge_count;
+} TarskiAuditResult;
+
+/* Builds a CSR Proof Dependency DAG from an in-memory NDJSON buffer. */
+bool tarski_dag_build_from_buffer(TarskiDag *dag, const char *buf, size_t len);
+
+/* Builds a CSR Proof Dependency DAG from a memory-mapped lean4export NDJSON file. */
+bool tarski_dag_build_from_file(TarskiDag *dag, const char *path);
+
+/* Releases all memory owned by the DAG. */
+void tarski_dag_destroy(TarskiDag *dag);
+
+/* Looks up a node ID by fully-qualified Lean name, or TARSKI_ID_NONE. */
+uint32_t tarski_dag_find_node(const TarskiDag *dag, const char *name);
+
+/* Returns the interned name of a node ID, or NULL if invalid. */
+const char *tarski_dag_node_name(const TarskiDag *dag, uint32_t node_id);
+
+/* Returns a human-readable string for a declaration kind. */
+const char *tarski_decl_kind_str(TarskiDeclKind kind);
+
+/* Audits `target_name`: traverses CSR, checks axioms, extracts custom defs, and prunes boilerplate. */
+bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, TarskiAuditResult *out);
+
+/* Frees buffers inside a TarskiAuditResult. */
+void tarski_audit_result_destroy(TarskiAuditResult *res);
+
+#endif /* TARSKI_DECOMPILER_DAG_H */
