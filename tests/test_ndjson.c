@@ -37,7 +37,11 @@ static bool record_event(const TarskiExportEvent *ev, void *ctx) {
                 r->expr_const_count++;
             } else if (ev->data.expr.expr_kind == TARSKI_EXPR_APP) {
                 r->expr_app_count++;
-            } else if (ev->data.expr.expr_kind == TARSKI_EXPR_LEAF) {
+            } else if (ev->data.expr.expr_kind == TARSKI_EXPR_LEAF ||
+                       ev->data.expr.expr_kind == TARSKI_EXPR_SORT ||
+                       ev->data.expr.expr_kind == TARSKI_EXPR_BVAR ||
+                       ev->data.expr.expr_kind == TARSKI_EXPR_NATVAL ||
+                       ev->data.expr.expr_kind == TARSKI_EXPR_STRVAL) {
                 r->expr_leaf_count++;
             }
             break;
