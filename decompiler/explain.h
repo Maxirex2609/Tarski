@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/decompiler/explain.h
 #ifndef TARSKI_DECOMPILER_EXPLAIN_H
 #define TARSKI_DECOMPILER_EXPLAIN_H
 
@@ -45,4 +44,3 @@ bool tarski_explain_load_file(TarskiExplainSet *out, const char *explain_json_pa
 const TarskiExplainEntry *tarski_explain_find(const TarskiExplainSet *set, const char *name);
 
 #endif /* TARSKI_DECOMPILER_EXPLAIN_H */
-EOF

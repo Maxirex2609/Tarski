@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/decompiler/explain.c
 #define _POSIX_C_SOURCE 200809L
 
 #include "decompiler/explain.h"
@@ -499,4 +498,3 @@ bool tarski_explain_load_file(TarskiExplainSet *out, const char *explain_json_pa
     if (!ok) tarski_explain_destroy(out);
     return ok;
 }
-EOF

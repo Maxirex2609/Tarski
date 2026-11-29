@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/Makefile
 CC := gcc
 
 CFLAGS_COMMON       := -std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -I.
@@ -98,4 +97,3 @@ release: $(BUILD_DIR)
 
 clean:
 	rm -rf $(BUILD_DIR) tarski
-EOF

@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/ledger/receipt.h
 #ifndef TARSKI_LEDGER_RECEIPT_H
 #define TARSKI_LEDGER_RECEIPT_H
 
@@ -65,4 +64,3 @@ bool tarski_receipt_verify_file(
 );
 
 #endif /* TARSKI_LEDGER_RECEIPT_H */
-EOF

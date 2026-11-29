@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/tests/test_explain.c
 #include "decompiler/explain.h"
 
 #include <assert.h>
@@ -90,4 +89,3 @@ int main(void) {
     printf("[PASS] Step 4.3 decompiler/explain + trust boundary tests passed under sanitizers.\n");
     return 0;
 }
-EOF
