@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/main.c
 #include "core/ed25519.h"
 #include "decompiler/dag.h"
 #include "decompiler/ladder.h"
@@ -530,4 +529,3 @@ int main(int argc, char **argv) {
 
     return (verdict == TARSKI_VERDICT_VERIFIED || verdict == TARSKI_VERDICT_AUDIT_ONLY) ? 0 : 2;
 }
-EOF

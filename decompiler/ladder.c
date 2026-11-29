@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/decompiler/ladder.c
 #include "decompiler/ladder.h"
 
 #include <stdio.h>
@@ -422,4 +421,3 @@ bool tarski_ladder_write_json(
     if (fclose(fp) != 0) ok = false;
     return ok;
 }
-EOF

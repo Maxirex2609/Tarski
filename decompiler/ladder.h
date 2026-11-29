@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/decompiler/ladder.h
 #ifndef TARSKI_DECOMPILER_LADDER_H
 #define TARSKI_DECOMPILER_LADDER_H
 
@@ -55,4 +54,3 @@ bool tarski_ladder_write_json(
 );
 
 #endif /* TARSKI_DECOMPILER_LADDER_H */
-EOF

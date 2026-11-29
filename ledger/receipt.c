@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/ledger/receipt.c
 #define _POSIX_C_SOURCE 200809L
 
 #include "ledger/receipt.h"
@@ -489,4 +488,3 @@ bool tarski_receipt_verify_file(
     if (out_reason) snprintf(out_reason, 256, "VALID Ed25519-SHA256 signature and intact payload");
     return true;
 }
-EOF

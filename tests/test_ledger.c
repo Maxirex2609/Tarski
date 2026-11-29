@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/tests/test_ledger.c
 #include "core/ed25519.h"
 #include "core/sha256.h"
 #include "decompiler/dag.h"
@@ -116,4 +115,3 @@ int main(void) {
     printf("[PASS] Step 5 ledger/receipt + ed25519 + html_report tests passed under sanitizers.\n");
     return 0;
 }
-EOF

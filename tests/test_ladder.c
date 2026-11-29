@@ -1,4 +1,3 @@
-cat << 'EOF' > ~/tarski/tests/test_ladder.c
 #include "decompiler/dag.h"
 #include "decompiler/ladder.h"
 #include "decompiler/sig_extract.h"
@@ -99,4 +98,3 @@ int main(void) {
     printf("[PASS] Step 4.2 decompiler/ladder tests passed under sanitizers.\n");
     return 0;
 }
-EOF
