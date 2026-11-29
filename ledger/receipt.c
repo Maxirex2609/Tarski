@@ -1,3 +1,4 @@
+cat << 'EOF' > ~/tarski/ledger/receipt.c
 #define _POSIX_C_SOURCE 200809L
 
 #include "ledger/receipt.h"
@@ -138,20 +139,21 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     TarskiVerdict verdict = tarski_compute_verdict(in->gauntlet, in->audit, in->spec);
 
     sb_append_cstr(&sb, "{\n");
-    sb_append_cstr(&sb, "  \"schema_version\": \"tarski-receipt-v0.3\",\n");
+    sb_append_cstr(&sb, "  \"schema_version\": \"0.4.0\",\n");
     sb_append_cstr(&sb, "  \"verdict\": ");
     sb_append_json_str(&sb, tarski_verdict_str(verdict));
-    sb_append_cstr(&sb, ",\n");
-
-    sb_append_cstr(&sb, "  \"target\": ");
-    sb_append_json_str(&sb, in->target_theorem ? in->target_theorem : "");
-    sb_append_cstr(&sb, ",\n");
-
-    sb_append_cstr(&sb, "  \"repo_path\": ");
+    sb_append_cstr(&sb, ",\n  \"repo_path\": ");
     sb_append_json_str(&sb, in->repo_path ? in->repo_path : "");
-    sb_append_cstr(&sb, ",\n");
-
-    sb_append_cstr(&sb, "  \"export_sha256\": ");
+    sb_append_cstr(&sb, ",\n  \"target_theorem\": ");
+    sb_append_json_str(&sb, in->target_theorem ? in->target_theorem : "");
+    sb_append_cstr(&sb, ",\n  \"target_signature\": ");
+    {
+        const char *tsig = (in->sigs && in->audit->target_found)
+            ? tarski_sig_get(in->sigs, in->audit->target_node)
+            : NULL;
+        sb_append_json_str(&sb, tsig ? tsig : "");
+    }
+    sb_append_cstr(&sb, ",\n  \"export_sha256\": ");
     sb_append_json_str(&sb, (in->gauntlet && in->gauntlet->export_hashed) ? in->gauntlet->export_sha256 : "");
     sb_append_cstr(&sb, ",\n");
 
@@ -248,6 +250,7 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     sb_append_cstr(&sb, ",\n    \"pruned_nodes\": [\n");
     for (uint32_t i = 0u; i < a->pruned_node_count; ++i) {
         uint32_t nid = a->pruned_nodes[i];
+        const char *nsig = in->sigs ? tarski_sig_get(in->sigs, nid) : NULL;
         sb_append_cstr(&sb, "      {\"id\": ");
         sb_append_u64(&sb, nid);
         sb_append_cstr(&sb, ", \"name\": ");
@@ -256,6 +259,8 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
         sb_append_json_str(&sb, tarski_decl_kind_str(in->dag->node_kind[nid]));
         sb_append_cstr(&sb, ", \"flags\": ");
         sb_append_u64(&sb, in->dag->node_flags[nid]);
+        sb_append_cstr(&sb, ", \"signature\": ");
+        sb_append_json_str(&sb, nsig ? nsig : "");
         sb_append_cstr(&sb, (i + 1u < a->pruned_node_count) ? "},\n" : "}\n");
     }
     sb_append_cstr(&sb, "    ],\n");
@@ -484,3 +489,4 @@ bool tarski_receipt_verify_file(
     if (out_reason) snprintf(out_reason, 256, "VALID Ed25519-SHA256 signature and intact payload");
     return true;
 }
+EOF

@@ -1,6 +1,8 @@
+cat << 'EOF' > ~/tarski/tests/test_ledger.c
 #include "core/ed25519.h"
 #include "core/sha256.h"
 #include "decompiler/dag.h"
+#include "decompiler/sig_extract.h"
 #include "gauntlet/runner.h"
 #include "ledger/html_report.h"
 #include "ledger/receipt.h"
@@ -30,6 +32,11 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
     TarskiAuditResult audit;
     assert(tarski_dag_audit_target(&dag, "Demo.MainThm", &audit));
 
+    TarskiSigTable sigs;
+    assert(tarski_sig_table_init(&sigs, dag.node_count));
+    assert(tarski_sig_extract_buffer(&sigs, LEDGER_FIXTURE, strlen(LEDGER_FIXTURE),
+                                     &dag, audit.pruned_nodes, audit.pruned_node_count));
+
     TarskiGauntletReport gauntlet;
     memset(&gauntlet, 0, sizeof(gauntlet));
     gauntlet.lake_build_ok = true;
@@ -53,7 +60,9 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
     uint8_t seed[TARSKI_ED25519_SEED_SIZE];
     assert(tarski_load_signing_seed(keydir, seed));
 
-    TarskiReceiptInput in = { "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed };
+    TarskiReceiptInput in = {
+        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs
+    };
     const char *p1 = "/tmp/tarski_test_signed_1.json";
     const char *p2 = "/tmp/tarski_test_signed_2.json";
     const char *html_path = "/tmp/tarski_test_report.html";
@@ -67,6 +76,15 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
     assert(tarski_sha256_file(p1, d1));
     assert(tarski_sha256_file(p2, d2));
     assert(memcmp(d1, d2, TARSKI_SHA256_DIGEST_SIZE) == 0);
+
+    /* Confirm human-readable target signature was emitted */
+    FILE *rfp = fopen(p1, "rb");
+    assert(rfp != NULL);
+    char rbuf[4096] = {0};
+    size_t rn = fread(rbuf, 1u, sizeof(rbuf) - 1u, rfp);
+    fclose(rfp);
+    assert(rn > 0u);
+    assert(strstr(rbuf, "\"target_signature\": \"Prop\"") != NULL);
 
     /* Offline verify succeeds */
     char v_pk[65], v_verdict[64], v_reason[256];
@@ -88,6 +106,7 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
     remove("/tmp/tarski_test_keys/tarski.key");
     remove("/tmp/tarski_test_keys/tarski.pub");
     rmdir(keydir);
+    tarski_sig_table_destroy(&sigs);
     tarski_audit_result_destroy(&audit);
     tarski_dag_destroy(&dag);
 }
@@ -97,3 +116,4 @@ int main(void) {
     printf("[PASS] Step 5 ledger/receipt + ed25519 + html_report tests passed under sanitizers.\n");
     return 0;
 }
+EOF

@@ -1,5 +1,8 @@
+cat << 'EOF' > ~/tarski/main.c
 #include "core/ed25519.h"
 #include "decompiler/dag.h"
+#include "decompiler/ladder.h"
+#include "decompiler/sig_extract.h"
 #include "gauntlet/runner.h"
 #include "ledger/html_report.h"
 #include "ledger/receipt.h"
@@ -15,7 +18,7 @@
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v0.3 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
+        "TARSKI v0.4 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
         "  %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>] [--desc <text>]\n"
@@ -31,6 +34,7 @@ static void print_usage(const char *prog) {
         "  --skip-build        Skip `lake build` and `lean4export` (use existing --export file)\n"
         "  --show-internals    Keep Init/Std/Mathlib internal nodes in the proof DAG\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
+        "  --ladder <path>     Proof ladder JSON output path (default: tarski.ladder.json)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
         "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n",
         prog, prog, prog, prog, prog);
@@ -317,6 +321,7 @@ int main(int argc, char **argv) {
     const char *export_path = NULL;
     const char *spec_path = NULL;
     const char *receipt_path = "tarski.receipt.json";
+    const char *ladder_path = "tarski.ladder.json";
     const char *html_path = "tarski_report.html";
     char key_dir_buf[1024];
     default_key_dir(key_dir_buf, sizeof(key_dir_buf));
@@ -338,6 +343,8 @@ int main(int argc, char **argv) {
             key_dir = argv[++i];
         } else if (strcmp(argv[i], "--receipt") == 0 && i + 1 < argc) {
             receipt_path = argv[++i];
+        } else if (strcmp(argv[i], "--ladder") == 0 && i + 1 < argc) {
+            ladder_path = argv[++i];
         } else if (strcmp(argv[i], "--html") == 0 && i + 1 < argc) {
             html_path = argv[++i];
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
@@ -409,15 +416,56 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    TarskiSigTable sigs;
+    if (!tarski_sig_table_init(&sigs, dag.node_count)) {
+        fprintf(stderr, "error: internal OOM initializing signature table\n");
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        tarski_spec_registry_destroy(&spec_reg);
+        return 1;
+    }
+    if (audit.pruned_node_count > 0u) {
+        if (!tarski_sig_extract_file(&sigs, export_path, &dag, audit.pruned_nodes, audit.pruned_node_count)) {
+            fprintf(stderr, "error: failed to extract signatures from '%s'\n", export_path);
+            tarski_sig_table_destroy(&sigs);
+            tarski_audit_result_destroy(&audit);
+            tarski_dag_destroy(&dag);
+            tarski_spec_registry_destroy(&spec_reg);
+            return 1;
+        }
+    }
+
+    TarskiLadder ladder;
+    if (!tarski_ladder_build(&dag, &audit, &ladder)) {
+        fprintf(stderr, "error: failed to build deterministic proof ladder\n");
+        tarski_sig_table_destroy(&sigs);
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        tarski_spec_registry_destroy(&spec_reg);
+        return 1;
+    }
+    if (!tarski_ladder_write_json(&ladder, &dag, &sigs, target, ladder_path)) {
+        fprintf(stderr, "error: failed to write proof ladder '%s'\n", ladder_path);
+        tarski_ladder_destroy(&ladder);
+        tarski_sig_table_destroy(&sigs);
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        tarski_spec_registry_destroy(&spec_reg);
+        return 1;
+    }
+
     TarskiSpecCheckResult spec_check;
     tarski_spec_verify(spec_path ? &spec_reg : NULL, &dag, &audit, &spec_check);
 
     TarskiReceiptInput rin = {
         repo_path, target, &gauntlet, &dag, &audit, &spec_check,
-        has_key ? signing_seed : NULL
+        has_key ? signing_seed : NULL,
+        &sigs
     };
     if (!tarski_receipt_write_json(&rin, receipt_path)) {
         fprintf(stderr, "error: failed to write JSON receipt '%s'\n", receipt_path);
+        tarski_ladder_destroy(&ladder);
+        tarski_sig_table_destroy(&sigs);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
         tarski_spec_registry_destroy(&spec_reg);
@@ -425,6 +473,8 @@ int main(int argc, char **argv) {
     }
     if (!tarski_report_write_html(&rin, html_path)) {
         fprintf(stderr, "error: failed to write HTML report '%s'\n", html_path);
+        tarski_ladder_destroy(&ladder);
+        tarski_sig_table_destroy(&sigs);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
         tarski_spec_registry_destroy(&spec_reg);
@@ -432,12 +482,14 @@ int main(int argc, char **argv) {
     }
 
     TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit, &spec_check);
+    const char *target_sig = audit.target_found ? tarski_sig_get(&sigs, audit.target_node) : NULL;
 
     printf("============================================================\n");
-    printf("TARSKI v0.3 AUDIT SUMMARY\n");
+    printf("TARSKI v0.4 AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);
+    printf("  %-18s: %s\n", "Target Signature", (target_sig && target_sig[0]) ? target_sig : "(none)");
     printf("  %-18s: %s\n", "Export SHA-256", gauntlet.export_hashed ? gauntlet.export_sha256 : "(none)");
     printf("  %-18s: %s (%s)\n", "Spec Registry", tarski_spec_status_str(spec_check.status), spec_check.reason);
     printf("  %-18s: %s\n", "Type AST SHA-256", spec_check.actual_type_sha256[0] ? spec_check.actual_type_sha256 : "(none)");
@@ -455,6 +507,14 @@ int main(int argc, char **argv) {
     }
     printf("  %-18s: %u reachable (%u boilerplate pruned, %u load-bearing)\n",
            "Proof DAG", audit.reachable_total, audit.boilerplate_pruned, audit.pruned_node_count);
+    printf("  %-18s: %u steps (T0:%u T1:%u T2:%u T3:%u) -> %s\n",
+           "Proof Ladder",
+           ladder.step_count,
+           ladder.tier_counts[TARSKI_TIER_GROUND_FLOOR],
+           ladder.tier_counts[TARSKI_TIER_BUILDING_BLOCKS],
+           ladder.tier_counts[TARSKI_TIER_STEPPING_STONES],
+           ladder.tier_counts[TARSKI_TIER_SUMMIT],
+           ladder_path);
     print_node_list("Allowed Axioms", &dag, audit.allowed_axioms, audit.allowed_axiom_count);
     print_node_list("Forbidden Axioms", &dag, audit.forbidden_axioms, audit.forbidden_axiom_count);
     print_node_list("Custom Defs", &dag, audit.custom_defs, audit.custom_def_count);
@@ -462,9 +522,12 @@ int main(int argc, char **argv) {
     printf("  %-18s: %s\n", "HTML Report", html_path);
     printf("============================================================\n");
 
+    tarski_ladder_destroy(&ladder);
+    tarski_sig_table_destroy(&sigs);
     tarski_audit_result_destroy(&audit);
     tarski_dag_destroy(&dag);
     tarski_spec_registry_destroy(&spec_reg);
 
     return (verdict == TARSKI_VERDICT_VERIFIED || verdict == TARSKI_VERDICT_AUDIT_ONLY) ? 0 : 2;
 }
+EOF
