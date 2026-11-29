@@ -1,6 +1,7 @@
 #ifndef TARSKI_LEDGER_RECEIPT_H
 #define TARSKI_LEDGER_RECEIPT_H
 
+#include "core/ed25519.h"
 #include "decompiler/dag.h"
 #include "gauntlet/runner.h"
 #include "registry/spec_registry.h"
@@ -23,19 +24,37 @@ typedef struct TarskiReceiptInput {
     const TarskiDag *dag;
     const TarskiAuditResult *audit;
     const TarskiSpecCheckResult *spec; /* Optional Layer 4 spec check result */
+    const uint8_t *signing_seed;       /* Optional 32-byte Ed25519 seed (NULL = unsigned) */
 } TarskiReceiptInput;
 
-/* Computes the canonical TARSKI verdict from gauntlet + DAG audit + spec registry. */
 TarskiVerdict tarski_compute_verdict(
     const TarskiGauntletReport *gauntlet,
     const TarskiAuditResult *audit,
     const TarskiSpecCheckResult *spec
 );
 
-/* Human-readable string for TarskiVerdict. */
 const char *tarski_verdict_str(TarskiVerdict verdict);
 
-/* Writes a deterministic JSON receipt (`tarski.receipt.json`) to `out_path`. */
 bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_path);
+
+/* Generates a new Ed25519 keypair from /dev/urandom into `<dir>/tarski.key` (0600) + `<dir>/tarski.pub`. */
+bool tarski_keygen_dir(
+    const char *dir_path,
+    char out_pk_hex[TARSKI_ED25519_PK_SIZE * 2u + 1u]
+);
+
+/* Loads a 32-byte Ed25519 seed from `<dir>/tarski.key`. Returns false if absent or invalid. */
+bool tarski_load_signing_seed(
+    const char *dir_path,
+    uint8_t out_seed[TARSKI_ED25519_SEED_SIZE]
+);
+
+/* Offline verification of `tarski.receipt.json`: checks receipt SHA-256 + Ed25519 signature. */
+bool tarski_receipt_verify_file(
+    const char *receipt_path,
+    char out_pk_hex[TARSKI_ED25519_PK_SIZE * 2u + 1u],
+    char out_verdict[64],
+    char out_reason[256]
+);
 
 #endif /* TARSKI_LEDGER_RECEIPT_H */

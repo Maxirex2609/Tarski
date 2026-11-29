@@ -7,7 +7,7 @@ CFLAGS_TEST_RELEASE := $(CFLAGS_COMMON) -O3
 CFLAGS_RELEASE      := $(CFLAGS_COMMON) -O3 -DNDEBUG
 
 BUILD_DIR      := build
-CORE_SRCS      := core/arena.c core/intern.c core/sha256.c
+CORE_SRCS      := core/arena.c core/intern.c core/sha256.c core/ed25519.c
 NDJSON_SRCS    := decompiler/ndjson_stream.c
 DAG_SRCS       := $(CORE_SRCS) $(NDJSON_SRCS) decompiler/dag.c
 GAUNTLET_SRCS  := core/sha256.c gauntlet/runner.c

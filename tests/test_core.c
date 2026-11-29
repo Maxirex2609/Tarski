@@ -1,4 +1,5 @@
 #include "core/arena.h"
+#include "core/ed25519.h"
 #include "core/intern.h"
 #include "core/sha256.h"
 
@@ -125,17 +126,14 @@ static void test_sha256_nist_vectors(void) {
     uint8_t digest[TARSKI_SHA256_DIGEST_SIZE];
     char hex[TARSKI_SHA256_HEX_SIZE];
 
-    /* NIST vector 1: empty string */
     tarski_sha256_bytes("", 0, digest);
     tarski_sha256_to_hex(digest, hex);
     assert(strcmp(hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == 0);
 
-    /* NIST vector 2: "abc" */
     tarski_sha256_bytes("abc", 3, digest);
     tarski_sha256_to_hex(digest, hex);
     assert(strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0);
 
-    /* NIST vector 3: multi-chunk streaming across block boundaries */
     const char *msg = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     TarskiSha256Ctx ctx;
     tarski_sha256_init(&ctx);
@@ -146,6 +144,30 @@ static void test_sha256_nist_vectors(void) {
     assert(strcmp(hex, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1") == 0);
 }
 
+static void test_ed25519_rfc8032(void) {
+    /* RFC 8032 Section 7.1 TEST 1 (empty message) */
+    const char *seed_hex = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+    const char *pk_exp   = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+    const char *sig_exp  = "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155"
+                           "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b";
+
+    uint8_t seed[32], pk[32], sig[64];
+    char pk_hex[65], sig_hex[129];
+
+    assert(tarski_hex_decode(seed_hex, seed, 32));
+    tarski_ed25519_public_key(pk, seed);
+    tarski_hex_encode(pk, 32, pk_hex);
+    assert(strcmp(pk_hex, pk_exp) == 0);
+
+    tarski_ed25519_sign(sig, (const uint8_t *)"", 0, seed, pk);
+    tarski_hex_encode(sig, 64, sig_hex);
+    assert(strcmp(sig_hex, sig_exp) == 0);
+
+    assert(tarski_ed25519_verify(sig, (const uint8_t *)"", 0, pk));
+    sig[0] ^= 1u;
+    assert(!tarski_ed25519_verify(sig, (const uint8_t *)"", 0, pk));
+}
+
 int main(void) {
     test_arena_basic_and_alignment();
     test_arena_calloc_and_strndup();
@@ -153,6 +175,7 @@ int main(void) {
     test_intern_basic_and_dedup();
     test_intern_stress_rehash();
     test_sha256_nist_vectors();
-    printf("[PASS] all Step 1 core tests (arena + intern + sha256) passed under sanitizers.\n");
+    test_ed25519_rfc8032();
+    printf("[PASS] all core tests (arena + intern + sha256 + ed25519) passed under sanitizers.\n");
     return 0;
 }

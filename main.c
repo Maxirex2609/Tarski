@@ -1,3 +1,4 @@
+#include "core/ed25519.h"
 #include "decompiler/dag.h"
 #include "gauntlet/runner.h"
 #include "ledger/html_report.h"
@@ -16,20 +17,30 @@ static void print_usage(const char *prog) {
         "TARSKI v0.3 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
+        "  %s keygen [--dir <path>]\n"
+        "  %s verify <tarski.receipt.json>\n"
         "  %s preflight --builtin <name> [--iters <N>] [--seed <S>]\n\n"
         "Audit Options:\n"
         "  --target <name>     Fully-qualified Lean theorem name (required)\n"
         "  --module <name>     Lean module to export/check (default: inferred from --target)\n"
         "  --export <path>     Path to lean4export NDJSON file (default: <repo>/.tarski_export.ndjson)\n"
         "  --spec <path>       Canonical Spec Registry JSON file for anti-spoofing verification\n"
+        "  --key <dir>         Directory holding tarski.key (default: $HOME/.tarski)\n"
         "  --skip-build        Skip `lake build` and `lean4export` (audit existing --export file)\n"
         "  --show-internals    Keep Init/Std/Mathlib internal nodes in the proof DAG\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
-        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n\n"
-        "Pre-Flight Builtins:\n"
-        "  double_add, cheated_double, broken_mod_dist, fermat_cube\n",
-        prog, prog);
+        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n",
+        prog, prog, prog, prog);
+}
+
+static void default_key_dir(char *out, size_t cap) {
+    const char *home = getenv("HOME");
+    if (home && home[0] != '\0') {
+        snprintf(out, cap, "%s/.tarski", home);
+    } else {
+        snprintf(out, cap, ".tarski");
+    }
 }
 
 static void print_node_list(const char *label, const TarskiDag *dag, const uint32_t *nodes, uint32_t count) {
@@ -39,12 +50,55 @@ static void print_node_list(const char *label, const TarskiDag *dag, const uint3
         return;
     }
     for (uint32_t i = 0u; i < count; ++i) {
-        if (i > 0u) {
-            printf(", ");
-        }
+        if (i > 0u) printf(", ");
         printf("%s", tarski_dag_node_name(dag, nodes[i]));
     }
     printf("\n");
+}
+
+static int run_keygen_cli(int argc, char **argv) {
+    char dir_buf[1024];
+    default_key_dir(dir_buf, sizeof(dir_buf));
+    const char *dir = dir_buf;
+
+    for (int i = 2; i < argc; ++i) {
+        if (strcmp(argv[i], "--dir") == 0 && i + 1 < argc) {
+            dir = argv[++i];
+        } else {
+            fprintf(stderr, "error: unknown keygen option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
+
+    char pk_hex[TARSKI_ED25519_PK_SIZE * 2u + 1u];
+    if (!tarski_keygen_dir(dir, pk_hex)) {
+        fprintf(stderr, "error: failed to generate Ed25519 keypair in '%s'\n", dir);
+        return 1;
+    }
+    printf("Generated Ed25519 signing keypair in %s/\n", dir);
+    printf("  Private seed : %s/tarski.key (0600)\n", dir);
+    printf("  Public key   : %s\n", pk_hex);
+    return 0;
+}
+
+static int run_verify_cli(int argc, char **argv) {
+    if (argc < 3) {
+        fprintf(stderr, "error: usage: %s verify <tarski.receipt.json>\n", argv[0]);
+        return 1;
+    }
+    char pk_hex[TARSKI_ED25519_PK_SIZE * 2u + 1u];
+    char verdict[64];
+    char reason[256];
+    bool ok = tarski_receipt_verify_file(argv[2], pk_hex, verdict, reason);
+    printf("============================================================\n");
+    printf("TARSKI RECEIPT VERIFICATION\n");
+    printf("============================================================\n");
+    printf("  %-18s: %s\n", "Signature", ok ? "VALID" : "INVALID");
+    printf("  %-18s: %s\n", "Receipt Verdict", verdict[0] ? verdict : "(unknown)");
+    printf("  %-18s: %s\n", "Public Key", pk_hex[0] ? pk_hex : "(none)");
+    printf("  %-18s: %s\n", "Details", reason);
+    printf("============================================================\n");
+    return ok ? 0 : 2;
 }
 
 static int run_preflight_cli(int argc, char **argv) {
@@ -66,7 +120,7 @@ static int run_preflight_cli(int argc, char **argv) {
     }
 
     if (!builtin) {
-        fprintf(stderr, "error: --builtin <name> is required (e.g., double_add, cheated_double, broken_mod_dist)\n");
+        fprintf(stderr, "error: --builtin <name> is required\n");
         return 1;
     }
 
@@ -113,12 +167,12 @@ int main(int argc, char **argv) {
         return (argc < 2) ? 1 : 0;
     }
 
-    if (strcmp(argv[1], "preflight") == 0) {
-        return run_preflight_cli(argc, argv);
-    }
+    if (strcmp(argv[1], "keygen") == 0)    return run_keygen_cli(argc, argv);
+    if (strcmp(argv[1], "verify") == 0)    return run_verify_cli(argc, argv);
+    if (strcmp(argv[1], "preflight") == 0) return run_preflight_cli(argc, argv);
 
     if (strcmp(argv[1], "audit") != 0 || argc < 3) {
-        fprintf(stderr, "error: expected `audit <repo_path> --target <TheoremName>` or `preflight`\n\n");
+        fprintf(stderr, "error: expected `audit`, `keygen`, `verify`, or `preflight`\n\n");
         print_usage(argv[0]);
         return 1;
     }
@@ -130,6 +184,9 @@ int main(int argc, char **argv) {
     const char *spec_path = NULL;
     const char *receipt_path = "tarski.receipt.json";
     const char *html_path = "tarski_report.html";
+    char key_dir_buf[1024];
+    default_key_dir(key_dir_buf, sizeof(key_dir_buf));
+    const char *key_dir = key_dir_buf;
     bool skip_build = false;
     bool show_internals = false;
     uint32_t timeout_ms = 120000u;
@@ -143,6 +200,8 @@ int main(int argc, char **argv) {
             export_path = argv[++i];
         } else if (strcmp(argv[i], "--spec") == 0 && i + 1 < argc) {
             spec_path = argv[++i];
+        } else if (strcmp(argv[i], "--key") == 0 && i + 1 < argc) {
+            key_dir = argv[++i];
         } else if (strcmp(argv[i], "--receipt") == 0 && i + 1 < argc) {
             receipt_path = argv[++i];
         } else if (strcmp(argv[i], "--html") == 0 && i + 1 < argc) {
@@ -174,6 +233,9 @@ int main(int argc, char **argv) {
         }
         export_path = default_export;
     }
+
+    uint8_t signing_seed[TARSKI_ED25519_SEED_SIZE];
+    bool has_key = tarski_load_signing_seed(key_dir, signing_seed);
 
     TarskiSpecRegistry spec_reg;
     tarski_spec_registry_init(&spec_reg);
@@ -216,7 +278,10 @@ int main(int argc, char **argv) {
     TarskiSpecCheckResult spec_check;
     tarski_spec_verify(spec_path ? &spec_reg : NULL, &dag, &audit, &spec_check);
 
-    TarskiReceiptInput rin = { repo_path, target, &gauntlet, &dag, &audit, &spec_check };
+    TarskiReceiptInput rin = {
+        repo_path, target, &gauntlet, &dag, &audit, &spec_check,
+        has_key ? signing_seed : NULL
+    };
     if (!tarski_receipt_write_json(&rin, receipt_path)) {
         fprintf(stderr, "error: failed to write JSON receipt '%s'\n", receipt_path);
         tarski_audit_result_destroy(&audit);
@@ -243,6 +308,7 @@ int main(int argc, char **argv) {
     printf("  %-18s: %s (%s)\n", "Spec Registry", tarski_spec_status_str(spec_check.status), spec_check.reason);
     printf("  %-18s: %s\n", "Type AST SHA-256", spec_check.actual_type_sha256[0] ? spec_check.actual_type_sha256 : "(none)");
     printf("  %-18s: %s\n", "Spec AST SHA-256", spec_check.actual_spec_sha256[0] ? spec_check.actual_spec_sha256 : "(none)");
+    printf("  %-18s: %s\n", "Ed25519 Signed", has_key ? "YES (Ed25519-SHA256)" : "NO (run `tarski keygen`)");
     printf("  %-18s: %u passed / %u failed / %u skipped\n",
            "Kernels", gauntlet.kernels_passed, gauntlet.kernels_failed, gauntlet.kernels_skipped);
     for (uint32_t i = 0u; i < gauntlet.kernel_count; ++i) {
