@@ -87,7 +87,7 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     TarskiVerdict verdict = tarski_compute_verdict(in->gauntlet, in->audit);
 
     fputs("{\n", fp);
-    fputs("  \"schema_version\": \"tarski-receipt-v0.1\",\n", fp);
+    fputs("  \"schema_version\": \"tarski-receipt-v0.2\",\n", fp);
     fputs("  \"verdict\": ", fp);
     write_json_str(fp, tarski_verdict_str(verdict));
     fputs(",\n", fp);
@@ -104,11 +104,14 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     write_json_str(fp, (in->gauntlet && in->gauntlet->export_hashed) ? in->gauntlet->export_sha256 : "");
     fputs(",\n", fp);
 
-    /* Gauntlet section */
     fputs("  \"gauntlet\": {\n", fp);
     if (in->gauntlet) {
         fprintf(fp, "    \"lake_build_ok\": %s,\n", in->gauntlet->lake_build_ok ? "true" : "false");
+        fprintf(fp, "    \"lake_build_ms\": %llu,\n", (unsigned long long)in->gauntlet->lake_build_ms);
+        fprintf(fp, "    \"lake_build_rss_kb\": %llu,\n", (unsigned long long)in->gauntlet->lake_build_rss_kb);
         fprintf(fp, "    \"export_ok\": %s,\n", in->gauntlet->export_ok ? "true" : "false");
+        fprintf(fp, "    \"export_ms\": %llu,\n", (unsigned long long)in->gauntlet->export_ms);
+        fprintf(fp, "    \"export_rss_kb\": %llu,\n", (unsigned long long)in->gauntlet->export_rss_kb);
         fprintf(fp, "    \"consensus_passed\": %s,\n", in->gauntlet->consensus_passed ? "true" : "false");
         fprintf(fp, "    \"kernels_passed\": %u,\n", in->gauntlet->kernels_passed);
         fprintf(fp, "    \"kernels_failed\": %u,\n", in->gauntlet->kernels_failed);
@@ -120,9 +123,10 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
             write_json_str(fp, kr->name);
             fputs(", \"status\": ", fp);
             write_json_str(fp, tarski_kernel_status_str(kr->status));
-            fprintf(fp, ", \"exit_code\": %d, \"duration_ms\": %llu}%s\n",
+            fprintf(fp, ", \"exit_code\": %d, \"duration_ms\": %llu, \"peak_rss_kb\": %llu}%s\n",
                     kr->exit_code,
                     (unsigned long long)kr->duration_ms,
+                    (unsigned long long)kr->peak_rss_kb,
                     (i + 1u < in->gauntlet->kernel_count) ? "," : "");
         }
         fputs("    ]\n", fp);
@@ -131,7 +135,6 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     }
     fputs("  },\n", fp);
 
-    /* DAG Audit section */
     const TarskiAuditResult *a = in->audit;
     fputs("  \"dag_audit\": {\n", fp);
     fprintf(fp, "    \"target_found\": %s,\n", a->target_found ? "true" : "false");

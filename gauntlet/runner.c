@@ -1,3 +1,4 @@
+#define _DEFAULT_SOURCE
 #define _POSIX_C_SOURCE 200809L
 
 #include "gauntlet/runner.h"
@@ -102,7 +103,6 @@ bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
     }
 
     if (pid == 0) {
-        /* Child process: apply sandbox limits, wire I/O, and execvp directly. */
         close(pipefd[0]);
 
         if (spec->cwd && spec->cwd[0] != '\0') {
@@ -143,7 +143,6 @@ bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
         _exit(127);
     }
 
-    /* Parent process: drain pipe with poll() and enforce wall-clock timeout. */
     close(pipefd[1]);
     int flags = fcntl(pipefd[0], F_GETFL, 0);
     if (flags >= 0) {
@@ -198,13 +197,16 @@ bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
     close(pipefd[0]);
 
     int wstatus = 0;
-    while (waitpid(pid, &wstatus, 0) < 0) {
+    struct rusage ru;
+    memset(&ru, 0, sizeof(ru));
+    while (wait4(pid, &wstatus, 0, &ru) < 0) {
         if (errno != EINTR) {
             break;
         }
     }
 
     out->duration_ms = monotonic_ms() - t_start;
+    out->peak_rss_kb = (ru.ru_maxrss > 0L) ? (uint64_t)ru.ru_maxrss : 0u;
 
     if (timed_out) {
         out->status = TARSKI_KERNEL_TIMEOUT;
@@ -266,6 +268,7 @@ void tarski_gauntlet_run_checks(
         kr->status = res.status;
         kr->exit_code = res.exit_code;
         kr->duration_ms = res.duration_ms;
+        kr->peak_rss_kb = res.peak_rss_kb;
         memcpy(kr->output_snippet, res.output_snippet, sizeof(kr->output_snippet));
 
         if (kr->status == TARSKI_KERNEL_PASS) {
@@ -278,33 +281,62 @@ void tarski_gauntlet_run_checks(
     out->consensus_passed = (out->kernels_failed == 0u && out->kernels_passed >= 1u);
 }
 
+static void infer_module_name(const char *target, char *out_mod, size_t cap) {
+    if (!target || cap == 0u) {
+        if (cap > 0u) out_mod[0] = '\0';
+        return;
+    }
+    const char *dot = strchr(target, '.');
+    size_t len = dot ? (size_t)(dot - target) : strlen(target);
+    if (len >= cap) {
+        len = cap - 1u;
+    }
+    memcpy(out_mod, target, len);
+    out_mod[len] = '\0';
+}
+
 void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *out) {
     if (!cfg || !out) {
         return;
     }
     memset(out, 0, sizeof(*out));
-    uint32_t timeout = (cfg->timeout_ms == 0u) ? 60000u : cfg->timeout_ms;
+    uint32_t timeout = (cfg->timeout_ms == 0u) ? 120000u : cfg->timeout_ms;
+
+    char inferred_mod[256];
+    const char *mod = cfg->module_name;
+    if (!mod || mod[0] == '\0') {
+        infer_module_name(cfg->target_theorem, inferred_mod, sizeof(inferred_mod));
+        mod = inferred_mod;
+    }
+
+    bool has_lake = tarski_tool_available("lake");
 
     /* 1. lake build */
     if (cfg->skip_lake_build) {
         out->lake_build_ok = true;
-    } else if (tarski_tool_available("lake")) {
+    } else if (has_lake) {
         const char *const lake_argv[] = { "lake", "build", NULL };
         TarskiExecSpec spec = { lake_argv, cfg->repo_path, NULL, timeout, 0u, 0u };
         TarskiExecResult res;
-        out->lake_build_ok = tarski_exec_sandboxed(&spec, &res) && (res.status == TARSKI_KERNEL_PASS);
+        if (tarski_exec_sandboxed(&spec, &res)) {
+            out->lake_build_ok = (res.status == TARSKI_KERNEL_PASS);
+            out->lake_build_ms = res.duration_ms;
+            out->lake_build_rss_kb = res.peak_rss_kb;
+        }
     }
 
-    /* 2. lean4export */
+    /* 2. lake env lean4export <Module> -> export_ndjson_path */
     if (cfg->skip_export) {
         out->export_ok = (cfg->export_ndjson_path != NULL && access(cfg->export_ndjson_path, R_OK) == 0);
-    } else if (cfg->export_ndjson_path && tarski_tool_available("lean4export")) {
-        const char *const exp_argv[] = {
-            "lean4export", "--format=ndjson", cfg->target_theorem, NULL
-        };
+    } else if (cfg->export_ndjson_path && has_lake && tarski_tool_available("lean4export")) {
+        const char *const exp_argv[] = { "lake", "env", "lean4export", mod, NULL };
         TarskiExecSpec spec = { exp_argv, cfg->repo_path, cfg->export_ndjson_path, timeout, 0u, 0u };
         TarskiExecResult res;
-        out->export_ok = tarski_exec_sandboxed(&spec, &res) && (res.status == TARSKI_KERNEL_PASS);
+        if (tarski_exec_sandboxed(&spec, &res)) {
+            out->export_ok = (res.status == TARSKI_KERNEL_PASS);
+            out->export_ms = res.duration_ms;
+            out->export_rss_kb = res.peak_rss_kb;
+        }
     }
 
     /* 3. Hash the exported NDJSON artifact with SHA-256 */
@@ -317,8 +349,8 @@ void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *
     }
 
     /* 4. Multi-Kernel Verification Gauntlet */
-    const char *const lc_argv[]  = { "leanchecker", cfg->target_theorem, NULL };
-    const char *const lcp_argv[] = { "leanchecker", "--fresh", cfg->target_theorem, NULL };
+    const char *const lc_argv[]  = { "lake", "env", "leanchecker", mod, NULL };
+    const char *const lcp_argv[] = { "lake", "env", "leanchecker", "--fresh", mod, NULL };
     const char *const nan_argv[] = { "nanoda", cfg->export_ndjson_path, NULL };
     const char *const l4l_argv[] = { "lean4lean", cfg->export_ndjson_path, NULL };
     const char *const cmp_argv[] = { "comparator", cfg->export_ndjson_path, NULL };

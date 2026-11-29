@@ -309,6 +309,63 @@ static bool parse_decl_object(
     TarskiEventCallback cb,
     void *user_ctx,
     TarskiStreamStats *stats
+);
+
+/* Parses an array of declaration objects (types/ctors/recs) OR skips an array of integers. */
+static bool parse_decl_array_or_skip(
+    JsonCursor *c,
+    TarskiDeclKind elem_kind,
+    uint64_t line_no,
+    TarskiEventCallback cb,
+    void *user_ctx,
+    TarskiStreamStats *stats,
+    bool *out_emitted_any
+) {
+    if (!consume_char(c, '[')) {
+        return false;
+    }
+    skip_ws(c);
+    if (c->cur < c->end && *c->cur == ']') {
+        c->cur++;
+        return true;
+    }
+    if (c->cur < c->end && *c->cur != '{') {
+        for (;;) {
+            if (!skip_value(c, 1)) {
+                return false;
+            }
+            skip_ws(c);
+            if (c->cur < c->end && *c->cur == ',') {
+                c->cur++;
+                continue;
+            }
+            return consume_char(c, ']');
+        }
+    }
+
+    for (;;) {
+        if (!parse_decl_object(c, elem_kind, line_no, cb, user_ctx, stats)) {
+            return false;
+        }
+        if (out_emitted_any) {
+            *out_emitted_any = true;
+        }
+        skip_ws(c);
+        if (c->cur < c->end && *c->cur == ',') {
+            c->cur++;
+            continue;
+        }
+        return consume_char(c, ']');
+    }
+}
+
+static bool parse_decl_object(
+    JsonCursor *c,
+    TarskiDeclKind dk,
+    uint64_t line_no,
+    TarskiEventCallback cb,
+    void *user_ctx,
+    TarskiStreamStats *stats
 ) {
     TarskiExportEvent ev;
     memset(&ev, 0, sizeof(ev));
@@ -347,51 +404,16 @@ static bool parse_decl_object(
                 return false;
             }
         } else if (dk == TARSKI_DECL_INDUCTIVE && slice_eq(k, "types")) {
-            if (!consume_char(c, '[')) {
+            if (!parse_decl_array_or_skip(c, TARSKI_DECL_INDUCTIVE, line_no, cb, user_ctx, stats, &emitted_nested)) {
                 return false;
-            }
-            skip_ws(c);
-            if (c->cur < c->end && *c->cur == ']') {
-                c->cur++;
-            } else {
-                for (;;) {
-                    if (!parse_decl_object(c, TARSKI_DECL_INDUCTIVE, line_no, cb, user_ctx, stats)) {
-                        return false;
-                    }
-                    emitted_nested = true;
-                    skip_ws(c);
-                    if (c->cur < c->end && *c->cur == ',') {
-                        c->cur++;
-                        continue;
-                    }
-                    if (!consume_char(c, ']')) {
-                        return false;
-                    }
-                    break;
-                }
             }
         } else if (dk == TARSKI_DECL_INDUCTIVE && slice_eq(k, "ctors")) {
-            if (!consume_char(c, '[')) {
+            if (!parse_decl_array_or_skip(c, TARSKI_DECL_CTOR, line_no, cb, user_ctx, stats, NULL)) {
                 return false;
             }
-            skip_ws(c);
-            if (c->cur < c->end && *c->cur == ']') {
-                c->cur++;
-            } else {
-                for (;;) {
-                    if (!parse_decl_object(c, TARSKI_DECL_CTOR, line_no, cb, user_ctx, stats)) {
-                        return false;
-                    }
-                    skip_ws(c);
-                    if (c->cur < c->end && *c->cur == ',') {
-                        c->cur++;
-                        continue;
-                    }
-                    if (!consume_char(c, ']')) {
-                        return false;
-                    }
-                    break;
-                }
+        } else if (dk == TARSKI_DECL_INDUCTIVE && slice_eq(k, "recs")) {
+            if (!parse_decl_array_or_skip(c, TARSKI_DECL_REC, line_no, cb, user_ctx, stats, NULL)) {
+                return false;
             }
         } else {
             if (!skip_value(c, 1)) {
@@ -528,7 +550,7 @@ static bool parse_line(
             if (!parse_decl_object(&c, TARSKI_DECL_AXIOM, line_no, cb, user_ctx, stats)) {
                 return false;
             }
-        } else if (slice_eq(k, "theorem")) {
+        } else if (slice_eq(k, "thm") || slice_eq(k, "theorem")) {
             if (!parse_decl_object(&c, TARSKI_DECL_THEOREM, line_no, cb, user_ctx, stats)) {
                 return false;
             }
@@ -625,6 +647,7 @@ bool tarski_ndjson_parse_buffer(
         stats.lines_read++;
 
         if (!parse_line(line_start, line_len, line_no, cb, user_ctx, &stats)) {
+            stats.error_line = line_no;
             if (out_stats) {
                 *out_stats = stats;
             }

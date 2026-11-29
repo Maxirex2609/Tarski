@@ -68,7 +68,7 @@ typedef struct TarskiExportEvent {
             TarskiDeclKind decl_kind;
             uint32_t name_id;
             uint32_t type_expr_id;
-            uint32_t value_expr_id; /* TARSKI_ID_NONE for axioms/inductives/ctors/quot */
+            uint32_t value_expr_id; /* TARSKI_ID_NONE for axioms/inductives/ctors/quot/recs */
         } decl;
     } data;
 } TarskiExportEvent;
@@ -79,6 +79,7 @@ typedef struct TarskiStreamStats {
     uint64_t exprs_parsed;
     uint64_t decls_parsed;
     uint64_t bytes_processed;
+    uint64_t error_line; /* 0 on success, 1-based line number on parse failure */
 } TarskiStreamStats;
 
 /* Callback invoked per parsed event. Return false to abort streaming early. */

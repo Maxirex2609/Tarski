@@ -122,7 +122,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     fputs("#dag-info{position:absolute;bottom:10px;left:10px;background:rgba(22,27,34,.92);border:1px solid #30363d;padding:8px 12px;border-radius:6px;font-size:12px;pointer-events:none}\n", fp);
     fputs("</style>\n</head>\n<body>\n", fp);
 
-    /* Header */
     fputs("<header>\n<div><h1>TARSKI Verification &amp; Audit Ledger</h1><div class=\"mono muted\">Target: ", fp);
     write_html_escaped(fp, in->target_theorem ? in->target_theorem : "");
     fputs("</div></div>\n<div class=\"badge ", fp);
@@ -131,7 +130,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     fputs(tarski_verdict_str(verdict), fp);
     fputs("</div>\n</header>\n<main>\n", fp);
 
-    /* Summary KPI Row */
     fputs("<section class=\"grid\">\n", fp);
     fprintf(fp, "<div class=\"card\"><div class=\"muted\">Reachable Decls</div><div class=\"stat-val\">%u</div></div>\n", a->reachable_total);
     fprintf(fp, "<div class=\"card\"><div class=\"muted\">Boilerplate Pruned</div><div class=\"stat-val\">%u</div></div>\n", a->boilerplate_pruned);
@@ -139,33 +137,31 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     fprintf(fp, "<div class=\"card\"><div class=\"muted\">Custom Definitions</div><div class=\"stat-val\">%u</div></div>\n", a->custom_def_count);
     fputs("</section>\n", fp);
 
-    /* Provenance Card */
     fputs("<section class=\"card\"><h2>Cryptographic Provenance</h2><div class=\"mono\">Repo: ", fp);
     write_html_escaped(fp, in->repo_path ? in->repo_path : "");
     fputs("<br>Export SHA-256: ", fp);
     write_html_escaped(fp, (in->gauntlet && in->gauntlet->export_hashed) ? in->gauntlet->export_sha256 : "(not hashed)");
     fputs("</div></section>\n", fp);
 
-    /* Kernel Consensus Table */
     fputs("<section class=\"card\"><h2>Layer 2 — Multi-Kernel Gauntlet</h2>\n", fp);
-    fputs("<table><thead><tr><th>Kernel</th><th>Status</th><th>Exit Code</th><th>Duration</th></tr></thead><tbody>\n", fp);
+    fputs("<table><thead><tr><th>Kernel</th><th>Status</th><th>Exit Code</th><th>Duration</th><th>Peak RSS</th></tr></thead><tbody>\n", fp);
     if (in->gauntlet && in->gauntlet->kernel_count > 0u) {
         for (uint32_t i = 0u; i < in->gauntlet->kernel_count; ++i) {
             const TarskiKernelReport *kr = &in->gauntlet->kernels[i];
             fputs("<tr><td class=\"mono\">", fp);
             write_html_escaped(fp, kr->name);
-            fprintf(fp, "</td><td><span class=\"pill %s\">%s</span></td><td class=\"mono\">%d</td><td class=\"mono\">%llu ms</td></tr>\n",
+            fprintf(fp, "</td><td><span class=\"pill %s\">%s</span></td><td class=\"mono\">%d</td><td class=\"mono\">%llu ms</td><td class=\"mono\">%llu KB</td></tr>\n",
                     kernel_css_class(kr->status),
                     tarski_kernel_status_str(kr->status),
                     kr->exit_code,
-                    (unsigned long long)kr->duration_ms);
+                    (unsigned long long)kr->duration_ms,
+                    (unsigned long long)kr->peak_rss_kb);
         }
     } else {
-        fputs("<tr><td colspan=\"4\" class=\"muted\">No external kernels executed.</td></tr>\n", fp);
+        fputs("<tr><td colspan=\"5\" class=\"muted\">No external kernels executed.</td></tr>\n", fp);
     }
     fputs("</tbody></table></section>\n", fp);
 
-    /* Axiom Audit + Custom Definitions */
     fputs("<section class=\"card\"><h2>Layer 3 — Axiom Audit &amp; Custom Definitions</h2>\n", fp);
     fputs("<p><strong>Allowed Axioms:</strong> ", fp);
     write_node_chips(fp, in->dag, a->allowed_axioms, a->allowed_axiom_count, "chip-ok", "None");
@@ -175,7 +171,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     write_node_chips(fp, in->dag, a->custom_defs, a->custom_def_count, "chip-def", "None");
     fputs("</p></section>\n", fp);
 
-    /* Interactive Canvas DAG Panel */
     fputs("<section class=\"card\"><div id=\"dag-bar\"><h2>Pruned Proof Dependency DAG</h2>\n", fp);
     fputs("<div class=\"legend\">", fp);
     fputs("<span><i class=\"dot\" style=\"background:#58a6ff\"></i>Target</span>", fp);
@@ -187,7 +182,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     fputs("<div id=\"dag-wrap\"><canvas id=\"dag-canvas\"></canvas><div id=\"dag-info\">Drag to pan &bull; Scroll to zoom &bull; Click a node to inspect</div></div>\n", fp);
     fputs("</section>\n</main>\n", fp);
 
-    /* Embedded Graph Data */
     fputs("<script>\nconst TARSKI_GRAPH = {\n  targetId: ", fp);
     fprintf(fp, "%u,\n  nodes: [\n", a->target_node);
     for (uint32_t i = 0u; i < a->pruned_node_count; ++i) {
@@ -209,7 +203,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     }
     fputs("  ]\n};\n", fp);
 
-    /* Interactive Canvas Renderer (zero dependencies) */
     fputs("(function(){\n", fp);
     fputs("const cv=document.getElementById('dag-canvas'),ctx=cv.getContext('2d'),info=document.getElementById('dag-info');\n", fp);
     fputs("const nodes=TARSKI_GRAPH.nodes,edges=TARSKI_GRAPH.edges,byId=new Map();\n", fp);

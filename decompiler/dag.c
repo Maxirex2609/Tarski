@@ -55,11 +55,21 @@ static bool is_forbidden_symbol(const char *name) {
 static bool is_boilerplate_name(const char *name) {
     static const char *const PREFIXES[] = {
         "Init.", "Std.", "Lean.", "Mathlib.", "Batteries.",
+        "_private.Init.", "_private.Std.", "_private.Lean.",
+        "_private.Mathlib.", "_private.Batteries.",
         "Qq.", "Aesop.", "ProofWidgets.", "Classical.", "Quot.",
         "Nat.", "Int.", "Bool.", "List.", "Array.", "Option.",
-        "Eq.", "And.", "Or.", "Not.", "Iff.", "Exists.", "Subtype.",
-        "Prod.", "Sum.", "Sigma.", "PSigma.", "Fin.", "String.", "Char.",
-        "Decidable.", "Nonempty.", "BitVec."
+        "Eq.", "HEq.", "And.", "Or.", "Not.", "Iff.", "Exists.", "Subtype.",
+        "Prod.", "PProd.", "Sum.", "Sigma.", "PSigma.", "Fin.", "String.", "Char.",
+        "Unit.", "PUnit.", "True.", "False.", "Empty.", "PEmpty.",
+        "Decidable.", "Nonempty.", "BitVec.", "ByteArray.", "Substring.",
+        "UInt8.", "UInt16.", "UInt32.", "UInt64.", "USize.",
+        "WellFounded.", "WellFoundedRelation.", "Acc.", "Function.", "Pi.",
+        "Add.", "HAdd.", "Sub.", "HSub.", "Mul.", "HMul.", "Div.", "HDiv.",
+        "Mod.", "HMod.", "Pow.", "HPow.", "NatPow.", "Neg.", "LT.", "LE.", "GT.", "GE.",
+        "OfNat.", "NatCast.", "BEq.", "Dvd.", "Membership.", "GetElem.", "GetElem?.",
+        "LawfulGetElem.", "Inhabited.", "ToString.", "Subsingleton.", "inst",
+        "decidable_of_decidable_of_iff"
     };
     for (size_t i = 0; i < sizeof(PREFIXES) / sizeof(PREFIXES[0]); ++i) {
         if (has_prefix(name, PREFIXES[i])) {
@@ -68,10 +78,19 @@ static bool is_boilerplate_name(const char *name) {
     }
     static const char *const EXACT[] = {
         "Nat", "Int", "Bool", "List", "Array", "Option", "String", "Char",
-        "Eq", "HEq", "And", "Or", "Not", "True", "False", "Iff", "Exists",
-        "Subtype", "Prod", "Sum", "Sigma", "PSigma", "Unit", "PUnit",
+        "Eq", "HEq", "Ne", "And", "Or", "Not", "True", "False", "Iff", "Exists",
+        "Subtype", "Prod", "PProd", "Sum", "Sigma", "PSigma", "Unit", "PUnit",
         "Empty", "PEmpty", "ULift", "PLift", "Fin", "Quot", "Quotient",
-        "Decidable", "Nonempty", "BitVec", "propext"
+        "Decidable", "DecidableEq", "Nonempty", "BitVec", "ByteArray",
+        "UInt8", "UInt16", "UInt32", "UInt64", "USize", "propext",
+        "Add", "HAdd", "Sub", "HSub", "Mul", "HMul", "Div", "HDiv",
+        "Mod", "HMod", "Pow", "HPow", "NatPow", "Neg", "LT", "LE", "GT", "GE",
+        "OfNat", "NatCast", "BEq", "Dvd", "Membership", "GetElem", "GetElem?",
+        "LawfulGetElem", "Inhabited", "ToString", "Subsingleton",
+        "WellFounded", "WellFoundedRelation", "Acc", "InvImage",
+        "id", "rfl", "ite", "dite", "iteInduction", "absurd", "cast", "flip",
+        "outParam", "autoParam", "inferInstance", "decEq", "namedPattern",
+        "panic", "panicCore", "panicWithPosWithDecl", "mkPanicMessageWithDecl"
     };
     for (size_t i = 0; i < sizeof(EXACT) / sizeof(EXACT[0]); ++i) {
         if (strcmp(name, EXACT[i]) == 0) {
@@ -556,7 +575,6 @@ bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, Tars
         return false;
     }
 
-    /* Pass 1: Iterative BFS over CSR from target_node (zero malloc in loop). */
     uint32_t qh = 0u, qt = 0u;
     visited[target] = 1u;
     queue[qt++] = target;
@@ -620,7 +638,6 @@ bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, Tars
         if (is_kept[u])                              out->pruned_nodes[out->pruned_node_count++] = u;
     }
 
-    /* Pass 2: Build pruned edges with transitive contraction through boilerplate nodes. */
     uint32_t *stamp = (uint32_t *)calloc((size_t)n, sizeof(uint32_t));
     uint32_t *subq = (uint32_t *)malloc((size_t)n * sizeof(uint32_t));
     uint32_t pe_cap = (pruned_cnt > 16u) ? (pruned_cnt * 4u) : 64u;
@@ -678,7 +695,6 @@ bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, Tars
                 pe[out->pruned_edge_count].to = cur;
                 out->pruned_edge_count++;
             } else {
-                /* Boilerplate node: contract through it to reach load-bearing deps. */
                 uint32_t bstart = dag->row_ptr[cur];
                 uint32_t bend = dag->row_ptr[cur + 1u];
                 for (uint32_t e = bstart; e < bend; ++e) {

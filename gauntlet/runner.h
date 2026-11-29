@@ -32,6 +32,7 @@ typedef struct TarskiExecResult {
     int exit_code;
     int term_signal;
     uint64_t duration_ms;
+    uint64_t peak_rss_kb;        /* Peak resident set size from wait4()/rusage.ru_maxrss */
     char output_snippet[TARSKI_LOG_SNIPPET_CAP];
     size_t output_len;
 } TarskiExecResult;
@@ -47,21 +48,27 @@ typedef struct TarskiKernelReport {
     TarskiKernelStatus status;
     int exit_code;
     uint64_t duration_ms;
+    uint64_t peak_rss_kb;
     char output_snippet[TARSKI_LOG_SNIPPET_CAP];
 } TarskiKernelReport;
 
 typedef struct TarskiGauntletConfig {
     const char *repo_path;
+    const char *module_name;        /* Optional Lean module (NULL = inferred from target_theorem) */
     const char *target_theorem;
     const char *export_ndjson_path; /* Path to write/read lean4export NDJSON */
     bool skip_lake_build;
     bool skip_export;
-    uint32_t timeout_ms;            /* Per-step timeout in ms (0 = 60000 ms) */
+    uint32_t timeout_ms;            /* Per-step timeout in ms (0 = 120000 ms) */
 } TarskiGauntletConfig;
 
 typedef struct TarskiGauntletReport {
     bool lake_build_ok;
+    uint64_t lake_build_ms;
+    uint64_t lake_build_rss_kb;
     bool export_ok;
+    uint64_t export_ms;
+    uint64_t export_rss_kb;
     bool export_hashed;
     char export_sha256[TARSKI_SHA256_HEX_SIZE];
 
@@ -77,7 +84,7 @@ typedef struct TarskiGauntletReport {
 /* Returns true if `binary` is executable (directly or via PATH). */
 bool tarski_tool_available(const char *binary);
 
-/* Runs a single sandboxed child process via fork+execvp (never invokes /bin/sh). */
+/* Runs a single sandboxed child process via fork+execvp and reaps with wait4(). */
 bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out);
 
 /* Runs a caller-provided list of kernel checks and populates consensus counters. */

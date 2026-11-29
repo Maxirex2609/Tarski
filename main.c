@@ -11,16 +11,17 @@
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v0.1 — Zero-Trust Lean 4 Verification & Proof Decompiler\n\n"
+        "TARSKI v0.2 — Zero-Trust Lean 4 Verification & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n\n"
         "Options:\n"
         "  --target <name>     Fully-qualified Lean theorem name (required)\n"
+        "  --module <name>     Lean module to export/check (default: inferred from --target)\n"
         "  --export <path>     Path to lean4export NDJSON file (default: <repo>/.tarski_export.ndjson)\n"
         "  --skip-build        Skip `lake build` and `lean4export` (audit existing --export file)\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
-        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 60000)\n"
+        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n"
         "  -h, --help          Show this help message\n",
         prog);
 }
@@ -54,15 +55,18 @@ int main(int argc, char **argv) {
 
     const char *repo_path = argv[2];
     const char *target = NULL;
+    const char *module_name = NULL;
     const char *export_path = NULL;
     const char *receipt_path = "tarski.receipt.json";
     const char *html_path = "tarski_report.html";
     bool skip_build = false;
-    uint32_t timeout_ms = 60000u;
+    uint32_t timeout_ms = 120000u;
 
     for (int i = 3; i < argc; ++i) {
         if (strcmp(argv[i], "--target") == 0 && i + 1 < argc) {
             target = argv[++i];
+        } else if (strcmp(argv[i], "--module") == 0 && i + 1 < argc) {
+            module_name = argv[++i];
         } else if (strcmp(argv[i], "--export") == 0 && i + 1 < argc) {
             export_path = argv[++i];
         } else if (strcmp(argv[i], "--receipt") == 0 && i + 1 < argc) {
@@ -71,7 +75,7 @@ int main(int argc, char **argv) {
             html_path = argv[++i];
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
             unsigned long v = strtoul(argv[++i], NULL, 10);
-            timeout_ms = (v > 0ul && v <= UINT32_MAX) ? (uint32_t)v : 60000u;
+            timeout_ms = (v > 0ul && v <= UINT32_MAX) ? (uint32_t)v : 120000u;
         } else if (strcmp(argv[i], "--skip-build") == 0) {
             skip_build = true;
         } else {
@@ -99,6 +103,7 @@ int main(int argc, char **argv) {
     TarskiGauntletConfig gcfg;
     memset(&gcfg, 0, sizeof(gcfg));
     gcfg.repo_path = repo_path;
+    gcfg.module_name = module_name;
     gcfg.target_theorem = target;
     gcfg.export_ndjson_path = export_path;
     gcfg.skip_lake_build = skip_build;
@@ -140,13 +145,21 @@ int main(int argc, char **argv) {
     TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit);
 
     printf("============================================================\n");
-    printf("TARSKI v0.1 AUDIT SUMMARY\n");
+    printf("TARSKI v0.2 AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);
     printf("  %-18s: %s\n", "Export SHA-256", gauntlet.export_hashed ? gauntlet.export_sha256 : "(none)");
     printf("  %-18s: %u passed / %u failed / %u skipped\n",
            "Kernels", gauntlet.kernels_passed, gauntlet.kernels_failed, gauntlet.kernels_skipped);
+    for (uint32_t i = 0u; i < gauntlet.kernel_count; ++i) {
+        const TarskiKernelReport *kr = &gauntlet.kernels[i];
+        printf("    - %-20s %-7s (%llu ms, %llu KB RSS)\n",
+               kr->name,
+               tarski_kernel_status_str(kr->status),
+               (unsigned long long)kr->duration_ms,
+               (unsigned long long)kr->peak_rss_kb);
+    }
     printf("  %-18s: %u reachable (%u boilerplate pruned, %u load-bearing)\n",
            "Proof DAG", audit.reachable_total, audit.boilerplate_pruned, audit.pruned_node_count);
     print_node_list("Allowed Axioms", &dag, audit.allowed_axioms, audit.allowed_axiom_count);
