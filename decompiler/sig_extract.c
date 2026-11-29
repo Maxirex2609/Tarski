@@ -10,6 +10,7 @@
 
 typedef struct SigBuilder {
     TarskiIntern intern;
+    TarskiArena lit_arena;
     TarskiSymId *name_to_sym;
     uint32_t name_cap;
 
@@ -214,8 +215,20 @@ static bool on_sig_event(const TarskiExportEvent *ev, void *ctx) {
         b->expr_c2[eid] = ev->data.expr.children[2];
         b->expr_bi[eid] = ev->data.expr.binder_info;
         b->expr_aux[eid] = ev->data.expr.aux_idx;
-        b->expr_lit[eid] = ev->data.expr.lit_str;
-        b->expr_lit_len[eid] = (uint32_t)ev->data.expr.lit_len;
+        if (ev->data.expr.lit_str && ev->data.expr.lit_len > 0u) {
+            const char *copied = tarski_arena_strndup(&b->lit_arena,
+                                                      ev->data.expr.lit_str,
+                                                      ev->data.expr.lit_len);
+            if (!copied) {
+                b->oom = true;
+                return false;
+            }
+            b->expr_lit[eid] = copied;
+            b->expr_lit_len[eid] = (uint32_t)ev->data.expr.lit_len;
+        } else {
+            b->expr_lit[eid] = NULL;
+            b->expr_lit_len[eid] = 0u;
+        }
     } else if (ev->kind == TARSKI_EV_DECL) {
         uint32_t nid = ev->data.decl.name_id;
         if (nid >= b->name_cap || b->name_to_sym[nid] == TARSKI_SYM_INVALID) return true;
@@ -525,6 +538,7 @@ static void builder_free(SigBuilder *b) {
     free(b->expr_lit_len);
     free(b->node_type_expr);
     free(b->name_buf);
+    tarski_arena_destroy(&b->lit_arena);
     tarski_intern_destroy(&b->intern);
 }
 
@@ -556,6 +570,12 @@ static bool extract_internal(
     SigBuilder b;
     memset(&b, 0, sizeof(b));
     if (!tarski_intern_init(&b.intern, 256u)) {
+        free(want);
+        free(type_exprs);
+        return false;
+    }
+    if (!tarski_arena_init(&b.lit_arena, 16u * 1024u)) {
+        tarski_intern_destroy(&b.intern);
         free(want);
         free(type_exprs);
         return false;
