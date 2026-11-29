@@ -62,6 +62,14 @@ static const char *kernel_css_class(TarskiKernelStatus s) {
     }
 }
 
+static const char *spec_css_class(TarskiSpecStatus s) {
+    switch (s) {
+        case TARSKI_SPEC_MATCH:    return "pill-pass";
+        case TARSKI_SPEC_MISMATCH: return "pill-fail";
+        default:                   return "pill-skip";
+    }
+}
+
 static void write_node_chips(FILE *fp, const TarskiDag *dag, const uint32_t *nodes, uint32_t count, const char *cls, const char *empty_msg) {
     if (count == 0u) {
         fprintf(fp, "<span class=\"muted\">%s</span>", empty_msg);
@@ -83,7 +91,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         return false;
     }
 
-    TarskiVerdict verdict = tarski_compute_verdict(in->gauntlet, in->audit);
+    TarskiVerdict verdict = tarski_compute_verdict(in->gauntlet, in->audit, in->spec);
     const TarskiAuditResult *a = in->audit;
 
     fputs("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n", fp);
@@ -141,6 +149,19 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     write_html_escaped(fp, in->repo_path ? in->repo_path : "");
     fputs("<br>Export SHA-256: ", fp);
     write_html_escaped(fp, (in->gauntlet && in->gauntlet->export_hashed) ? in->gauntlet->export_sha256 : "(not hashed)");
+    fputs("</div></section>\n", fp);
+
+    /* Layer 4: Canonical Spec Registry Card */
+    TarskiSpecStatus sstat = in->spec ? in->spec->status : TARSKI_SPEC_NONE;
+    fputs("<section class=\"card\"><h2>Layer 4 — Canonical Spec Registry</h2>\n", fp);
+    fprintf(fp, "<p><span class=\"pill %s\">%s</span> ", spec_css_class(sstat), tarski_spec_status_str(sstat));
+    if (in->spec && in->spec->reason[0] != '\0') {
+        write_html_escaped(fp, in->spec->reason);
+    }
+    fputs("</p>\n<div class=\"mono\">Type AST SHA-256: ", fp);
+    write_html_escaped(fp, (in->spec && in->spec->actual_type_sha256[0] != '\0') ? in->spec->actual_type_sha256 : "(none)");
+    fputs("<br>Spec AST SHA-256: ", fp);
+    write_html_escaped(fp, (in->spec && in->spec->actual_spec_sha256[0] != '\0') ? in->spec->actual_spec_sha256 : "(none)");
     fputs("</div></section>\n", fp);
 
     fputs("<section class=\"card\"><h2>Layer 2 — Multi-Kernel Gauntlet</h2>\n", fp);

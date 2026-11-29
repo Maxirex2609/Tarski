@@ -2,6 +2,7 @@
 #include "gauntlet/runner.h"
 #include "ledger/html_report.h"
 #include "ledger/receipt.h"
+#include "registry/spec_registry.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -18,6 +19,7 @@ static void print_usage(const char *prog) {
         "  --target <name>     Fully-qualified Lean theorem name (required)\n"
         "  --module <name>     Lean module to export/check (default: inferred from --target)\n"
         "  --export <path>     Path to lean4export NDJSON file (default: <repo>/.tarski_export.ndjson)\n"
+        "  --spec <path>       Canonical Spec Registry JSON file for anti-spoofing verification\n"
         "  --skip-build        Skip `lake build` and `lean4export` (audit existing --export file)\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
@@ -57,6 +59,7 @@ int main(int argc, char **argv) {
     const char *target = NULL;
     const char *module_name = NULL;
     const char *export_path = NULL;
+    const char *spec_path = NULL;
     const char *receipt_path = "tarski.receipt.json";
     const char *html_path = "tarski_report.html";
     bool skip_build = false;
@@ -69,6 +72,8 @@ int main(int argc, char **argv) {
             module_name = argv[++i];
         } else if (strcmp(argv[i], "--export") == 0 && i + 1 < argc) {
             export_path = argv[++i];
+        } else if (strcmp(argv[i], "--spec") == 0 && i + 1 < argc) {
+            spec_path = argv[++i];
         } else if (strcmp(argv[i], "--receipt") == 0 && i + 1 < argc) {
             receipt_path = argv[++i];
         } else if (strcmp(argv[i], "--html") == 0 && i + 1 < argc) {
@@ -99,6 +104,17 @@ int main(int argc, char **argv) {
         export_path = default_export;
     }
 
+    /* Optional Layer 4: Load Canonical Spec Registry */
+    TarskiSpecRegistry spec_reg;
+    tarski_spec_registry_init(&spec_reg);
+    if (spec_path) {
+        if (!tarski_spec_registry_load_file(&spec_reg, spec_path)) {
+            fprintf(stderr, "error: failed to load canonical spec registry '%s'\n", spec_path);
+            tarski_spec_registry_destroy(&spec_reg);
+            return 1;
+        }
+    }
+
     /* Layer 2: Sandboxed Multi-Kernel Gauntlet */
     TarskiGauntletConfig gcfg;
     memset(&gcfg, 0, sizeof(gcfg));
@@ -117,6 +133,7 @@ int main(int argc, char **argv) {
     TarskiDag dag;
     if (!tarski_dag_build_from_file(&dag, export_path)) {
         fprintf(stderr, "error: failed to parse lean4export NDJSON file '%s'\n", export_path);
+        tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
 
@@ -124,25 +141,32 @@ int main(int argc, char **argv) {
     if (!tarski_dag_audit_target(&dag, target, &audit)) {
         fprintf(stderr, "error: internal OOM while auditing target '%s'\n", target);
         tarski_dag_destroy(&dag);
+        tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
 
+    /* Layer 4: Structural AST Spec Verification */
+    TarskiSpecCheckResult spec_check;
+    tarski_spec_verify(spec_path ? &spec_reg : NULL, &dag, &audit, &spec_check);
+
     /* Layer 5: Deterministic Receipt + Self-Contained HTML/Canvas Report */
-    TarskiReceiptInput rin = { repo_path, target, &gauntlet, &dag, &audit };
+    TarskiReceiptInput rin = { repo_path, target, &gauntlet, &dag, &audit, &spec_check };
     if (!tarski_receipt_write_json(&rin, receipt_path)) {
         fprintf(stderr, "error: failed to write JSON receipt '%s'\n", receipt_path);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
     if (!tarski_report_write_html(&rin, html_path)) {
         fprintf(stderr, "error: failed to write HTML report '%s'\n", html_path);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
 
-    TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit);
+    TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit, &spec_check);
 
     printf("============================================================\n");
     printf("TARSKI v0.2 AUDIT SUMMARY\n");
@@ -150,6 +174,9 @@ int main(int argc, char **argv) {
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);
     printf("  %-18s: %s\n", "Export SHA-256", gauntlet.export_hashed ? gauntlet.export_sha256 : "(none)");
+    printf("  %-18s: %s (%s)\n", "Spec Registry", tarski_spec_status_str(spec_check.status), spec_check.reason);
+    printf("  %-18s: %s\n", "Type AST SHA-256", spec_check.actual_type_sha256[0] ? spec_check.actual_type_sha256 : "(none)");
+    printf("  %-18s: %s\n", "Spec AST SHA-256", spec_check.actual_spec_sha256[0] ? spec_check.actual_spec_sha256 : "(none)");
     printf("  %-18s: %u passed / %u failed / %u skipped\n",
            "Kernels", gauntlet.kernels_passed, gauntlet.kernels_failed, gauntlet.kernels_skipped);
     for (uint32_t i = 0u; i < gauntlet.kernel_count; ++i) {
@@ -171,6 +198,7 @@ int main(int argc, char **argv) {
 
     tarski_audit_result_destroy(&audit);
     tarski_dag_destroy(&dag);
+    tarski_spec_registry_destroy(&spec_reg);
 
     return (verdict == TARSKI_VERDICT_VERIFIED || verdict == TARSKI_VERDICT_AUDIT_ONLY) ? 0 : 2;
 }

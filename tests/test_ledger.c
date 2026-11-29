@@ -3,6 +3,7 @@
 #include "gauntlet/runner.h"
 #include "ledger/html_report.h"
 #include "ledger/receipt.h"
+#include "registry/spec_registry.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -39,16 +40,22 @@ static void test_deterministic_json_and_html_report(void) {
     gauntlet.kernels[0].status = TARSKI_KERNEL_PASS;
     gauntlet.kernels[0].exit_code = 0;
     gauntlet.kernels[0].duration_ms = 42u;
+    gauntlet.kernels[0].peak_rss_kb = 12000u;
     snprintf(gauntlet.kernels[1].name, sizeof(gauntlet.kernels[1].name), "nanoda");
     gauntlet.kernels[1].status = TARSKI_KERNEL_PASS;
     gauntlet.kernels[1].exit_code = 0;
     gauntlet.kernels[1].duration_ms = 17u;
+    gauntlet.kernels[1].peak_rss_kb = 8000u;
     gauntlet.kernels_passed = 2u;
     gauntlet.consensus_passed = true;
 
-    assert(tarski_compute_verdict(&gauntlet, &audit) == TARSKI_VERDICT_VERIFIED);
+    TarskiSpecCheckResult spec;
+    tarski_spec_verify(NULL, &dag, &audit, &spec);
+    assert(spec.status == TARSKI_SPEC_NONE);
 
-    TarskiReceiptInput in = { "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit };
+    assert(tarski_compute_verdict(&gauntlet, &audit, &spec) == TARSKI_VERDICT_VERIFIED);
+
+    TarskiReceiptInput in = { "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec };
     const char *p1 = "/tmp/tarski_test_receipt_1.json";
     const char *p2 = "/tmp/tarski_test_receipt_2.json";
     const char *html_path = "/tmp/tarski_test_report.html";
@@ -57,14 +64,12 @@ static void test_deterministic_json_and_html_report(void) {
     assert(tarski_receipt_write_json(&in, p2));
     assert(tarski_report_write_html(&in, html_path));
 
-    /* Byte-for-byte determinism check on JSON receipt. */
     uint8_t d1[TARSKI_SHA256_DIGEST_SIZE];
     uint8_t d2[TARSKI_SHA256_DIGEST_SIZE];
     assert(tarski_sha256_file(p1, d1));
     assert(tarski_sha256_file(p2, d2));
     assert(memcmp(d1, d2, TARSKI_SHA256_DIGEST_SIZE) == 0);
 
-    /* Verify HTML report contains canvas, embedded graph, and verdict. */
     FILE *fp = fopen(html_path, "rb");
     assert(fp != NULL);
     char buf[16384] = {0};
@@ -75,6 +80,7 @@ static void test_deterministic_json_and_html_report(void) {
     assert(strstr(buf, "TARSKI_GRAPH") != NULL);
     assert(strstr(buf, "VERIFIED") != NULL);
     assert(strstr(buf, "Demo.CustomMetric") != NULL);
+    assert(strstr(buf, "SPEC_NONE") != NULL);
 
     remove(p1);
     remove(p2);

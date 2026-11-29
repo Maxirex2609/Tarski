@@ -2,6 +2,7 @@
 #define TARSKI_DECOMPILER_DAG_H
 
 #include "core/intern.h"
+#include "core/sha256.h"
 #include "decompiler/ndjson_stream.h"
 
 #include <stdbool.h>
@@ -21,6 +22,8 @@ typedef struct TarskiDag {
     TarskiSymId *node_sym;
     TarskiDeclKind *node_kind;
     uint16_t *node_flags;
+    uint8_t (*node_type_hash)[TARSKI_SHA256_DIGEST_SIZE]; /* Structural SHA-256 of type AST */
+    uint8_t (*node_val_hash)[TARSKI_SHA256_DIGEST_SIZE];  /* Structural SHA-256 of def/opaque value AST */
     uint32_t node_count;
 
     /* O(1) map from TarskiSymId -> node_id (TARSKI_ID_NONE if not a declared constant). */

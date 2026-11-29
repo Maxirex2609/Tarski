@@ -5,13 +5,17 @@
 
 TarskiVerdict tarski_compute_verdict(
     const TarskiGauntletReport *gauntlet,
-    const TarskiAuditResult *audit
+    const TarskiAuditResult *audit,
+    const TarskiSpecCheckResult *spec
 ) {
     if (!audit || !audit->target_found) {
         return TARSKI_VERDICT_REJECTED_TARGET;
     }
     if (!audit->axiom_audit_passed || audit->forbidden_axiom_count > 0u) {
         return TARSKI_VERDICT_REJECTED_AXIOM;
+    }
+    if (spec && spec->status == TARSKI_SPEC_MISMATCH) {
+        return TARSKI_VERDICT_REJECTED_SPEC;
     }
     if (gauntlet && gauntlet->kernels_failed > 0u) {
         return TARSKI_VERDICT_REJECTED_KERNEL;
@@ -29,6 +33,7 @@ const char *tarski_verdict_str(TarskiVerdict verdict) {
         case TARSKI_VERDICT_REJECTED_AXIOM:  return "REJECTED_AXIOM";
         case TARSKI_VERDICT_REJECTED_KERNEL: return "REJECTED_KERNEL";
         case TARSKI_VERDICT_REJECTED_TARGET: return "REJECTED_TARGET";
+        case TARSKI_VERDICT_REJECTED_SPEC:   return "REJECTED_SPEC_MISMATCH";
         default:                             return "UNKNOWN";
     }
 }
@@ -84,7 +89,7 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
         return false;
     }
 
-    TarskiVerdict verdict = tarski_compute_verdict(in->gauntlet, in->audit);
+    TarskiVerdict verdict = tarski_compute_verdict(in->gauntlet, in->audit, in->spec);
 
     fputs("{\n", fp);
     fputs("  \"schema_version\": \"tarski-receipt-v0.2\",\n", fp);
@@ -104,6 +109,32 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     write_json_str(fp, (in->gauntlet && in->gauntlet->export_hashed) ? in->gauntlet->export_sha256 : "");
     fputs(",\n", fp);
 
+    /* Layer 4: Canonical Spec Registry */
+    fputs("  \"spec_registry\": {\n", fp);
+    if (in->spec) {
+        fputs("    \"status\": ", fp);
+        write_json_str(fp, tarski_spec_status_str(in->spec->status));
+        fputs(",\n", fp);
+        fprintf(fp, "    \"in_registry\": %s,\n", in->spec->in_registry ? "true" : "false");
+        fprintf(fp, "    \"statement_match\": %s,\n", in->spec->statement_match ? "true" : "false");
+        fprintf(fp, "    \"defs_match\": %s,\n", in->spec->defs_match ? "true" : "false");
+        fputs("    \"actual_type_sha256\": ", fp);
+        write_json_str(fp, in->spec->actual_type_sha256);
+        fputs(",\n    \"actual_spec_sha256\": ", fp);
+        write_json_str(fp, in->spec->actual_spec_sha256);
+        fputs(",\n    \"expected_type_sha256\": ", fp);
+        write_json_str(fp, in->spec->expected_type_sha256);
+        fputs(",\n    \"expected_spec_sha256\": ", fp);
+        write_json_str(fp, in->spec->expected_spec_sha256);
+        fputs(",\n    \"reason\": ", fp);
+        write_json_str(fp, in->spec->reason);
+        fputs("\n", fp);
+    } else {
+        fputs("    \"status\": \"SPEC_NONE\",\n    \"in_registry\": false\n", fp);
+    }
+    fputs("  },\n", fp);
+
+    /* Layer 2: Multi-Kernel Gauntlet */
     fputs("  \"gauntlet\": {\n", fp);
     if (in->gauntlet) {
         fprintf(fp, "    \"lake_build_ok\": %s,\n", in->gauntlet->lake_build_ok ? "true" : "false");
@@ -135,6 +166,7 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     }
     fputs("  },\n", fp);
 
+    /* Layer 3: Proof DAG Audit */
     const TarskiAuditResult *a = in->audit;
     fputs("  \"dag_audit\": {\n", fp);
     fprintf(fp, "    \"target_found\": %s,\n", a->target_found ? "true" : "false");

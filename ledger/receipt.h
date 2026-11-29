@@ -3,6 +3,7 @@
 
 #include "decompiler/dag.h"
 #include "gauntlet/runner.h"
+#include "registry/spec_registry.h"
 
 #include <stdbool.h>
 
@@ -11,7 +12,8 @@ typedef enum TarskiVerdict {
     TARSKI_VERDICT_AUDIT_ONLY,
     TARSKI_VERDICT_REJECTED_AXIOM,
     TARSKI_VERDICT_REJECTED_KERNEL,
-    TARSKI_VERDICT_REJECTED_TARGET
+    TARSKI_VERDICT_REJECTED_TARGET,
+    TARSKI_VERDICT_REJECTED_SPEC
 } TarskiVerdict;
 
 typedef struct TarskiReceiptInput {
@@ -20,12 +22,14 @@ typedef struct TarskiReceiptInput {
     const TarskiGauntletReport *gauntlet;
     const TarskiDag *dag;
     const TarskiAuditResult *audit;
+    const TarskiSpecCheckResult *spec; /* Optional Layer 4 spec check result */
 } TarskiReceiptInput;
 
-/* Computes the canonical TARSKI verdict from gauntlet + DAG audit results. */
+/* Computes the canonical TARSKI verdict from gauntlet + DAG audit + spec registry. */
 TarskiVerdict tarski_compute_verdict(
     const TarskiGauntletReport *gauntlet,
-    const TarskiAuditResult *audit
+    const TarskiAuditResult *audit,
+    const TarskiSpecCheckResult *spec
 );
 
 /* Human-readable string for TarskiVerdict. */

@@ -12,6 +12,7 @@ typedef struct DagBuilder {
     uint32_t name_cap;
 
     /* lean4export `ie` ID -> SoA expression arrays */
+    uint8_t *expr_kind;
     TarskiSymId *expr_const_sym;
     uint32_t *expr_child0;
     uint32_t *expr_child1;
@@ -158,6 +159,10 @@ static bool ensure_expr_cap(DagBuilder *b, uint32_t id) {
         new_cap *= 2u;
     }
 
+    uint8_t *ek = (uint8_t *)realloc(b->expr_kind, (size_t)new_cap * sizeof(uint8_t));
+    if (!ek) return false;
+    b->expr_kind = ek;
+
     TarskiSymId *cs = (TarskiSymId *)realloc(b->expr_const_sym, (size_t)new_cap * sizeof(TarskiSymId));
     if (!cs) return false;
     b->expr_const_sym = cs;
@@ -179,6 +184,7 @@ static bool ensure_expr_cap(DagBuilder *b, uint32_t id) {
     b->expr_child_count = cc;
 
     for (uint32_t i = b->expr_cap; i < new_cap; ++i) {
+        b->expr_kind[i] = (uint8_t)TARSKI_EXPR_LEAF;
         b->expr_const_sym[i] = TARSKI_SYM_INVALID;
         b->expr_child0[i] = TARSKI_ID_NONE;
         b->expr_child1[i] = TARSKI_ID_NONE;
@@ -300,6 +306,7 @@ static bool on_export_event(const TarskiExportEvent *ev, void *ctx) {
         if (cname != TARSKI_ID_NONE && cname < b->name_cap) {
             csym = b->name_to_sym[cname];
         }
+        b->expr_kind[eid] = (uint8_t)ev->data.expr.expr_kind;
         b->expr_const_sym[eid] = csym;
         b->expr_child0[eid] = ev->data.expr.children[0];
         b->expr_child1[eid] = ev->data.expr.children[1];
@@ -328,6 +335,7 @@ static bool on_export_event(const TarskiExportEvent *ev, void *ctx) {
 
 static void builder_free_temps(DagBuilder *b) {
     free(b->name_to_sym);
+    free(b->expr_kind);
     free(b->expr_const_sym);
     free(b->expr_child0);
     free(b->expr_child1);
@@ -336,6 +344,58 @@ static void builder_free_temps(DagBuilder *b) {
     free(b->node_type_expr);
     free(b->node_val_expr);
     free(b->name_buf);
+}
+
+/* Deterministic, ID-independent prefix-free structural SHA-256 hash of an expression AST. */
+static void hash_expr_subtree(
+    const DagBuilder *b,
+    uint32_t root_eid,
+    uint8_t out_hash[TARSKI_SHA256_DIGEST_SIZE],
+    uint32_t *stack,
+    uint32_t stack_cap
+) {
+    TarskiSha256Ctx ctx;
+    tarski_sha256_init(&ctx);
+
+    if (root_eid == TARSKI_ID_NONE || root_eid >= b->expr_cap) {
+        const char *none_tag = "NONE";
+        tarski_sha256_update(&ctx, none_tag, 4u);
+        tarski_sha256_final(&ctx, out_hash);
+        return;
+    }
+
+    uint32_t sp = 0u;
+    stack[sp++] = root_eid;
+    uint32_t steps = 0u;
+    const uint32_t MAX_STEPS = 250000u;
+
+    while (sp > 0u && steps < MAX_STEPS) {
+        uint32_t eid = stack[--sp];
+        steps++;
+
+        uint8_t hdr[2] = { b->expr_kind[eid], b->expr_child_count[eid] };
+        tarski_sha256_update(&ctx, hdr, sizeof(hdr));
+
+        TarskiSymId csym = b->expr_const_sym[eid];
+        if (csym != TARSKI_SYM_INVALID) {
+            const char *cname = tarski_intern_str(b->intern, csym);
+            uint32_t clen = tarski_intern_len(b->intern, csym);
+            if (cname) {
+                tarski_sha256_update(&ctx, cname, (size_t)clen + 1u);
+            }
+        }
+
+        uint8_t cc = b->expr_child_count[eid];
+        uint32_t ch[3] = { b->expr_child0[eid], b->expr_child1[eid], b->expr_child2[eid] };
+        for (int i = (int)cc - 1; i >= 0; --i) {
+            uint32_t cid = ch[i];
+            if (cid != TARSKI_ID_NONE && cid < b->expr_cap && sp < stack_cap) {
+                stack[sp++] = cid;
+            }
+        }
+    }
+
+    tarski_sha256_final(&ctx, out_hash);
 }
 
 static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
@@ -364,8 +424,11 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
     b->node_kind = NULL;
     b->node_flags = NULL;
 
+    size_t hash_count = (dag->node_count > 0u) ? (size_t)dag->node_count : 1u;
+    dag->node_type_hash = calloc(hash_count, sizeof(*dag->node_type_hash));
+    dag->node_val_hash  = calloc(hash_count, sizeof(*dag->node_val_hash));
     dag->row_ptr = (uint32_t *)calloc((size_t)dag->node_count + 1u, sizeof(uint32_t));
-    if (!dag->row_ptr) {
+    if (!dag->node_type_hash || !dag->node_val_hash || !dag->row_ptr) {
         return false;
     }
 
@@ -388,6 +451,14 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
     uint32_t cur_stamp = 0u;
 
     for (uint32_t u = 0u; u < dag->node_count; ++u) {
+        /* Structural AST hashes for Layer 4 Canonical Spec verification. */
+        hash_expr_subtree(b, b->node_type_expr[u], dag->node_type_hash[u], stack, stack_cap);
+        if (dag->node_kind[u] == TARSKI_DECL_DEF || dag->node_kind[u] == TARSKI_DECL_OPAQUE) {
+            hash_expr_subtree(b, b->node_val_expr[u], dag->node_val_hash[u], stack, stack_cap);
+        } else {
+            hash_expr_subtree(b, TARSKI_ID_NONE, dag->node_val_hash[u], stack, stack_cap);
+        }
+
         dag->row_ptr[u] = edge_count;
         cur_stamp++;
         uint32_t sp = 0u;
@@ -497,6 +568,8 @@ void tarski_dag_destroy(TarskiDag *dag) {
     free(dag->node_sym);
     free(dag->node_kind);
     free(dag->node_flags);
+    free(dag->node_type_hash);
+    free(dag->node_val_hash);
     free(dag->sym_to_node);
     free(dag->row_ptr);
     free(dag->col_idx);
