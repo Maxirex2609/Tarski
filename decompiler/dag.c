@@ -346,7 +346,6 @@ static void builder_free_temps(DagBuilder *b) {
     free(b->name_buf);
 }
 
-/* Deterministic, ID-independent prefix-free structural SHA-256 hash of an expression AST. */
 static void hash_expr_subtree(
     const DagBuilder *b,
     uint32_t root_eid,
@@ -451,7 +450,6 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
     uint32_t cur_stamp = 0u;
 
     for (uint32_t u = 0u; u < dag->node_count; ++u) {
-        /* Structural AST hashes for Layer 4 Canonical Spec verification. */
         hash_expr_subtree(b, b->node_type_expr[u], dag->node_type_hash[u], stack, stack_cap);
         if (dag->node_kind[u] == TARSKI_DECL_DEF || dag->node_kind[u] == TARSKI_DECL_OPAQUE) {
             hash_expr_subtree(b, b->node_val_expr[u], dag->node_val_hash[u], stack, stack_cap);
@@ -609,7 +607,16 @@ const char *tarski_decl_kind_str(TarskiDeclKind kind) {
     }
 }
 
-static bool is_kept_in_pruned_dag(const TarskiDag *dag, uint32_t node_id, uint32_t target_node) {
+static bool is_kept_in_pruned_dag(
+    const TarskiDag *dag,
+    uint32_t node_id,
+    uint32_t target_node,
+    bool target_has_ns,
+    bool show_internals
+) {
+    if (show_internals) {
+        return true;
+    }
     if (node_id == target_node) {
         return true;
     }
@@ -617,10 +624,28 @@ static bool is_kept_in_pruned_dag(const TarskiDag *dag, uint32_t node_id, uint32
     if ((f & (TARSKI_NODE_AXIOM_ALLOWED | TARSKI_NODE_AXIOM_FORBIDDEN)) != 0u) {
         return true;
     }
-    return (f & TARSKI_NODE_BOILERPLATE) == 0u;
+    if ((f & TARSKI_NODE_BOILERPLATE) != 0u) {
+        return false;
+    }
+    /* When auditing a namespaced project target (e.g. `TarskiDemo.double_add`),
+     * bare root-namespace declarations with no '.' (like `dite_eq_left`, `iff_self`,
+     * `forall_congr`, `true_and`) are Lean 4 Init/Prelude micro-plumbing and are
+     * collapsed into clean transitive edges unless `--show-internals` is passed. */
+    if (target_has_ns) {
+        const char *name = tarski_dag_node_name(dag, node_id);
+        if (name && strchr(name, '.') == NULL) {
+            return false;
+        }
+    }
+    return true;
 }
 
-bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, TarskiAuditResult *out) {
+bool tarski_dag_audit_target_ex(
+    const TarskiDag *dag,
+    const char *target_name,
+    bool show_internals,
+    TarskiAuditResult *out
+) {
     if (!dag || !target_name || !out) {
         return false;
     }
@@ -636,6 +661,7 @@ bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, Tars
 
     out->target_found = true;
     out->target_node = target;
+    bool target_has_ns = (strchr(target_name, '.') != NULL);
 
     uint32_t n = dag->node_count;
     uint8_t *visited = (uint8_t *)calloc((size_t)n, sizeof(uint8_t));
@@ -665,7 +691,7 @@ bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, Tars
         if ((f & TARSKI_NODE_AXIOM_FORBIDDEN) != 0u) forbidden_cnt++;
         if ((f & TARSKI_NODE_CUSTOM_DEF) != 0u)      custom_def_cnt++;
 
-        if (is_kept_in_pruned_dag(dag, u, target)) {
+        if (is_kept_in_pruned_dag(dag, u, target, target_has_ns, show_internals)) {
             is_kept[u] = 1u;
             pruned_cnt++;
         } else {
@@ -789,6 +815,10 @@ bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, Tars
     free(stamp);
     free(subq);
     return true;
+}
+
+bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, TarskiAuditResult *out) {
+    return tarski_dag_audit_target_ex(dag, target_name, false, out);
 }
 
 void tarski_audit_result_destroy(TarskiAuditResult *res) {

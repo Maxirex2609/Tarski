@@ -68,28 +68,25 @@ typedef struct TarskiAuditResult {
     uint32_t pruned_edge_count;
 } TarskiAuditResult;
 
-/* Builds a CSR Proof Dependency DAG from an in-memory NDJSON buffer. */
 bool tarski_dag_build_from_buffer(TarskiDag *dag, const char *buf, size_t len);
-
-/* Builds a CSR Proof Dependency DAG from a memory-mapped lean4export NDJSON file. */
 bool tarski_dag_build_from_file(TarskiDag *dag, const char *path);
-
-/* Releases all memory owned by the DAG. */
 void tarski_dag_destroy(TarskiDag *dag);
 
-/* Looks up a node ID by fully-qualified Lean name, or TARSKI_ID_NONE. */
 uint32_t tarski_dag_find_node(const TarskiDag *dag, const char *name);
-
-/* Returns the interned name of a node ID, or NULL if invalid. */
 const char *tarski_dag_node_name(const TarskiDag *dag, uint32_t node_id);
-
-/* Returns a human-readable string for a declaration kind. */
 const char *tarski_decl_kind_str(TarskiDeclKind kind);
 
-/* Audits `target_name`: traverses CSR, checks axioms, extracts custom defs, and prunes boilerplate. */
+/* Audits `target_name` with configurable stdlib/internal pruning (`show_internals`). */
+bool tarski_dag_audit_target_ex(
+    const TarskiDag *dag,
+    const char *target_name,
+    bool show_internals,
+    TarskiAuditResult *out
+);
+
+/* Convenience wrapper with human-readable default pruning (show_internals = false). */
 bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, TarskiAuditResult *out);
 
-/* Frees buffers inside a TarskiAuditResult. */
 void tarski_audit_result_destroy(TarskiAuditResult *res);
 
 #endif /* TARSKI_DECOMPILER_DAG_H */

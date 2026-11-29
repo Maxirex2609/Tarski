@@ -13,7 +13,7 @@
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v0.2 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
+        "TARSKI v0.3 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
         "  %s preflight --builtin <name> [--iters <N>] [--seed <S>]\n\n"
@@ -23,6 +23,7 @@ static void print_usage(const char *prog) {
         "  --export <path>     Path to lean4export NDJSON file (default: <repo>/.tarski_export.ndjson)\n"
         "  --spec <path>       Canonical Spec Registry JSON file for anti-spoofing verification\n"
         "  --skip-build        Skip `lake build` and `lean4export` (audit existing --export file)\n"
+        "  --show-internals    Keep Init/Std/Mathlib internal nodes in the proof DAG\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
         "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n\n"
@@ -130,6 +131,7 @@ int main(int argc, char **argv) {
     const char *receipt_path = "tarski.receipt.json";
     const char *html_path = "tarski_report.html";
     bool skip_build = false;
+    bool show_internals = false;
     uint32_t timeout_ms = 120000u;
 
     for (int i = 3; i < argc; ++i) {
@@ -150,6 +152,8 @@ int main(int argc, char **argv) {
             timeout_ms = (v > 0ul && v <= UINT32_MAX) ? (uint32_t)v : 120000u;
         } else if (strcmp(argv[i], "--skip-build") == 0) {
             skip_build = true;
+        } else if (strcmp(argv[i], "--show-internals") == 0) {
+            show_internals = true;
         } else {
             fprintf(stderr, "error: unknown or incomplete option '%s'\n", argv[i]);
             return 1;
@@ -202,7 +206,7 @@ int main(int argc, char **argv) {
     }
 
     TarskiAuditResult audit;
-    if (!tarski_dag_audit_target(&dag, target, &audit)) {
+    if (!tarski_dag_audit_target_ex(&dag, target, show_internals, &audit)) {
         fprintf(stderr, "error: internal OOM while auditing target '%s'\n", target);
         tarski_dag_destroy(&dag);
         tarski_spec_registry_destroy(&spec_reg);
@@ -231,7 +235,7 @@ int main(int argc, char **argv) {
     TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit, &spec_check);
 
     printf("============================================================\n");
-    printf("TARSKI v0.2 AUDIT SUMMARY\n");
+    printf("TARSKI v0.3 AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);
