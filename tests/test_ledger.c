@@ -1,6 +1,9 @@
+cat << 'EOF' > ~/tarski/tests/test_ledger.c
 #include "core/ed25519.h"
 #include "core/sha256.h"
 #include "decompiler/dag.h"
+#include "decompiler/explain.h"
+#include "decompiler/ladder.h"
 #include "decompiler/sig_extract.h"
 #include "gauntlet/runner.h"
 #include "ledger/html_report.h"
@@ -24,7 +27,7 @@ static const char *LEDGER_FIXTURE =
     "{\"def\":{\"name\":3,\"type\":0,\"value\":1}}\n"
     "{\"theorem\":{\"name\":4,\"type\":0,\"value\":2}}\n";
 
-static void test_deterministic_signed_receipt_and_tamper_detection(void) {
+static void test_deterministic_signed_receipt_and_trust_boundary(void) {
     TarskiDag dag;
     assert(tarski_dag_build_from_buffer(&dag, LEDGER_FIXTURE, strlen(LEDGER_FIXTURE)));
 
@@ -35,6 +38,16 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
     assert(tarski_sig_table_init(&sigs, dag.node_count));
     assert(tarski_sig_extract_buffer(&sigs, LEDGER_FIXTURE, strlen(LEDGER_FIXTURE),
                                      &dag, audit.pruned_nodes, audit.pruned_node_count));
+
+    TarskiLadder ladder;
+    assert(tarski_ladder_build(&dag, &audit, &ladder));
+    const char *lp = "/tmp/tarski_test_ledger_ladder.json";
+    const char *ep = "/tmp/tarski_test_ledger_explain.json";
+    assert(tarski_ladder_write_json(&ladder, &dag, &sigs, "Demo.MainThm", lp));
+    assert(tarski_explain_generate_file(lp, ep, NULL));
+
+    TarskiExplainSet explain;
+    assert(tarski_explain_load_file(&explain, ep));
 
     TarskiGauntletReport gauntlet;
     memset(&gauntlet, 0, sizeof(gauntlet));
@@ -59,24 +72,28 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
     uint8_t seed[TARSKI_ED25519_SEED_SIZE];
     assert(tarski_load_signing_seed(keydir, seed));
 
-    TarskiReceiptInput in = {
-        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs
+    /* Write receipt WITHOUT explain and WITH explain: must be byte-for-byte identical. */
+    TarskiReceiptInput in_no_explain = {
+        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs, &ladder, NULL
+    };
+    TarskiReceiptInput in_with_explain = {
+        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs, &ladder, &explain
     };
     const char *p1 = "/tmp/tarski_test_signed_1.json";
     const char *p2 = "/tmp/tarski_test_signed_2.json";
     const char *html_path = "/tmp/tarski_test_report.html";
 
-    assert(tarski_receipt_write_json(&in, p1));
-    assert(tarski_receipt_write_json(&in, p2));
-    assert(tarski_report_write_html(&in, html_path));
+    assert(tarski_receipt_write_json(&in_no_explain, p1));
+    assert(tarski_receipt_write_json(&in_with_explain, p2));
+    assert(tarski_report_write_html(&in_with_explain, html_path));
 
-    /* Deterministic signature + payload */
+    /* Strict Trust Boundary: Ed25519-signed receipt must NEVER depend on AI explanations. */
     uint8_t d1[TARSKI_SHA256_DIGEST_SIZE], d2[TARSKI_SHA256_DIGEST_SIZE];
     assert(tarski_sha256_file(p1, d1));
     assert(tarski_sha256_file(p2, d2));
     assert(memcmp(d1, d2, TARSKI_SHA256_DIGEST_SIZE) == 0);
 
-    /* Confirm human-readable target signature was emitted */
+    /* Confirm human-readable target signature was emitted and UNVERIFIED_AI_EXPLANATION is absent */
     FILE *rfp = fopen(p1, "rb");
     assert(rfp != NULL);
     char rbuf[4096] = {0};
@@ -84,6 +101,7 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
     fclose(rfp);
     assert(rn > 0u);
     assert(strstr(rbuf, "\"target_signature\": \"Prop\"") != NULL);
+    assert(strstr(rbuf, "UNVERIFIED_AI_EXPLANATION") == NULL);
 
     /* Offline verify succeeds */
     char v_pk[65], v_verdict[64], v_reason[256];
@@ -101,17 +119,22 @@ static void test_deterministic_signed_receipt_and_tamper_detection(void) {
 
     remove(p1);
     remove(p2);
+    remove(lp);
+    remove(ep);
     remove(html_path);
     remove("/tmp/tarski_test_keys/tarski.key");
     remove("/tmp/tarski_test_keys/tarski.pub");
     rmdir(keydir);
+    tarski_explain_destroy(&explain);
+    tarski_ladder_destroy(&ladder);
     tarski_sig_table_destroy(&sigs);
     tarski_audit_result_destroy(&audit);
     tarski_dag_destroy(&dag);
 }
 
 int main(void) {
-    test_deterministic_signed_receipt_and_tamper_detection();
-    printf("[PASS] Step 5 ledger/receipt + ed25519 + html_report tests passed under sanitizers.\n");
+    test_deterministic_signed_receipt_and_trust_boundary();
+    printf("[PASS] Step 5 ledger/receipt + ed25519 + trust-boundary + html_report tests passed under sanitizers.\n");
     return 0;
 }
+EOF

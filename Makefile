@@ -1,3 +1,4 @@
+cat << 'EOF' > ~/tarski/Makefile
 CC := gcc
 
 CFLAGS_COMMON       := -std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -I.
@@ -12,11 +13,12 @@ NDJSON_SRCS    := decompiler/ndjson_stream.c
 DAG_SRCS       := $(CORE_SRCS) $(NDJSON_SRCS) decompiler/dag.c
 SIG_SRCS       := $(DAG_SRCS) decompiler/sig_extract.c
 LADDER_SRCS    := $(SIG_SRCS) decompiler/ladder.c
+EXPLAIN_SRCS   := decompiler/explain.c
 GAUNTLET_SRCS  := core/sha256.c gauntlet/runner.c
 REGISTRY_SRCS  := $(DAG_SRCS) registry/spec_registry.c
 PREFLIGHT_SRCS := preflight/fuzzer.c
-LEDGER_SRCS    := $(REGISTRY_SRCS) decompiler/sig_extract.c gauntlet/runner.c ledger/receipt.c ledger/html_report.c
-ALL_SRCS       := $(LEDGER_SRCS) decompiler/ladder.c $(PREFLIGHT_SRCS) main.c
+LEDGER_SRCS    := $(REGISTRY_SRCS) decompiler/sig_extract.c decompiler/ladder.c decompiler/explain.c gauntlet/runner.c ledger/receipt.c ledger/html_report.c
+ALL_SRCS       := $(LEDGER_SRCS) $(PREFLIGHT_SRCS) main.c
 
 .PHONY: all debug asan release clean
 
@@ -31,6 +33,7 @@ debug: $(BUILD_DIR)
 	$(CC) $(CFLAGS_DEBUG) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_DEBUG) $(SIG_SRCS) tests/test_sig.c -o $(BUILD_DIR)/test_sig
 	$(CC) $(CFLAGS_DEBUG) $(LADDER_SRCS) tests/test_ladder.c -o $(BUILD_DIR)/test_ladder
+	$(CC) $(CFLAGS_DEBUG) $(EXPLAIN_SRCS) tests/test_explain.c -o $(BUILD_DIR)/test_explain
 	$(CC) $(CFLAGS_DEBUG) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_DEBUG) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
 	$(CC) $(CFLAGS_DEBUG) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
@@ -41,6 +44,7 @@ debug: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_sig
 	./$(BUILD_DIR)/test_ladder
+	./$(BUILD_DIR)/test_explain
 	./$(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_registry
 	./$(BUILD_DIR)/test_preflight
@@ -52,6 +56,7 @@ asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_ASAN) $(SIG_SRCS) tests/test_sig.c -o $(BUILD_DIR)/test_sig
 	$(CC) $(CFLAGS_ASAN) $(LADDER_SRCS) tests/test_ladder.c -o $(BUILD_DIR)/test_ladder
+	$(CC) $(CFLAGS_ASAN) $(EXPLAIN_SRCS) tests/test_explain.c -o $(BUILD_DIR)/test_explain
 	$(CC) $(CFLAGS_ASAN) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_ASAN) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
 	$(CC) $(CFLAGS_ASAN) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
@@ -62,6 +67,7 @@ asan: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_sig
 	./$(BUILD_DIR)/test_ladder
+	./$(BUILD_DIR)/test_explain
 	./$(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_registry
 	./$(BUILD_DIR)/test_preflight
@@ -73,6 +79,7 @@ release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_TEST_RELEASE) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_TEST_RELEASE) $(SIG_SRCS) tests/test_sig.c -o $(BUILD_DIR)/test_sig
 	$(CC) $(CFLAGS_TEST_RELEASE) $(LADDER_SRCS) tests/test_ladder.c -o $(BUILD_DIR)/test_ladder
+	$(CC) $(CFLAGS_TEST_RELEASE) $(EXPLAIN_SRCS) tests/test_explain.c -o $(BUILD_DIR)/test_explain
 	$(CC) $(CFLAGS_TEST_RELEASE) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	$(CC) $(CFLAGS_TEST_RELEASE) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
 	$(CC) $(CFLAGS_TEST_RELEASE) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
@@ -83,6 +90,7 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_sig
 	./$(BUILD_DIR)/test_ladder
+	./$(BUILD_DIR)/test_explain
 	./$(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_registry
 	./$(BUILD_DIR)/test_preflight
@@ -90,3 +98,4 @@ release: $(BUILD_DIR)
 
 clean:
 	rm -rf $(BUILD_DIR) tarski
+EOF

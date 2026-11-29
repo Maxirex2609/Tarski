@@ -1,5 +1,7 @@
+cat << 'EOF' > ~/tarski/main.c
 #include "core/ed25519.h"
 #include "decompiler/dag.h"
+#include "decompiler/explain.h"
 #include "decompiler/ladder.h"
 #include "decompiler/sig_extract.h"
 #include "gauntlet/runner.h"
@@ -20,6 +22,7 @@ static void print_usage(const char *prog) {
         "TARSKI v0.4 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
+        "  %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>]\n"
         "  %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>] [--desc <text>]\n"
         "  %s keygen [--dir <path>]\n"
         "  %s verify <tarski.receipt.json>\n"
@@ -34,9 +37,10 @@ static void print_usage(const char *prog) {
         "  --show-internals    Keep Init/Std/Mathlib internal nodes in the proof DAG\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --ladder <path>     Proof ladder JSON output path (default: tarski.ladder.json)\n"
+        "  --explain <path>    Optional UNVERIFIED_AI_EXPLANATION JSON for HTML report (never signed)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
         "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n",
-        prog, prog, prog, prog, prog);
+        prog, prog, prog, prog, prog, prog);
 }
 
 static void default_key_dir(char *out, size_t cap) {
@@ -59,6 +63,43 @@ static void print_node_list(const char *label, const TarskiDag *dag, const uint3
         printf("%s", tarski_dag_node_name(dag, nodes[i]));
     }
     printf("\n");
+}
+
+static int run_explain_cli(int argc, char **argv) {
+    if (argc < 3) {
+        fprintf(stderr, "error: usage: %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>]\n", argv[0]);
+        return 1;
+    }
+    const char *ladder_path = argv[2];
+    const char *out_path = "tarski.explain.json";
+    const char *ext_cmd = getenv("TARSKI_EXPLAIN_CMD");
+
+    for (int i = 3; i < argc; ++i) {
+        if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
+            out_path = argv[++i];
+        } else if (strcmp(argv[i], "--cmd") == 0 && i + 1 < argc) {
+            ext_cmd = argv[++i];
+        } else {
+            fprintf(stderr, "error: unknown or incomplete explain option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
+
+    if (!tarski_explain_generate_file(ladder_path, out_path, ext_cmd)) {
+        fprintf(stderr, "error: failed to generate explanations from '%s'\n", ladder_path);
+        return 1;
+    }
+
+    printf("============================================================\n");
+    printf("TARSKI PROOF EXPLAINER (NON-VERIFIED LAYER)\n");
+    printf("============================================================\n");
+    printf("  %-18s: %s\n", "Input Ladder", ladder_path);
+    printf("  %-18s: %s\n", "Output JSON", out_path);
+    printf("  %-18s: %s\n", "Generator", (ext_cmd && ext_cmd[0]) ? ext_cmd : "tarski-offline-structural-v0.4");
+    printf("  %-18s: %s\n", "Trust Tag", TARSKI_EXPLAIN_TRUST_TAG);
+    printf("  %-18s: %s\n", "Receipt Signed", "NO (strictly excluded from Ed25519 signature)");
+    printf("============================================================\n");
+    return 0;
 }
 
 static int run_keygen_cli(int argc, char **argv) {
@@ -303,13 +344,14 @@ int main(int argc, char **argv) {
         return (argc < 2) ? 1 : 0;
     }
 
+    if (strcmp(argv[1], "explain") == 0)   return run_explain_cli(argc, argv);
     if (strcmp(argv[1], "pin-spec") == 0)  return run_pin_spec_cli(argc, argv);
     if (strcmp(argv[1], "keygen") == 0)    return run_keygen_cli(argc, argv);
     if (strcmp(argv[1], "verify") == 0)    return run_verify_cli(argc, argv);
     if (strcmp(argv[1], "preflight") == 0) return run_preflight_cli(argc, argv);
 
     if (strcmp(argv[1], "audit") != 0 || argc < 3) {
-        fprintf(stderr, "error: expected `audit`, `pin-spec`, `keygen`, `verify`, or `preflight`\n\n");
+        fprintf(stderr, "error: expected `audit`, `explain`, `pin-spec`, `keygen`, `verify`, or `preflight`\n\n");
         print_usage(argv[0]);
         return 1;
     }
@@ -321,6 +363,7 @@ int main(int argc, char **argv) {
     const char *spec_path = NULL;
     const char *receipt_path = "tarski.receipt.json";
     const char *ladder_path = "tarski.ladder.json";
+    const char *explain_path = NULL;
     const char *html_path = "tarski_report.html";
     char key_dir_buf[1024];
     default_key_dir(key_dir_buf, sizeof(key_dir_buf));
@@ -344,6 +387,8 @@ int main(int argc, char **argv) {
             receipt_path = argv[++i];
         } else if (strcmp(argv[i], "--ladder") == 0 && i + 1 < argc) {
             ladder_path = argv[++i];
+        } else if (strcmp(argv[i], "--explain") == 0 && i + 1 < argc) {
+            explain_path = argv[++i];
         } else if (strcmp(argv[i], "--html") == 0 && i + 1 < argc) {
             html_path = argv[++i];
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
@@ -387,6 +432,19 @@ int main(int argc, char **argv) {
         }
     }
 
+    TarskiExplainSet explain_set;
+    tarski_explain_init(&explain_set);
+    bool has_explain = false;
+    if (explain_path) {
+        if (!tarski_explain_load_file(&explain_set, explain_path)) {
+            fprintf(stderr, "error: failed to load explanation JSON '%s'\n", explain_path);
+            tarski_explain_destroy(&explain_set);
+            tarski_spec_registry_destroy(&spec_reg);
+            return 1;
+        }
+        has_explain = true;
+    }
+
     TarskiGauntletConfig gcfg;
     memset(&gcfg, 0, sizeof(gcfg));
     gcfg.repo_path = repo_path;
@@ -403,6 +461,7 @@ int main(int argc, char **argv) {
     TarskiDag dag;
     if (!tarski_dag_build_from_file(&dag, export_path)) {
         fprintf(stderr, "error: failed to parse lean4export NDJSON file '%s'\n", export_path);
+        tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
@@ -411,6 +470,7 @@ int main(int argc, char **argv) {
     if (!tarski_dag_audit_target_ex(&dag, target, show_internals, &audit)) {
         fprintf(stderr, "error: internal OOM while auditing target '%s'\n", target);
         tarski_dag_destroy(&dag);
+        tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
@@ -420,6 +480,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "error: internal OOM initializing signature table\n");
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
@@ -429,6 +490,7 @@ int main(int argc, char **argv) {
             tarski_sig_table_destroy(&sigs);
             tarski_audit_result_destroy(&audit);
             tarski_dag_destroy(&dag);
+            tarski_explain_destroy(&explain_set);
             tarski_spec_registry_destroy(&spec_reg);
             return 1;
         }
@@ -440,6 +502,7 @@ int main(int argc, char **argv) {
         tarski_sig_table_destroy(&sigs);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
@@ -449,6 +512,7 @@ int main(int argc, char **argv) {
         tarski_sig_table_destroy(&sigs);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
@@ -459,7 +523,9 @@ int main(int argc, char **argv) {
     TarskiReceiptInput rin = {
         repo_path, target, &gauntlet, &dag, &audit, &spec_check,
         has_key ? signing_seed : NULL,
-        &sigs
+        &sigs,
+        &ladder,
+        has_explain ? &explain_set : NULL
     };
     if (!tarski_receipt_write_json(&rin, receipt_path)) {
         fprintf(stderr, "error: failed to write JSON receipt '%s'\n", receipt_path);
@@ -467,6 +533,7 @@ int main(int argc, char **argv) {
         tarski_sig_table_destroy(&sigs);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
@@ -476,6 +543,7 @@ int main(int argc, char **argv) {
         tarski_sig_table_destroy(&sigs);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
@@ -514,6 +582,12 @@ int main(int argc, char **argv) {
            ladder.tier_counts[TARSKI_TIER_STEPPING_STONES],
            ladder.tier_counts[TARSKI_TIER_SUMMIT],
            ladder_path);
+    if (has_explain) {
+        printf("  %-18s: %u entries (%s, excluded from receipt)\n",
+               "AI Explanations", explain_set.count, explain_set.trust_tag);
+    } else {
+        printf("  %-18s: (none)\n", "AI Explanations");
+    }
     print_node_list("Allowed Axioms", &dag, audit.allowed_axioms, audit.allowed_axiom_count);
     print_node_list("Forbidden Axioms", &dag, audit.forbidden_axioms, audit.forbidden_axiom_count);
     print_node_list("Custom Defs", &dag, audit.custom_defs, audit.custom_def_count);
@@ -525,7 +599,9 @@ int main(int argc, char **argv) {
     tarski_sig_table_destroy(&sigs);
     tarski_audit_result_destroy(&audit);
     tarski_dag_destroy(&dag);
+    tarski_explain_destroy(&explain_set);
     tarski_spec_registry_destroy(&spec_reg);
 
     return (verdict == TARSKI_VERDICT_VERIFIED || verdict == TARSKI_VERDICT_AUDIT_ONLY) ? 0 : 2;
 }
+EOF
