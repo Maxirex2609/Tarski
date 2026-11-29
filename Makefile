@@ -1,9 +1,10 @@
 CC := gcc
 
-CFLAGS_COMMON  := -std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -I.
-CFLAGS_DEBUG   := $(CFLAGS_COMMON) -g3 -O0 -DTARSKI_DEBUG
-CFLAGS_ASAN    := $(CFLAGS_COMMON) -g3 -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -DTARSKI_DEBUG
-CFLAGS_RELEASE := $(CFLAGS_COMMON) -O3 -DNDEBUG
+CFLAGS_COMMON       := -std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -I.
+CFLAGS_DEBUG        := $(CFLAGS_COMMON) -g3 -O0 -DTARSKI_DEBUG
+CFLAGS_ASAN         := $(CFLAGS_COMMON) -g3 -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -DTARSKI_DEBUG
+CFLAGS_TEST_RELEASE := $(CFLAGS_COMMON) -O3
+CFLAGS_RELEASE      := $(CFLAGS_COMMON) -O3 -DNDEBUG
 
 BUILD_DIR     := build
 CORE_SRCS     := core/arena.c core/intern.c core/sha256.c
@@ -14,7 +15,7 @@ LEDGER_SRCS   := $(DAG_SRCS) gauntlet/runner.c ledger/receipt.c ledger/html_repo
 ALL_SRCS      := $(LEDGER_SRCS) main.c
 
 .PHONY: all debug asan release clean
-
+ 
 all: release
 
 $(BUILD_DIR):
@@ -47,11 +48,11 @@ asan: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_ledger
 
 release: $(BUILD_DIR)
-	$(CC) $(CFLAGS_RELEASE) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
-	$(CC) $(CFLAGS_RELEASE) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
-	$(CC) $(CFLAGS_RELEASE) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
-	$(CC) $(CFLAGS_RELEASE) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
-	$(CC) $(CFLAGS_RELEASE) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
+	$(CC) $(CFLAGS_TEST_RELEASE) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
+	$(CC) $(CFLAGS_TEST_RELEASE) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
+	$(CC) $(CFLAGS_TEST_RELEASE) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
+	$(CC) $(CFLAGS_TEST_RELEASE) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
+	$(CC) $(CFLAGS_TEST_RELEASE) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
 	$(CC) $(CFLAGS_RELEASE) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
