@@ -1,0 +1,6 @@
+build/
+*.o
+*.out
+tarski
+tarski.receipt.json
+tarski_report.html
