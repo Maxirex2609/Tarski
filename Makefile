@@ -5,10 +5,11 @@ CFLAGS_DEBUG   := $(CFLAGS_COMMON) -g3 -O0 -DTARSKI_DEBUG
 CFLAGS_ASAN    := $(CFLAGS_COMMON) -g3 -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -DTARSKI_DEBUG
 CFLAGS_RELEASE := $(CFLAGS_COMMON) -O3 -DNDEBUG
 
-BUILD_DIR   := build
-CORE_SRCS   := core/arena.c core/intern.c core/sha256.c
-NDJSON_SRCS := decompiler/ndjson_stream.c
-DAG_SRCS    := $(CORE_SRCS) $(NDJSON_SRCS) decompiler/dag.c
+BUILD_DIR     := build
+CORE_SRCS     := core/arena.c core/intern.c core/sha256.c
+NDJSON_SRCS   := decompiler/ndjson_stream.c
+DAG_SRCS      := $(CORE_SRCS) $(NDJSON_SRCS) decompiler/dag.c
+GAUNTLET_SRCS := core/sha256.c gauntlet/runner.c
 
 .PHONY: all debug asan release clean
 
@@ -21,25 +22,31 @@ debug: $(BUILD_DIR)
 	$(CC) $(CFLAGS_DEBUG) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_DEBUG) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_DEBUG) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
+	$(CC) $(CFLAGS_DEBUG) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_dag
+	./$(BUILD_DIR)/test_gauntlet
 
 asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_ASAN) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_ASAN) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
+	$(CC) $(CFLAGS_ASAN) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_dag
+	./$(BUILD_DIR)/test_gauntlet
 
 release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_RELEASE) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_RELEASE) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_RELEASE) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
+	$(CC) $(CFLAGS_RELEASE) $(GAUNTLET_SRCS) tests/test_gauntlet.c -o $(BUILD_DIR)/test_gauntlet
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_dag
+	./$(BUILD_DIR)/test_gauntlet
 
 clean:
-	rm -rf $(BUILD_DIR) 
+	rm -rf $(BUILD_DIR)
