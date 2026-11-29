@@ -18,7 +18,7 @@
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v0.4 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
+        "TARSKI v1.0.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
         "  %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>]\n"
@@ -551,7 +551,7 @@ int main(int argc, char **argv) {
     const char *target_sig = audit.target_found ? tarski_sig_get(&sigs, audit.target_node) : NULL;
 
     printf("============================================================\n");
-    printf("TARSKI v0.4 AUDIT SUMMARY\n");
+    printf("TARSKI v1.0.0 AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);
