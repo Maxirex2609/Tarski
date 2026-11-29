@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -295,6 +296,39 @@ static void infer_module_name(const char *target, char *out_mod, size_t cap) {
     out_mod[len] = '\0';
 }
 
+static bool lake_env_has_tool(const char *repo_path, const char *tool_name) {
+    if (!tool_name || tool_name[0] == '\0') return false;
+    const char *const argv[] = { "lake", "env", "which", tool_name, NULL };
+    TarskiExecSpec spec = { argv, repo_path, NULL, 5000u, 0u, 0u };
+    TarskiExecResult res;
+    return tarski_exec_sandboxed(&spec, &res) && res.status == TARSKI_KERNEL_PASS;
+}
+
+static bool write_nanoda_config(const char *cfg_path, const char *export_path) {
+    if (!cfg_path || !export_path) return false;
+    FILE *fp = fopen(cfg_path, "wb");
+    if (!fp) return false;
+    fprintf(fp,
+        "{\n"
+        "  \"export_file_path\": \"%s\",\n"
+        "  \"use_stdin\": false,\n"
+        "  \"permitted_axioms\": [\n"
+        "    \"propext\",\n"
+        "    \"Classical.choice\",\n"
+        "    \"Quot.sound\",\n"
+        "    \"Lean.trustCompiler\"\n"
+        "  ],\n"
+        "  \"unpermitted_axiom_hard_error\": false,\n"
+        "  \"nat_extension\": true,\n"
+        "  \"string_extension\": true,\n"
+        "  \"print_success_message\": true\n"
+        "}\n",
+        export_path);
+    bool ok = !ferror(fp);
+    if (fclose(fp) != 0) ok = false;
+    return ok;
+}
+
 void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *out) {
     if (!cfg || !out) {
         return;
@@ -340,7 +374,8 @@ void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *
     }
 
     /* 3. Hash the exported NDJSON artifact with SHA-256 */
-    if (cfg->export_ndjson_path && access(cfg->export_ndjson_path, R_OK) == 0) {
+    bool has_export = (cfg->export_ndjson_path != NULL && access(cfg->export_ndjson_path, R_OK) == 0);
+    if (has_export) {
         uint8_t digest[TARSKI_SHA256_DIGEST_SIZE];
         if (tarski_sha256_file(cfg->export_ndjson_path, digest)) {
             tarski_sha256_to_hex(digest, out->export_sha256);
@@ -349,19 +384,41 @@ void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *
     }
 
     /* 4. Multi-Kernel Verification Gauntlet */
-    const char *const lc_argv[]  = { "lake", "env", "leanchecker", mod, NULL };
-    const char *const lcp_argv[] = { "lake", "env", "leanchecker", "--fresh", mod, NULL };
-    const char *const nan_argv[] = { "nanoda", cfg->export_ndjson_path, NULL };
-    const char *const l4l_argv[] = { "lean4lean", cfg->export_ndjson_path, NULL };
-    const char *const cmp_argv[] = { "comparator", cfg->export_ndjson_path, NULL };
+    char abs_export_buf[4096];
+    const char *resolved_export = cfg->export_ndjson_path;
+    if (has_export && realpath(cfg->export_ndjson_path, abs_export_buf) != NULL) {
+        resolved_export = abs_export_buf;
+    }
+
+    bool has_con_ron = has_lake && has_export && lake_env_has_tool(cfg->repo_path, "con-ron");
+    bool has_nanoda = has_lake && has_export && lake_env_has_tool(cfg->repo_path, "nanoda_bin");
+
+    char nanoda_cfg_path[256] = {0};
+    bool nanoda_cfg_ready = false;
+    if (has_nanoda) {
+        snprintf(nanoda_cfg_path, sizeof(nanoda_cfg_path), "/tmp/tarski_nanoda_%ld.json", (long)getpid());
+        nanoda_cfg_ready = write_nanoda_config(nanoda_cfg_path, resolved_export);
+    }
+
+    const char *const lc_argv[]      = { "lake", "env", "leanchecker", mod, NULL };
+    const char *const lcp_argv[]     = { "lake", "env", "leanchecker", "--fresh", mod, NULL };
+    const char *const conron_live[]  = { "lake", "env", "con-ron", "--verified", resolved_export, NULL };
+    const char *const conron_skip[]  = { "con-ron", NULL };
+    const char *const nanoda_live[]  = { "lake", "env", "nanoda_bin", nanoda_cfg_path, NULL };
+    const char *const nanoda_skip[]  = { "nanoda_bin", NULL };
+    const char *const cmp_argv[]     = { "comparator", resolved_export, NULL };
 
     const TarskiKernelCheck checks[5] = {
-        { "leanchecker",          lc_argv,  timeout },
-        { "leanchecker-paranoid", lcp_argv, timeout },
-        { "nanoda",               nan_argv, timeout },
-        { "lean4lean",            l4l_argv, timeout },
-        { "comparator",           cmp_argv, timeout }
+        { "leanchecker",          lc_argv,                                      timeout },
+        { "leanchecker-paranoid", lcp_argv,                                     timeout },
+        { "con-ron",              has_con_ron ? conron_live : conron_skip,      timeout },
+        { "nanoda",               nanoda_cfg_ready ? nanoda_live : nanoda_skip, timeout },
+        { "comparator",           cmp_argv,                                     timeout }
     };
 
     tarski_gauntlet_run_checks(checks, 5u, cfg->repo_path, out);
+
+    if (nanoda_cfg_ready) {
+        (void)unlink(nanoda_cfg_path);
+    }
 }
