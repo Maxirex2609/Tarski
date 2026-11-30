@@ -20,7 +20,7 @@ static const char *MOCK_LADDER_JSON =
     "      \"name\": \"propext\",\n"
     "      \"kind\": \"axiom\",\n"
     "      \"flags\": 2,\n"
-    "      \"signature\": \"forall {a : Prop}, forall {b : Prop}, (a <-> b) -> a = b\",\n"
+    "      \"signature\": \"∀ {a b : Prop}, (a ↔ b) → a = b\",\n"
     "      \"prerequisites\": [],\n"
     "      \"prerequisite_steps\": [],\n"
     "      \"dependent_count\": 1\n"
@@ -41,7 +41,22 @@ static const char *MOCK_LADDER_JSON =
     "  ]\n"
     "}\n";
 
-static void test_offline_explain_and_trust_tag(void) {
+static const char *MOCK_GEMINI_RESPONSE =
+    "{\n"
+    "  \"candidates\": [\n"
+    "    {\n"
+    "      \"content\": {\n"
+    "        \"parts\": [\n"
+    "          {\n"
+    "            \"text\": \"{\\\"target_theorem\\\":\\\"Demo.SummitThm\\\",\\\"explanations\\\":[{\\\"step\\\":1,\\\"name\\\":\\\"propext\\\",\\\"level_1_first_principles\\\":\\\"Two logically equivalent statements are equal.\\\",\\\"level_2_conceptual\\\":\\\"Propositional extensionality axiom at the root.\\\",\\\"level_3_formal\\\":\\\"axiom propext : \\\\u2200 {a b : Prop}, (a \\\\u2194 b) \\\\u2192 a = b\\\"}]}\"\n"
+    "          }\n"
+    "        ]\n"
+    "      }\n"
+    "    }\n"
+    "  ]\n"
+    "}\n";
+
+static void test_offline_skeleton_and_trust_tag(void) {
     const char *lp = "/tmp/tarski_test_explain_ladder.json";
     const char *ep = "/tmp/tarski_test_explain_out.json";
 
@@ -65,6 +80,7 @@ static void test_offline_explain_and_trust_tag(void) {
     TarskiExplainSet set;
     assert(tarski_explain_load_file(&set, ep));
     assert(strcmp(set.trust_tag, TARSKI_EXPLAIN_TRUST_TAG) == 0);
+    assert(strcmp(set.generator, "tarski-skeleton-v1.1") == 0);
     assert(strcmp(set.target_theorem, "Demo.SummitThm") == 0);
     assert(set.count == 2u);
 
@@ -84,8 +100,28 @@ static void test_offline_explain_and_trust_tag(void) {
     remove(ep);
 }
 
+static void test_gemini_response_unwrap_and_trust_envelope(void) {
+    TarskiExplainSet set;
+    assert(tarski_explain_parse_gemini_response(
+        MOCK_GEMINI_RESPONSE, strlen(MOCK_GEMINI_RESPONSE),
+        "gemini-2.5-flash", "Fallback.Thm", &set));
+
+    assert(strcmp(set.trust_tag, TARSKI_EXPLAIN_TRUST_TAG) == 0);
+    assert(strcmp(set.generator, "gemini:gemini-2.5-flash") == 0);
+    assert(strcmp(set.target_theorem, "Demo.SummitThm") == 0);
+    assert(set.count == 1u);
+
+    const TarskiExplainEntry *e1 = tarski_explain_find(&set, "propext");
+    assert(e1 != NULL);
+    assert(strcmp(e1->level_1_first_principles, "Two logically equivalent statements are equal.") == 0);
+    assert(strstr(e1->level_3_formal, "\xE2\x88\x80") != NULL);
+
+    tarski_explain_destroy(&set);
+}
+
 int main(void) {
-    test_offline_explain_and_trust_tag();
-    printf("[PASS] Step 4.3 decompiler/explain + trust boundary tests passed under sanitizers.\n");
+    test_offline_skeleton_and_trust_tag();
+    test_gemini_response_unwrap_and_trust_envelope();
+    printf("[PASS] Step 5.6 decompiler/explain (skeleton + Gemini REST parser + trust boundary) passed under sanitizers.\n");
     return 0;
 }

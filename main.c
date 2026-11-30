@@ -33,7 +33,7 @@ static void print_usage(const char *prog) {
         "TARSKI v1.1.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
-        "  %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>]\n"
+        "  %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>] [--model <name>] [--skeleton]\n"
         "  %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>] [--desc <text>]\n"
         "  %s keygen [--dir <path>]\n"
         "  %s verify <tarski.receipt.json>\n"
@@ -81,27 +81,52 @@ static void print_node_list(const char *label, const TarskiDag *dag, const uint3
 
 static int run_explain_cli(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "error: usage: %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>]\n", argv[0]);
+        fprintf(stderr, "error: usage: %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>] [--model <name>] [--skeleton]\n", argv[0]);
         return 1;
     }
     const char *ladder_path = argv[2];
     const char *out_path = "tarski.explain.json";
     const char *ext_cmd = getenv("TARSKI_EXPLAIN_CMD");
+    const char *api_key = getenv("GEMINI_API_KEY");
+    const char *model = "gemini-2.5-flash";
+    bool skeleton = false;
 
     for (int i = 3; i < argc; ++i) {
         if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
             out_path = argv[++i];
         } else if (strcmp(argv[i], "--cmd") == 0 && i + 1 < argc) {
             ext_cmd = argv[++i];
+        } else if (strcmp(argv[i], "--model") == 0 && i + 1 < argc) {
+            model = argv[++i];
+        } else if (strcmp(argv[i], "--skeleton") == 0) {
+            skeleton = true;
         } else {
             fprintf(stderr, "error: unknown or incomplete explain option '%s'\n", argv[i]);
             return 1;
         }
     }
 
-    if (!tarski_explain_generate_file(ladder_path, out_path, ext_cmd)) {
+    TarskiExplainConfig ecfg;
+    memset(&ecfg, 0, sizeof(ecfg));
+    ecfg.external_cmd = ext_cmd;
+    ecfg.gemini_api_key = api_key;
+    ecfg.model = model;
+    ecfg.skeleton_only = skeleton;
+
+    if (!tarski_explain_generate_ex(ladder_path, out_path, &ecfg)) {
         fprintf(stderr, "error: failed to generate explanations from '%s'\n", ladder_path);
         return 1;
+    }
+
+    char gen_label[160];
+    if (skeleton) {
+        snprintf(gen_label, sizeof(gen_label), "tarski-skeleton-v1.1 (forced --skeleton)");
+    } else if (ext_cmd && ext_cmd[0]) {
+        snprintf(gen_label, sizeof(gen_label), "%s", ext_cmd);
+    } else if (api_key && api_key[0]) {
+        snprintf(gen_label, sizeof(gen_label), "gemini:%s", model);
+    } else {
+        snprintf(gen_label, sizeof(gen_label), "tarski-skeleton-v1.1 (set GEMINI_API_KEY for live LLM)");
     }
 
     printf("============================================================\n");
@@ -109,7 +134,7 @@ static int run_explain_cli(int argc, char **argv) {
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Input Ladder", ladder_path);
     printf("  %-18s: %s\n", "Output JSON", out_path);
-    printf("  %-18s: %s\n", "Generator", (ext_cmd && ext_cmd[0]) ? ext_cmd : "tarski-offline-structural-v0.4");
+    printf("  %-18s: %s\n", "Generator", gen_label);
     printf("  %-18s: %s\n", "Trust Tag", TARSKI_EXPLAIN_TRUST_TAG);
     printf("  %-18s: %s\n", "Receipt Signed", "NO (strictly excluded from Ed25519 signature)");
     printf("============================================================\n");

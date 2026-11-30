@@ -24,17 +24,38 @@ typedef struct TarskiExplainSet {
     uint32_t cap;
 } TarskiExplainSet;
 
+typedef struct TarskiExplainConfig {
+    const char *external_cmd;   /* Custom adapter command (--cmd / TARSKI_EXPLAIN_CMD) */
+    const char *gemini_api_key; /* Optional GEMINI_API_KEY for live Gemini REST via curl */
+    const char *model;          /* Optional model name (default: "gemini-2.5-flash") */
+    bool skeleton_only;         /* Force offline structural skeleton (--skeleton) */
+} TarskiExplainConfig;
+
 void tarski_explain_init(TarskiExplainSet *set);
 void tarski_explain_destroy(TarskiExplainSet *set);
 
-/* Generates a 3-level explanation JSON file from `ladder_json_path`.
- * Always stamps `trust_tag: "UNVERIFIED_AI_EXPLANATION"` and `verified_by_kernel: false`.
- * If `external_cmd` is non-NULL, pipes `ladder_json_path` to `external_cmd` on stdin
- * and re-stamps the validated output; otherwise runs the built-in offline structural explainer. */
+/* Full configurable explanation generator (Gemini REST / external adapter / offline skeleton).
+ * Always stamps `trust_tag: "UNVERIFIED_AI_EXPLANATION"` and `verified_by_kernel: false`. */
+bool tarski_explain_generate_ex(
+    const char *ladder_json_path,
+    const char *out_path,
+    const TarskiExplainConfig *cfg
+);
+
+/* Convenience wrapper (external_cmd or offline skeleton). */
 bool tarski_explain_generate_file(
     const char *ladder_json_path,
     const char *out_path,
     const char *external_cmd
+);
+
+/* Parses a raw Gemini generateContent REST JSON response into a TarskiExplainSet. */
+bool tarski_explain_parse_gemini_response(
+    const char *resp_json,
+    size_t resp_len,
+    const char *model_name,
+    const char *fallback_target,
+    TarskiExplainSet *out
 );
 
 /* Loads a `tarski.explain.json` file for UI rendering (strictly outside cryptographic receipt). */

@@ -3,9 +3,12 @@
 #include "decompiler/explain.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 void tarski_explain_init(TarskiExplainSet *set) {
     if (!set) return;
@@ -104,7 +107,41 @@ static const char *parse_json_string(const char *p, char **out_str) {
                 case 'n':  ch = '\n'; break;
                 case 'r':  ch = '\r'; break;
                 case 't':  ch = '\t'; break;
-                default:   ch = esc;  break;
+                case 'u':
+                    if (isxdigit((unsigned char)p[0]) && isxdigit((unsigned char)p[1]) &&
+                        isxdigit((unsigned char)p[2]) && isxdigit((unsigned char)p[3])) {
+                        char hex[5] = { p[0], p[1], p[2], p[3], '\0' };
+                        unsigned long cp = strtoul(hex, NULL, 16);
+                        p += 4;
+                        if (cp < 0x80ul) {
+                            ch = (char)cp;
+                        } else if (cp < 0x800ul) {
+                            if (len + 4u > cap) {
+                                cap *= 2u;
+                                char *nb = (char *)realloc(buf, cap);
+                                if (!nb) { free(buf); return NULL; }
+                                buf = nb;
+                            }
+                            buf[len++] = (char)(0xC0u | (unsigned int)(cp >> 6));
+                            ch = (char)(0x80u | (unsigned int)(cp & 0x3Fu));
+                        } else {
+                            if (len + 5u > cap) {
+                                cap *= 2u;
+                                char *nb = (char *)realloc(buf, cap);
+                                if (!nb) { free(buf); return NULL; }
+                                buf = nb;
+                            }
+                            buf[len++] = (char)(0xE0u | (unsigned int)(cp >> 12));
+                            buf[len++] = (char)(0x80u | (unsigned int)((cp >> 6) & 0x3Fu));
+                            ch = (char)(0x80u | (unsigned int)(cp & 0x3Fu));
+                        }
+                    } else {
+                        ch = 'u';
+                    }
+                    break;
+                default:
+                    ch = esc;
+                    break;
             }
         }
         if (len + 2u > cap) {
@@ -209,13 +246,13 @@ static bool write_explain_json(const TarskiExplainSet *set, const char *out_path
     if (!fp) return false;
 
     fputs("{\n", fp);
-    fputs("  \"schema_version\": \"0.4.0\",\n", fp);
+    fputs("  \"schema_version\": \"1.1.0\",\n", fp);
     fputs("  \"trust_tag\": ", fp);
     write_json_str(fp, TARSKI_EXPLAIN_TRUST_TAG);
     fputs(",\n  \"verified_by_kernel\": false,\n", fp);
     fputs("  \"excluded_from_ed25519_signature\": true,\n", fp);
     fputs("  \"generator\": ", fp);
-    write_json_str(fp, set->generator[0] ? set->generator : "tarski-offline-structural-v0.4");
+    write_json_str(fp, set->generator[0] ? set->generator : "tarski-skeleton-v1.1");
     fputs(",\n  \"target_theorem\": ", fp);
     write_json_str(fp, set->target_theorem);
     fprintf(fp, ",\n  \"entry_count\": %u,\n", set->count);
@@ -244,6 +281,220 @@ static bool write_explain_json(const TarskiExplainSet *set, const char *out_path
     return ok;
 }
 
+static bool parse_explain_buffer(TarskiExplainSet *out, const char *buf, size_t len) {
+    if (!out || !buf) return false;
+    tarski_explain_init(out);
+
+    char *gen = NULL;
+    if (extract_str_in_range(buf, buf + len, "generator", &gen)) {
+        snprintf(out->generator, sizeof(out->generator), "%s", gen);
+        free(gen);
+    }
+    char *tgt = NULL;
+    if (extract_str_in_range(buf, buf + len, "target_theorem", &tgt)) {
+        snprintf(out->target_theorem, sizeof(out->target_theorem), "%s", tgt);
+        free(tgt);
+    }
+    /* Always enforce canonical untrusted tag regardless of input contents. */
+    snprintf(out->trust_tag, sizeof(out->trust_tag), "%s", TARSKI_EXPLAIN_TRUST_TAG);
+
+    const char *arr = find_key_in_range(buf, buf + len, "explanations");
+    if (!arr || *arr != '[') {
+        tarski_explain_destroy(out);
+        return false;
+    }
+
+    const char *p = arr + 1;
+    bool ok = true;
+    while (*p != '\0') {
+        p = skip_ws(p);
+        if (*p == ']') break;
+        if (*p == ',') { p++; continue; }
+        if (*p != '{') { ok = false; break; }
+        const char *obj_end = find_matching_brace(p);
+        if (!obj_end) { ok = false; break; }
+
+        TarskiExplainEntry e;
+        memset(&e, 0, sizeof(e));
+        (void)extract_u32_in_range(p, obj_end, "step", &e.step);
+        (void)extract_str_in_range(p, obj_end, "name", &e.name);
+        (void)extract_str_in_range(p, obj_end, "level_1_first_principles", &e.level_1_first_principles);
+        (void)extract_str_in_range(p, obj_end, "level_2_conceptual", &e.level_2_conceptual);
+        (void)extract_str_in_range(p, obj_end, "level_3_formal", &e.level_3_formal);
+
+        if (!e.name) e.name = dup_cstr("");
+        if (!e.level_1_first_principles) e.level_1_first_principles = dup_cstr("");
+        if (!e.level_2_conceptual) e.level_2_conceptual = dup_cstr("");
+        if (!e.level_3_formal) e.level_3_formal = dup_cstr("");
+
+        if (!e.name || !e.level_1_first_principles || !e.level_2_conceptual || !e.level_3_formal ||
+            !append_entry(out, &e)) {
+            free(e.name);
+            free(e.level_1_first_principles);
+            free(e.level_2_conceptual);
+            free(e.level_3_formal);
+            ok = false;
+            break;
+        }
+        p = obj_end + 1;
+    }
+
+    if (!ok) tarski_explain_destroy(out);
+    return ok;
+}
+
+bool tarski_explain_parse_gemini_response(
+    const char *resp_json,
+    size_t resp_len,
+    const char *model_name,
+    const char *fallback_target,
+    TarskiExplainSet *out
+) {
+    if (!resp_json || resp_len == 0u || !out) return false;
+
+    /* Extract candidates[0].content.parts[0].text */
+    const char *parts = find_key_in_range(resp_json, resp_json + resp_len, "parts");
+    if (!parts) return false;
+
+    char *inner_text = NULL;
+    if (!extract_str_in_range(parts, resp_json + resp_len, "text", &inner_text) || !inner_text) {
+        return false;
+    }
+
+    /* Strip optional markdown fences if model emitted them */
+    const char *json_start = strchr(inner_text, '{');
+    if (!json_start) {
+        free(inner_text);
+        return false;
+    }
+
+    bool ok = parse_explain_buffer(out, json_start, strlen(json_start));
+    free(inner_text);
+    if (!ok) return false;
+
+    snprintf(out->generator, sizeof(out->generator), "gemini:%s",
+             (model_name && model_name[0]) ? model_name : "gemini-2.5-flash");
+    if (out->target_theorem[0] == '\0' && fallback_target && fallback_target[0]) {
+        snprintf(out->target_theorem, sizeof(out->target_theorem), "%s", fallback_target);
+    }
+    snprintf(out->trust_tag, sizeof(out->trust_tag), "%s", TARSKI_EXPLAIN_TRUST_TAG);
+    return true;
+}
+
+static bool run_gemini_explain(
+    const char *ladder_json_path,
+    const char *out_path,
+    const char *api_key,
+    const char *model_name
+) {
+    const char *model = (model_name && model_name[0]) ? model_name : "gemini-2.5-flash";
+
+    size_t ladder_len = 0u;
+    char *ladder_buf = read_whole_file(ladder_json_path, &ladder_len);
+    if (!ladder_buf) return false;
+
+    char fallback_target[256] = {0};
+    char *tgt = NULL;
+    if (extract_str_in_range(ladder_buf, ladder_buf + ladder_len, "target_theorem", &tgt)) {
+        snprintf(fallback_target, sizeof(fallback_target), "%s", tgt);
+        free(tgt);
+    }
+
+    char req_path[256];
+    char resp_path[256];
+    snprintf(req_path, sizeof(req_path), "/tmp/tarski_gemini_req_%ld.json", (long)getpid());
+    snprintf(resp_path, sizeof(resp_path), "/tmp/tarski_gemini_resp_%ld.json", (long)getpid());
+
+    static const char *PROMPT_PREFIX =
+        "You are a formal mathematics educator explaining a Lean 4 proof ladder extracted by TARSKI. "
+        "Given the JSON proof ladder below, return ONLY valid JSON matching this exact schema: "
+        "{\"target_theorem\": string, \"explanations\": [{\"step\": integer, \"name\": string, "
+        "\"level_1_first_principles\": string, \"level_2_conceptual\": string, \"level_3_formal\": string}]}. "
+        "Rules: (1) level_1_first_principles: 1-2 crisp plain-English sentences explaining intuition without jargon; "
+        "(2) level_2_conceptual: 1-2 sentences explaining its mathematical role in the proof architecture; "
+        "(3) level_3_formal: the exact Lean declaration kind, name, and formal signature from the ladder. "
+        "Do not invent theorems or claims not present in the ladder.\n\nPROOF LADDER JSON:\n";
+
+    size_t prompt_len = strlen(PROMPT_PREFIX) + ladder_len;
+    char *full_prompt = (char *)malloc(prompt_len + 1u);
+    if (!full_prompt) {
+        free(ladder_buf);
+        return false;
+    }
+    memcpy(full_prompt, PROMPT_PREFIX, strlen(PROMPT_PREFIX));
+    memcpy(full_prompt + strlen(PROMPT_PREFIX), ladder_buf, ladder_len + 1u);
+    free(ladder_buf);
+
+    FILE *rfp = fopen(req_path, "wb");
+    if (!rfp) {
+        free(full_prompt);
+        return false;
+    }
+    fputs("{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":", rfp);
+    write_json_str(rfp, full_prompt);
+    fputs("}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"temperature\":0.2}}\n", rfp);
+    bool req_ok = !ferror(rfp);
+    if (fclose(rfp) != 0) req_ok = false;
+    free(full_prompt);
+    if (!req_ok) {
+        (void)unlink(req_path);
+        return false;
+    }
+
+    char url[512];
+    char key_hdr[512];
+    char data_arg[300];
+    snprintf(url, sizeof(url),
+             "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", model);
+    snprintf(key_hdr, sizeof(key_hdr), "x-goog-api-key: %s", api_key);
+    snprintf(data_arg, sizeof(data_arg), "@%s", req_path);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        (void)unlink(req_path);
+        return false;
+    }
+    if (pid == 0) {
+        char *const argv[] = {
+            "curl", "-sS", "--fail-with-body", "--max-time", "60",
+            "-H", "Content-Type: application/json",
+            "-H", key_hdr,
+            "-X", "POST",
+            "--data-binary", data_arg,
+            "-o", resp_path,
+            url,
+            NULL
+        };
+        execvp("curl", argv);
+        _exit(127);
+    }
+
+    int wstatus = 0;
+    while (waitpid(pid, &wstatus, 0) < 0) {
+        if (errno != EINTR) break;
+    }
+    (void)unlink(req_path);
+
+    if (!WIFEXITED(wstatus) || WEXITSTATUS(wstatus) != 0) {
+        (void)unlink(resp_path);
+        return false;
+    }
+
+    size_t resp_len = 0u;
+    char *resp_buf = read_whole_file(resp_path, &resp_len);
+    (void)unlink(resp_path);
+    if (!resp_buf) return false;
+
+    TarskiExplainSet parsed;
+    bool ok = tarski_explain_parse_gemini_response(resp_buf, resp_len, model, fallback_target, &parsed);
+    free(resp_buf);
+    if (!ok) return false;
+
+    ok = write_explain_json(&parsed, out_path);
+    tarski_explain_destroy(&parsed);
+    return ok;
+}
+
 static bool run_external_explain_cmd(const char *ladder_json_path, const char *out_path, const char *cmd) {
     char full_cmd[2048];
     int n = snprintf(full_cmd, sizeof(full_cmd), "%s < '%s' > '%s'", cmd, ladder_json_path, out_path);
@@ -266,23 +517,14 @@ static bool run_external_explain_cmd(const char *ladder_json_path, const char *o
     return ok;
 }
 
-bool tarski_explain_generate_file(
-    const char *ladder_json_path,
-    const char *out_path,
-    const char *external_cmd
-) {
-    if (!ladder_json_path || !out_path) return false;
-    if (external_cmd && external_cmd[0] != '\0') {
-        return run_external_explain_cmd(ladder_json_path, out_path, external_cmd);
-    }
-
+static bool run_offline_skeleton(const char *ladder_json_path, const char *out_path) {
     size_t len = 0u;
     char *buf = read_whole_file(ladder_json_path, &len);
     if (!buf) return false;
 
     TarskiExplainSet set;
     tarski_explain_init(&set);
-    snprintf(set.generator, sizeof(set.generator), "tarski-offline-structural-v0.4");
+    snprintf(set.generator, sizeof(set.generator), "tarski-skeleton-v1.1");
 
     char *tgt = NULL;
     if (extract_str_in_range(buf, buf + len, "target_theorem", &tgt)) {
@@ -361,38 +603,15 @@ bool tarski_explain_generate_file(
         char l2[1024];
         char l3[1536];
 
-        if (tier == 0u) {
-            snprintf(l1, sizeof(l1),
-                     "Foundational logical axiom (%s). Accepted without proof at the base of the dependency chain; %u downstream step(s) rely on it.",
-                     nm_s, dep_cnt);
-        } else if (tier == 1u) {
-            snprintf(l1, sizeof(l1),
-                     "Domain building block (%s, %s). Defines the vocabulary and structures used to state and prove the target theorem%s%s.",
-                     nm_s, kd_s,
-                     (prereq_cnt > 0u) ? ", constructed from: " : "",
-                     (prereq_cnt > 0u) ? prereq_summary : "");
-        } else if (tier == 2u) {
-            if (prereq_cnt > 0u) {
-                snprintf(l1, sizeof(l1),
-                         "Intermediate verified lemma (%s). Combines %u prerequisite(s) (%s) to support %u later step(s).",
-                         nm_s, prereq_cnt, prereq_summary, dep_cnt);
-            } else {
-                snprintf(l1, sizeof(l1),
-                         "Intermediate verified lemma (%s). Self-contained step supporting %u later step(s).",
-                         nm_s, dep_cnt);
-            }
-        } else {
-            snprintf(l1, sizeof(l1),
-                     "Target theorem (%s). Final audited claim synthesized from %u direct prerequisite(s)%s%s%s.",
-                     nm_s, prereq_cnt,
-                     (prereq_cnt > 0u) ? " (" : "",
-                     (prereq_cnt > 0u) ? prereq_summary : "",
-                     (prereq_cnt > 0u) ? ")" : "");
-        }
+        snprintf(l1, sizeof(l1),
+                 "[Offline skeleton] %s (%s): %s. Prerequisites: %s. Used by %u downstream step(s).",
+                 tl_s, kd_s, nm_s,
+                 (prereq_cnt > 0u) ? prereq_summary : "none",
+                 dep_cnt);
 
         snprintf(l2, sizeof(l2),
-                 "Step %u [%s] — Lean %s `%s`. Fan-in: %u prerequisite(s); fan-out: %u dependent step(s) in the pruned proof DAG.",
-                 step_num, tl_s, kd_s, nm_s, prereq_cnt, dep_cnt);
+                 "Step %u | Tier %u (%s) | kind=%s | fan_in=%u | fan_out=%u",
+                 step_num, tier, tl_s, kd_s, prereq_cnt, dep_cnt);
 
         snprintf(l3, sizeof(l3),
                  "%s %s : %s", kd_s, nm_s, sg_s);
@@ -431,70 +650,42 @@ bool tarski_explain_generate_file(
     return ok;
 }
 
+bool tarski_explain_generate_ex(
+    const char *ladder_json_path,
+    const char *out_path,
+    const TarskiExplainConfig *cfg
+) {
+    if (!ladder_json_path || !out_path) return false;
+    if (cfg && cfg->skeleton_only) {
+        return run_offline_skeleton(ladder_json_path, out_path);
+    }
+    if (cfg && cfg->external_cmd && cfg->external_cmd[0] != '\0') {
+        return run_external_explain_cmd(ladder_json_path, out_path, cfg->external_cmd);
+    }
+    if (cfg && cfg->gemini_api_key && cfg->gemini_api_key[0] != '\0') {
+        return run_gemini_explain(ladder_json_path, out_path, cfg->gemini_api_key, cfg->model);
+    }
+    return run_offline_skeleton(ladder_json_path, out_path);
+}
+
+bool tarski_explain_generate_file(
+    const char *ladder_json_path,
+    const char *out_path,
+    const char *external_cmd
+) {
+    TarskiExplainConfig cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.external_cmd = external_cmd;
+    cfg.skeleton_only = (external_cmd == NULL || external_cmd[0] == '\0');
+    return tarski_explain_generate_ex(ladder_json_path, out_path, &cfg);
+}
+
 bool tarski_explain_load_file(TarskiExplainSet *out, const char *explain_json_path) {
     if (!out || !explain_json_path) return false;
-    tarski_explain_init(out);
-
     size_t len = 0u;
     char *buf = read_whole_file(explain_json_path, &len);
     if (!buf) return false;
-
-    char *gen = NULL;
-    if (extract_str_in_range(buf, buf + len, "generator", &gen)) {
-        snprintf(out->generator, sizeof(out->generator), "%s", gen);
-        free(gen);
-    }
-    char *tgt = NULL;
-    if (extract_str_in_range(buf, buf + len, "target_theorem", &tgt)) {
-        snprintf(out->target_theorem, sizeof(out->target_theorem), "%s", tgt);
-        free(tgt);
-    }
-    /* Always enforce canonical untrusted tag regardless of file contents. */
-    snprintf(out->trust_tag, sizeof(out->trust_tag), "%s", TARSKI_EXPLAIN_TRUST_TAG);
-
-    const char *arr = find_key_in_range(buf, buf + len, "explanations");
-    if (!arr || *arr != '[') {
-        free(buf);
-        tarski_explain_destroy(out);
-        return false;
-    }
-
-    const char *p = arr + 1;
-    bool ok = true;
-    while (*p != '\0') {
-        p = skip_ws(p);
-        if (*p == ']') break;
-        if (*p == ',') { p++; continue; }
-        if (*p != '{') { ok = false; break; }
-        const char *obj_end = find_matching_brace(p);
-        if (!obj_end) { ok = false; break; }
-
-        TarskiExplainEntry e;
-        memset(&e, 0, sizeof(e));
-        (void)extract_u32_in_range(p, obj_end, "step", &e.step);
-        (void)extract_str_in_range(p, obj_end, "name", &e.name);
-        (void)extract_str_in_range(p, obj_end, "level_1_first_principles", &e.level_1_first_principles);
-        (void)extract_str_in_range(p, obj_end, "level_2_conceptual", &e.level_2_conceptual);
-        (void)extract_str_in_range(p, obj_end, "level_3_formal", &e.level_3_formal);
-
-        if (!e.name) e.name = dup_cstr("");
-        if (!e.level_1_first_principles) e.level_1_first_principles = dup_cstr("");
-        if (!e.level_2_conceptual) e.level_2_conceptual = dup_cstr("");
-        if (!e.level_3_formal) e.level_3_formal = dup_cstr("");
-
-        if (!e.name || !e.level_1_first_principles || !e.level_2_conceptual || !e.level_3_formal ||
-            !append_entry(out, &e)) {
-            free(e.name);
-            free(e.level_1_first_principles);
-            free(e.level_2_conceptual);
-            free(e.level_3_formal);
-            ok = false;
-            break;
-        }
-        p = obj_end + 1;
-    }
-
+    bool ok = parse_explain_buffer(out, buf, len);
     free(buf);
-    if (!ok) tarski_explain_destroy(out);
     return ok;
 }
