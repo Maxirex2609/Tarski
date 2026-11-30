@@ -2,6 +2,7 @@
 #define TARSKI_LEDGER_RECEIPT_H
 
 #include "core/ed25519.h"
+#include "decompiler/attribution.h"
 #include "decompiler/dag.h"
 #include "decompiler/explain.h"
 #include "decompiler/ladder.h"
@@ -26,11 +27,12 @@ typedef struct TarskiReceiptInput {
     const TarskiGauntletReport *gauntlet;
     const TarskiDag *dag;
     const TarskiAuditResult *audit;
-    const TarskiSpecCheckResult *spec; /* Optional Layer 4 spec check result */
-    const uint8_t *signing_seed;       /* Optional 32-byte Ed25519 seed (NULL = unsigned) */
-    const TarskiSigTable *sigs;        /* Optional extracted human-readable signatures */
-    const TarskiLadder *ladder;        /* Optional deterministic first-principles ladder */
-    const TarskiExplainSet *explain;   /* Optional UNVERIFIED_AI_EXPLANATION (UI ONLY; NEVER signed) */
+    const TarskiSpecCheckResult *spec;   /* Optional Layer 4 spec check result */
+    const uint8_t *signing_seed;         /* Optional 32-byte Ed25519 seed (NULL = unsigned) */
+    const TarskiSigTable *sigs;          /* Optional extracted human-readable signatures */
+    const TarskiLadder *ladder;          /* Optional deterministic first-principles ladder */
+    const TarskiExplainSet *explain;     /* Optional UNVERIFIED_AI_EXPLANATION (UI ONLY; NEVER signed) */
+    const TarskiAttribution *attribution; /* Optional human attribution lineage ledger (signed) */
 } TarskiReceiptInput;
 
 TarskiVerdict tarski_compute_verdict(

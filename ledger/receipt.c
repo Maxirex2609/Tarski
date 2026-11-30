@@ -138,7 +138,7 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     TarskiVerdict verdict = tarski_compute_verdict(in->gauntlet, in->audit, in->spec);
 
     sb_append_cstr(&sb, "{\n");
-    sb_append_cstr(&sb, "  \"schema_version\": \"0.4.0\",\n");
+    sb_append_cstr(&sb, "  \"schema_version\": \"1.1.0\",\n");
     sb_append_cstr(&sb, "  \"verdict\": ");
     sb_append_json_str(&sb, tarski_verdict_str(verdict));
     sb_append_cstr(&sb, ",\n  \"repo_path\": ");
@@ -273,6 +273,73 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
         sb_append_cstr(&sb, (i + 1u < a->pruned_edge_count) ? "},\n" : "}\n");
     }
     sb_append_cstr(&sb, "    ]\n");
+    sb_append_cstr(&sb, "  },\n");
+
+    /* Layer 5: Human Attribution & Lineage Ledger (cryptographically signed) */
+    sb_append_cstr(&sb, "  \"attribution\": {\n");
+    if (in->attribution && in->attribution->computed) {
+        const TarskiAttribution *at = in->attribution;
+        sb_append_cstr(&sb, "    \"computed\": true,\n");
+        sb_append_cstr(&sb, "    \"target_root_ns\": ");
+        sb_append_json_str(&sb, at->target_root_ns);
+        sb_append_cstr(&sb, ",\n    \"total_dependencies\": ");
+        sb_append_u64(&sb, at->total_dependencies);
+        sb_append_cstr(&sb, ",\n    \"direct_dependencies\": ");
+        sb_append_u64(&sb, at->direct_dependencies);
+        sb_append_cstr(&sb, ",\n    \"counts_by_category\": {\"local\": ");
+        sb_append_u64(&sb, at->local_count);
+        sb_append_cstr(&sb, ", \"mathlib\": ");
+        sb_append_u64(&sb, at->mathlib_count);
+        sb_append_cstr(&sb, ", \"std\": ");
+        sb_append_u64(&sb, at->std_count);
+        sb_append_cstr(&sb, ", \"init\": ");
+        sb_append_u64(&sb, at->init_count);
+        sb_append_cstr(&sb, ", \"batteries\": ");
+        sb_append_u64(&sb, at->batteries_count);
+        sb_append_cstr(&sb, ", \"lean\": ");
+        sb_append_u64(&sb, at->lean_count);
+        sb_append_cstr(&sb, ", \"external\": ");
+        sb_append_u64(&sb, at->external_count);
+        sb_append_cstr(&sb, "},\n    \"namespace_groups\": [\n");
+        for (uint32_t i = 0u; i < at->group_count; ++i) {
+            const TarskiAttrGroup *g = &at->groups[i];
+            sb_append_cstr(&sb, "      {\"area\": ");
+            sb_append_json_str(&sb, g->namespace_area);
+            sb_append_cstr(&sb, ", \"category\": ");
+            sb_append_json_str(&sb, tarski_attr_category_str(g->category));
+            sb_append_cstr(&sb, ", \"direct\": ");
+            sb_append_u64(&sb, g->direct_count);
+            sb_append_cstr(&sb, ", \"transitive\": ");
+            sb_append_u64(&sb, g->transitive_count);
+            sb_append_cstr(&sb, ", \"theorems\": ");
+            sb_append_u64(&sb, g->theorem_count);
+            sb_append_cstr(&sb, ", \"defs\": ");
+            sb_append_u64(&sb, g->def_count);
+            sb_append_cstr(&sb, ", \"axioms\": ");
+            sb_append_u64(&sb, g->axiom_count);
+            sb_append_cstr(&sb, (i + 1u < at->group_count) ? "},\n" : "}\n");
+        }
+        sb_append_cstr(&sb, "    ],\n    \"top_upstream\": [\n");
+        for (uint32_t i = 0u; i < at->top_upstream_count; ++i) {
+            const TarskiAttrLoadBearing *lb = &at->top_upstream[i];
+            sb_append_cstr(&sb, "      {\"name\": ");
+            sb_append_json_str(&sb, lb->name);
+            sb_append_cstr(&sb, ", \"area\": ");
+            sb_append_json_str(&sb, lb->area);
+            sb_append_cstr(&sb, ", \"category\": ");
+            sb_append_json_str(&sb, tarski_attr_category_str(lb->category));
+            sb_append_cstr(&sb, ", \"kind\": ");
+            sb_append_json_str(&sb, tarski_decl_kind_str(lb->kind));
+            sb_append_cstr(&sb, ", \"cone_in_degree\": ");
+            sb_append_u64(&sb, lb->cone_in_degree);
+            sb_append_cstr(&sb, ", \"direct\": ");
+            sb_append_cstr(&sb, lb->is_direct ? "true" : "false");
+            sb_append_cstr(&sb, (i + 1u < at->top_upstream_count) ? "},\n" : "}\n");
+        }
+        sb_append_cstr(&sb, "    ]\n");
+    } else {
+        sb_append_cstr(&sb, "    \"computed\": false\n");
+    }
     sb_append_cstr(&sb, "  }");
 
     uint8_t payload_digest[TARSKI_SHA256_DIGEST_SIZE];

@@ -1,5 +1,6 @@
 #include "core/ed25519.h"
 #include "core/sha256.h"
+#include "decompiler/attribution.h"
 #include "decompiler/dag.h"
 #include "decompiler/explain.h"
 #include "decompiler/ladder.h"
@@ -32,6 +33,10 @@ static void test_deterministic_signed_receipt_and_trust_boundary(void) {
 
     TarskiAuditResult audit;
     assert(tarski_dag_audit_target(&dag, "Demo.MainThm", &audit));
+
+    TarskiAttribution attr;
+    assert(tarski_attribution_build(&dag, &audit, &attr));
+    assert(attr.computed);
 
     TarskiSigTable sigs;
     assert(tarski_sig_table_init(&sigs, dag.node_count));
@@ -73,10 +78,10 @@ static void test_deterministic_signed_receipt_and_trust_boundary(void) {
 
     /* Write receipt WITHOUT explain and WITH explain: must be byte-for-byte identical. */
     TarskiReceiptInput in_no_explain = {
-        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs, &ladder, NULL
+        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs, &ladder, NULL, &attr
     };
     TarskiReceiptInput in_with_explain = {
-        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs, &ladder, &explain
+        "/tmp/demo_repo", "Demo.MainThm", &gauntlet, &dag, &audit, &spec, seed, &sigs, &ladder, &explain, &attr
     };
     const char *p1 = "/tmp/tarski_test_signed_1.json";
     const char *p2 = "/tmp/tarski_test_signed_2.json";
@@ -92,14 +97,16 @@ static void test_deterministic_signed_receipt_and_trust_boundary(void) {
     assert(tarski_sha256_file(p2, d2));
     assert(memcmp(d1, d2, TARSKI_SHA256_DIGEST_SIZE) == 0);
 
-    /* Confirm human-readable target signature was emitted and UNVERIFIED_AI_EXPLANATION is absent */
+    /* Confirm target signature + signed attribution are present, and UNVERIFIED_AI_EXPLANATION is absent */
     FILE *rfp = fopen(p1, "rb");
     assert(rfp != NULL);
-    char rbuf[4096] = {0};
+    char rbuf[8192] = {0};
     size_t rn = fread(rbuf, 1u, sizeof(rbuf) - 1u, rfp);
     fclose(rfp);
     assert(rn > 0u);
     assert(strstr(rbuf, "\"target_signature\": \"Prop\"") != NULL);
+    assert(strstr(rbuf, "\"attribution\":") != NULL);
+    assert(strstr(rbuf, "\"namespace_groups\":") != NULL);
     assert(strstr(rbuf, "UNVERIFIED_AI_EXPLANATION") == NULL);
 
     /* Offline verify succeeds */
@@ -127,12 +134,13 @@ static void test_deterministic_signed_receipt_and_trust_boundary(void) {
     tarski_explain_destroy(&explain);
     tarski_ladder_destroy(&ladder);
     tarski_sig_table_destroy(&sigs);
+    tarski_attribution_destroy(&attr);
     tarski_audit_result_destroy(&audit);
     tarski_dag_destroy(&dag);
 }
 
 int main(void) {
     test_deterministic_signed_receipt_and_trust_boundary();
-    printf("[PASS] Step 5 ledger/receipt + ed25519 + trust-boundary + html_report tests passed under sanitizers.\n");
+    printf("[PASS] Step 5 ledger/receipt + ed25519 + attribution + trust-boundary + html_report tests passed under sanitizers.\n");
     return 0;
 }

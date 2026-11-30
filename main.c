@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "core/ed25519.h"
+#include "decompiler/attribution.h"
 #include "decompiler/cone_slice.h"
 #include "decompiler/dag.h"
 #include "decompiler/env_loader.h"
@@ -520,9 +521,21 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    TarskiAttribution attr;
+    if (!tarski_attribution_build(&dag, &audit, &attr)) {
+        fprintf(stderr, "error: internal OOM while computing human attribution\n");
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        tarski_env_destroy(&env);
+        tarski_explain_destroy(&explain_set);
+        tarski_spec_registry_destroy(&spec_reg);
+        return 1;
+    }
+
     TarskiSigTable sigs;
     if (!tarski_sig_table_init(&sigs, dag.node_count)) {
         fprintf(stderr, "error: internal OOM initializing signature table\n");
+        tarski_attribution_destroy(&attr);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
         tarski_env_destroy(&env);
@@ -534,6 +547,7 @@ int main(int argc, char **argv) {
         if (!tarski_sig_extract_from_env(&sigs, &env, &dag, audit.pruned_nodes, audit.pruned_node_count)) {
             fprintf(stderr, "error: failed to extract signatures from '%s'\n", export_path);
             tarski_sig_table_destroy(&sigs);
+            tarski_attribution_destroy(&attr);
             tarski_audit_result_destroy(&audit);
             tarski_dag_destroy(&dag);
             tarski_env_destroy(&env);
@@ -567,6 +581,7 @@ int main(int argc, char **argv) {
     if (!tarski_ladder_build(&dag, &audit, &ladder)) {
         fprintf(stderr, "error: failed to build deterministic proof ladder\n");
         tarski_sig_table_destroy(&sigs);
+        tarski_attribution_destroy(&attr);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
         tarski_explain_destroy(&explain_set);
@@ -577,6 +592,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "error: failed to write proof ladder '%s'\n", ladder_path);
         tarski_ladder_destroy(&ladder);
         tarski_sig_table_destroy(&sigs);
+        tarski_attribution_destroy(&attr);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
         tarski_explain_destroy(&explain_set);
@@ -592,12 +608,14 @@ int main(int argc, char **argv) {
         has_key ? signing_seed : NULL,
         &sigs,
         &ladder,
-        has_explain ? &explain_set : NULL
+        has_explain ? &explain_set : NULL,
+        &attr
     };
     if (!tarski_receipt_write_json(&rin, receipt_path)) {
         fprintf(stderr, "error: failed to write JSON receipt '%s'\n", receipt_path);
         tarski_ladder_destroy(&ladder);
         tarski_sig_table_destroy(&sigs);
+        tarski_attribution_destroy(&attr);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
         tarski_explain_destroy(&explain_set);
@@ -608,6 +626,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "error: failed to write HTML report '%s'\n", html_path);
         tarski_ladder_destroy(&ladder);
         tarski_sig_table_destroy(&sigs);
+        tarski_attribution_destroy(&attr);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
         tarski_explain_destroy(&explain_set);
@@ -653,6 +672,18 @@ int main(int argc, char **argv) {
     }
     printf("  %-18s: %u reachable (%u boilerplate pruned, %u load-bearing)\n",
            "Proof DAG", audit.reachable_total, audit.boilerplate_pruned, audit.pruned_node_count);
+    if (attr.computed) {
+        printf("  %-18s: %u deps (%u direct) across %u areas [local:%u mathlib:%u std:%u init:%u ext:%u]\n",
+               "Human Attribution",
+               attr.total_dependencies,
+               attr.direct_dependencies,
+               attr.group_count,
+               attr.local_count,
+               attr.mathlib_count,
+               attr.std_count,
+               attr.init_count,
+               attr.external_count);
+    }
     printf("  %-18s: %u steps (T0:%u T1:%u T2:%u T3:%u) -> %s\n",
            "Proof Ladder",
            ladder.step_count,
@@ -676,6 +707,7 @@ int main(int argc, char **argv) {
 
     tarski_ladder_destroy(&ladder);
     tarski_sig_table_destroy(&sigs);
+    tarski_attribution_destroy(&attr);
     tarski_audit_result_destroy(&audit);
     tarski_dag_destroy(&dag);
     tarski_explain_destroy(&explain_set);
