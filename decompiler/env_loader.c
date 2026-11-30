@@ -16,6 +16,7 @@ typedef struct Scan {
 } Scan;
 
 static inline void sc_ws(Scan *s) {
+    if (s->cur < s->end && (unsigned char)*s->cur > ' ') return;
     while (s->cur < s->end) {
         unsigned char c = (unsigned char)*s->cur;
         if (c == ' ' || c == '\t' || c == '\r' || c == '\n') s->cur++;
@@ -75,9 +76,8 @@ static inline bool sc_str(Scan *s, const char **out_ptr, size_t *out_len) {
     return false;
 }
 
-static inline bool sl_eq(const char *p, size_t n, const char *lit) {
-    size_t ln = strlen(lit);
-    return n == ln && memcmp(p, lit, n) == 0;
+static inline bool sl_eq(const char *p, size_t n, const char *lit, size_t ln) {
+    return n == ln && memcmp(p, lit, ln) == 0;
 }
 
 static bool sc_skip(Scan *s, int depth) {
@@ -126,23 +126,18 @@ static bool ensure_name_cap(TarskiEnv *env, uint32_t id) {
     uint32_t *pre = (uint32_t *)realloc(env->name_pre, (size_t)nc * sizeof(uint32_t));
     if (!pre) return false;
     env->name_pre = pre;
-
     const char **pt = (const char **)realloc((void *)env->name_part, (size_t)nc * sizeof(const char *));
     if (!pt) return false;
     env->name_part = pt;
-
     uint32_t *pl = (uint32_t *)realloc(env->name_part_len, (size_t)nc * sizeof(uint32_t));
     if (!pl) return false;
     env->name_part_len = pl;
-
     uint8_t *pr = (uint8_t *)realloc(env->name_present, (size_t)nc * sizeof(uint8_t));
     if (!pr) return false;
     env->name_present = pr;
-
     TarskiLineSpan *sp = (TarskiLineSpan *)realloc(env->name_span, (size_t)nc * sizeof(TarskiLineSpan));
     if (!sp) return false;
     env->name_span = sp;
-
     uint32_t *nd = (uint32_t *)realloc(env->name_to_decl, (size_t)nc * sizeof(uint32_t));
     if (!nd) return false;
     env->name_to_decl = nd;
@@ -168,15 +163,12 @@ static bool ensure_level_cap(TarskiEnv *env, uint32_t id) {
     uint8_t *lk = (uint8_t *)realloc(env->level_kind, (size_t)nc * sizeof(uint8_t));
     if (!lk) return false;
     env->level_kind = lk;
-
     uint32_t *c0 = (uint32_t *)realloc(env->level_c0, (size_t)nc * sizeof(uint32_t));
     if (!c0) return false;
     env->level_c0 = c0;
-
     uint32_t *c1 = (uint32_t *)realloc(env->level_c1, (size_t)nc * sizeof(uint32_t));
     if (!c1) return false;
     env->level_c1 = c1;
-
     TarskiLineSpan *sp = (TarskiLineSpan *)realloc(env->level_span, (size_t)nc * sizeof(TarskiLineSpan));
     if (!sp) return false;
     env->level_span = sp;
@@ -200,43 +192,33 @@ static bool ensure_expr_cap(TarskiEnv *env, uint32_t id) {
     uint8_t *ek = (uint8_t *)realloc(env->expr_kind, (size_t)nc * sizeof(uint8_t));
     if (!ek) return false;
     env->expr_kind = ek;
-
     uint32_t *en = (uint32_t *)realloc(env->expr_name_id, (size_t)nc * sizeof(uint32_t));
     if (!en) return false;
     env->expr_name_id = en;
-
     uint32_t *c0 = (uint32_t *)realloc(env->expr_c0, (size_t)nc * sizeof(uint32_t));
     if (!c0) return false;
     env->expr_c0 = c0;
-
     uint32_t *c1 = (uint32_t *)realloc(env->expr_c1, (size_t)nc * sizeof(uint32_t));
     if (!c1) return false;
     env->expr_c1 = c1;
-
     uint32_t *c2 = (uint32_t *)realloc(env->expr_c2, (size_t)nc * sizeof(uint32_t));
     if (!c2) return false;
     env->expr_c2 = c2;
-
     uint8_t *cc = (uint8_t *)realloc(env->expr_child_count, (size_t)nc * sizeof(uint8_t));
     if (!cc) return false;
     env->expr_child_count = cc;
-
     uint8_t *bi = (uint8_t *)realloc(env->expr_bi, (size_t)nc * sizeof(uint8_t));
     if (!bi) return false;
     env->expr_bi = bi;
-
     uint32_t *ax = (uint32_t *)realloc(env->expr_aux, (size_t)nc * sizeof(uint32_t));
     if (!ax) return false;
     env->expr_aux = ax;
-
     const char **lt = (const char **)realloc((void *)env->expr_lit, (size_t)nc * sizeof(const char *));
     if (!lt) return false;
     env->expr_lit = lt;
-
     uint32_t *ll = (uint32_t *)realloc(env->expr_lit_len, (size_t)nc * sizeof(uint32_t));
     if (!ll) return false;
     env->expr_lit_len = ll;
-
     TarskiLineSpan *sp = (TarskiLineSpan *)realloc(env->expr_span, (size_t)nc * sizeof(TarskiLineSpan));
     if (!sp) return false;
     env->expr_span = sp;
@@ -273,23 +255,18 @@ static bool push_decl(
         uint32_t *dn = (uint32_t *)realloc(env->decl_name_id, (size_t)nc * sizeof(uint32_t));
         if (!dn) return false;
         env->decl_name_id = dn;
-
         TarskiDeclKind *dk = (TarskiDeclKind *)realloc(env->decl_kind, (size_t)nc * sizeof(TarskiDeclKind));
         if (!dk) return false;
         env->decl_kind = dk;
-
         uint32_t *dt = (uint32_t *)realloc(env->decl_type_expr, (size_t)nc * sizeof(uint32_t));
         if (!dt) return false;
         env->decl_type_expr = dt;
-
         uint32_t *dv = (uint32_t *)realloc(env->decl_val_expr, (size_t)nc * sizeof(uint32_t));
         if (!dv) return false;
         env->decl_val_expr = dv;
-
         TarskiLineSpan *ds = (TarskiLineSpan *)realloc(env->decl_span, (size_t)nc * sizeof(TarskiLineSpan));
         if (!ds) return false;
         env->decl_span = ds;
-
         env->decl_cap = nc;
     }
     uint32_t idx = env->decl_count++;
@@ -318,14 +295,14 @@ static bool parse_single_decl_obj(
         for (;;) {
             const char *k; size_t kn;
             if (!sc_str(s, &k, &kn) || !sc_ch(s, ':')) return false;
-            if (sl_eq(k, kn, "name")) {
+            if (sl_eq(k, kn, "name", 4u)) {
                 if (!sc_u32(s, &name_id)) return false;
-            } else if (sl_eq(k, kn, "type")) {
+            } else if (sl_eq(k, kn, "type", 4u)) {
                 if (!sc_u32(s, &type_id)) return false;
-            } else if (sl_eq(k, kn, "value")) {
+            } else if (sl_eq(k, kn, "value", 5u)) {
                 if (!sc_u32(s, &val_id)) return false;
             } else if (kind == TARSKI_DECL_INDUCTIVE &&
-                       (sl_eq(k, kn, "types") || sl_eq(k, kn, "ctors") || sl_eq(k, kn, "recs"))) {
+                       (sl_eq(k, kn, "types", 5u) || sl_eq(k, kn, "ctors", 5u) || sl_eq(k, kn, "recs", 4u))) {
                 sc_ws(s);
                 if (s->cur < s->end && *s->cur == '[') {
                     s->cur++;
@@ -333,8 +310,8 @@ static bool parse_single_decl_obj(
                     if (s->cur < s->end && *s->cur == ']') {
                         s->cur++;
                     } else if (s->cur < s->end && *s->cur == '{') {
-                        TarskiDeclKind subk = sl_eq(k, kn, "types") ? TARSKI_DECL_INDUCTIVE
-                            : (sl_eq(k, kn, "ctors") ? TARSKI_DECL_CTOR : TARSKI_DECL_REC);
+                        TarskiDeclKind subk = (k[0] == 't') ? TARSKI_DECL_INDUCTIVE
+                            : ((k[0] == 'c') ? TARSKI_DECL_CTOR : TARSKI_DECL_REC);
                         for (;;) {
                             if (!parse_single_decl_obj(s, env, subk, span)) return false;
                             if (sc_ch(s, ',')) continue;
@@ -367,6 +344,7 @@ static bool parse_single_decl_obj(
     return true;
 }
 
+/* Order-independent single-line parser for lean4export 3.1.0 NDJSON records. */
 static bool parse_line_env(TarskiEnv *env, const char *line, size_t len, TarskiLineSpan span) {
     Scan s = { line, line + len };
     sc_ws(&s);
@@ -374,256 +352,332 @@ static bool parse_line_env(TarskiEnv *env, const char *line, size_t len, TarskiL
     if (!sc_ch(&s, '{')) return false;
     if (sc_ch(&s, '}')) return true;
 
-    const char *k; size_t kn;
-    if (!sc_str(&s, &k, &kn) || !sc_ch(&s, ':')) return false;
+    enum { REC_NONE = 0, REC_EXPR, REC_NAME, REC_LEVEL } rec = REC_NONE;
+    uint32_t obj_id = 0u;
+    bool has_id = false;
 
-    if (kn == 2u && k[0] == 'i' && k[1] == 'e') {
-        uint32_t eid = 0u;
-        if (!sc_u32(&s, &eid) || !sc_ch(&s, ',')) return false;
-        if (!ensure_expr_cap(env, eid)) return false;
-        if (eid > env->max_expr_id) env->max_expr_id = eid;
+    TarskiExprKind ek = TARSKI_EXPR_LEAF;
+    uint32_t e_name = TARSKI_ID_NONE, e_c0 = TARSKI_ID_NONE, e_c1 = TARSKI_ID_NONE, e_c2 = TARSKI_ID_NONE;
+    uint8_t e_cc = 0u, e_bi = (uint8_t)TARSKI_BI_DEFAULT;
+    uint32_t e_aux = 0u;
+    const char *e_lit = NULL;
+    size_t e_lit_len = 0u;
 
+    uint32_t n_pre = 0u;
+    const char *n_part = "";
+    size_t n_part_len = 0u;
+
+    uint8_t l_kind = (uint8_t)TARSKI_LVL_NONE;
+    uint32_t l_c0 = TARSKI_ID_NONE, l_c1 = TARSKI_ID_NONE;
+
+    for (;;) {
+        const char *k; size_t kn;
         if (!sc_str(&s, &k, &kn) || !sc_ch(&s, ':')) return false;
 
-        TarskiExprKind ek = TARSKI_EXPR_LEAF;
-        uint32_t name_id = TARSKI_ID_NONE;
-        uint32_t c0 = TARSKI_ID_NONE, c1 = TARSKI_ID_NONE, c2 = TARSKI_ID_NONE;
-        uint8_t cc = 0u, bi = (uint8_t)TARSKI_BI_DEFAULT;
-        uint32_t aux = 0u;
-        const char *lit = NULL;
-        size_t lit_len = 0u;
-
-        if (sl_eq(k, kn, "app")) {
-            ek = TARSKI_EXPR_APP;
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "fn")) { if (!sc_u32(&s, &c0)) return false; }
-                else if (sl_eq(fk, fkn, "arg")) { if (!sc_u32(&s, &c1)) return false; }
-                else { if (!sc_skip(&s, 1)) return false; }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
-                break;
-            }
-            cc = 2u;
-        } else if (sl_eq(k, kn, "const")) {
-            ek = TARSKI_EXPR_CONST;
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "name")) { if (!sc_u32(&s, &name_id)) return false; }
-                else { if (!sc_skip(&s, 1)) return false; }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
-                break;
-            }
-        } else if (sl_eq(k, kn, "bvar")) {
-            ek = TARSKI_EXPR_BVAR;
-            if (!sc_u32(&s, &aux)) return false;
-        } else if (sl_eq(k, kn, "sort")) {
-            ek = TARSKI_EXPR_SORT;
-            if (!sc_u32(&s, &aux)) return false;
-        } else if (sl_eq(k, kn, "forallE") || sl_eq(k, kn, "lam")) {
-            ek = (k[0] == 'f') ? TARSKI_EXPR_FORALL : TARSKI_EXPR_LAM;
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "name")) { if (!sc_u32(&s, &name_id)) return false; }
-                else if (sl_eq(fk, fkn, "type")) { if (!sc_u32(&s, &c0)) return false; }
-                else if (sl_eq(fk, fkn, "body")) { if (!sc_u32(&s, &c1)) return false; }
-                else if (sl_eq(fk, fkn, "binderInfo")) {
-                    const char *bv; size_t bvn;
-                    if (!sc_str(&s, &bv, &bvn)) return false;
-                    if (sl_eq(bv, bvn, "implicit")) bi = (uint8_t)TARSKI_BI_IMPLICIT;
-                    else if (sl_eq(bv, bvn, "strictImplicit")) bi = (uint8_t)TARSKI_BI_STRICT_IMPLICIT;
-                    else if (sl_eq(bv, bvn, "instImplicit")) bi = (uint8_t)TARSKI_BI_INST_IMPLICIT;
+        switch (kn) {
+            case 2u:
+                if (k[0] == 'i' && k[1] == 'e') {
+                    if (!sc_u32(&s, &obj_id)) return false;
+                    has_id = true;
+                    rec = REC_EXPR;
+                } else if (k[0] == 'i' && k[1] == 'n') {
+                    if (!sc_u32(&s, &obj_id)) return false;
+                    has_id = true;
+                    rec = REC_NAME;
+                } else if (k[0] == 'i' && k[1] == 'l') {
+                    if (!sc_u32(&s, &obj_id)) return false;
+                    has_id = true;
+                    rec = REC_LEVEL;
                 } else {
                     if (!sc_skip(&s, 1)) return false;
                 }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
                 break;
-            }
-            cc = 2u;
-        } else if (sl_eq(k, kn, "letE")) {
-            ek = TARSKI_EXPR_LET;
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "name")) { if (!sc_u32(&s, &name_id)) return false; }
-                else if (sl_eq(fk, fkn, "type")) { if (!sc_u32(&s, &c0)) return false; }
-                else if (sl_eq(fk, fkn, "value")) { if (!sc_u32(&s, &c1)) return false; }
-                else if (sl_eq(fk, fkn, "body")) { if (!sc_u32(&s, &c2)) return false; }
-                else { if (!sc_skip(&s, 1)) return false; }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
+
+            case 3u:
+                if (memcmp(k, "app", 3u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_APP;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "fn", 2u)) { if (!sc_u32(&s, &e_c0)) return false; }
+                        else if (sl_eq(fk, fkn, "arg", 3u)) { if (!sc_u32(&s, &e_c1)) return false; }
+                        else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                    e_cc = 2u;
+                } else if (memcmp(k, "str", 3u) == 0) {
+                    rec = REC_NAME;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "pre", 3u)) { if (!sc_u32(&s, &n_pre)) return false; }
+                        else if (sl_eq(fk, fkn, "str", 3u)) { if (!sc_str(&s, &n_part, &n_part_len)) return false; }
+                        else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                } else if (memcmp(k, "num", 3u) == 0) {
+                    rec = REC_NAME;
+                    uint64_t num = 0u;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "pre", 3u)) { if (!sc_u32(&s, &n_pre)) return false; }
+                        else if (sl_eq(fk, fkn, "i", 1u)) { if (!sc_u64(&s, &num)) return false; }
+                        else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                    char nb[32];
+                    int wn = snprintf(nb, sizeof(nb), "%llu", (unsigned long long)num);
+                    if (wn <= 0) return false;
+                    n_part_len = (size_t)wn;
+                    n_part = tarski_arena_strndup(&env->str_arena, nb, n_part_len);
+                    if (!n_part) return false;
+                } else if (memcmp(k, "lam", 3u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_LAM;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "name", 4u)) { if (!sc_u32(&s, &e_name)) return false; }
+                        else if (sl_eq(fk, fkn, "type", 4u)) { if (!sc_u32(&s, &e_c0)) return false; }
+                        else if (sl_eq(fk, fkn, "body", 4u)) { if (!sc_u32(&s, &e_c1)) return false; }
+                        else if (sl_eq(fk, fkn, "binderInfo", 10u)) {
+                            const char *bv; size_t bvn;
+                            if (!sc_str(&s, &bv, &bvn)) return false;
+                            if (sl_eq(bv, bvn, "implicit", 8u)) e_bi = (uint8_t)TARSKI_BI_IMPLICIT;
+                            else if (sl_eq(bv, bvn, "strictImplicit", 14u)) e_bi = (uint8_t)TARSKI_BI_STRICT_IMPLICIT;
+                            else if (sl_eq(bv, bvn, "instImplicit", 12u)) e_bi = (uint8_t)TARSKI_BI_INST_IMPLICIT;
+                        } else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                    e_cc = 2u;
+                } else if (memcmp(k, "thm", 3u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_THEOREM, span)) return false;
+                } else if (memcmp(k, "def", 3u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_DEF, span)) return false;
+                } else if (memcmp(k, "rec", 3u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_REC, span)) return false;
+                } else if (memcmp(k, "max", 3u) == 0) {
+                    rec = REC_LEVEL;
+                    l_kind = (uint8_t)TARSKI_LVL_MAX;
+                    if (!sc_ch(&s, '[') || !sc_u32(&s, &l_c0) || !sc_ch(&s, ',') || !sc_u32(&s, &l_c1) || !sc_ch(&s, ']')) return false;
+                } else {
+                    if (!sc_skip(&s, 1)) return false;
+                }
                 break;
-            }
-            cc = 3u;
-        } else if (sl_eq(k, kn, "proj")) {
-            ek = TARSKI_EXPR_PROJ;
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "typeName")) { if (!sc_u32(&s, &name_id)) return false; }
-                else if (sl_eq(fk, fkn, "idx")) { if (!sc_u32(&s, &aux)) return false; }
-                else if (sl_eq(fk, fkn, "struct")) { if (!sc_u32(&s, &c0)) return false; }
-                else { if (!sc_skip(&s, 1)) return false; }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
+
+            case 4u:
+                if (memcmp(k, "bvar", 4u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_BVAR;
+                    if (!sc_u32(&s, &e_aux)) return false;
+                } else if (memcmp(k, "sort", 4u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_SORT;
+                    if (!sc_u32(&s, &e_aux)) return false;
+                } else if (memcmp(k, "proj", 4u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_PROJ;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "typeName", 8u)) { if (!sc_u32(&s, &e_name)) return false; }
+                        else if (sl_eq(fk, fkn, "idx", 3u)) { if (!sc_u32(&s, &e_aux)) return false; }
+                        else if (sl_eq(fk, fkn, "struct", 6u)) { if (!sc_u32(&s, &e_c0)) return false; }
+                        else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                    e_cc = 1u;
+                } else if (memcmp(k, "letE", 4u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_LET;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "name", 4u)) { if (!sc_u32(&s, &e_name)) return false; }
+                        else if (sl_eq(fk, fkn, "type", 4u)) { if (!sc_u32(&s, &e_c0)) return false; }
+                        else if (sl_eq(fk, fkn, "value", 5u)) { if (!sc_u32(&s, &e_c1)) return false; }
+                        else if (sl_eq(fk, fkn, "body", 4u)) { if (!sc_u32(&s, &e_c2)) return false; }
+                        else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                    e_cc = 3u;
+                } else if (memcmp(k, "succ", 4u) == 0) {
+                    rec = REC_LEVEL;
+                    l_kind = (uint8_t)TARSKI_LVL_SUCC;
+                    if (!sc_u32(&s, &l_c0)) return false;
+                } else if (memcmp(k, "imax", 4u) == 0) {
+                    rec = REC_LEVEL;
+                    l_kind = (uint8_t)TARSKI_LVL_IMAX;
+                    if (!sc_ch(&s, '[') || !sc_u32(&s, &l_c0) || !sc_ch(&s, ',') || !sc_u32(&s, &l_c1) || !sc_ch(&s, ']')) return false;
+                } else if (memcmp(k, "ctor", 4u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_CTOR, span)) return false;
+                } else if (memcmp(k, "quot", 4u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_QUOT, span)) return false;
+                } else if (memcmp(k, "meta", 4u) == 0) {
+                    env->meta_span = span;
+                    env->has_meta = true;
+                    if (!sc_skip(&s, 1)) return false;
+                } else {
+                    if (!sc_skip(&s, 1)) return false;
+                }
                 break;
-            }
-            cc = 1u;
-        } else if (sl_eq(k, kn, "mdata")) {
-            ek = TARSKI_EXPR_MDATA;
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "expr")) { if (!sc_u32(&s, &c0)) return false; }
-                else { if (!sc_skip(&s, 1)) return false; }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
+
+            case 5u:
+                if (memcmp(k, "const", 5u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_CONST;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "name", 4u)) { if (!sc_u32(&s, &e_name)) return false; }
+                        else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                } else if (memcmp(k, "mdata", 5u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_MDATA;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "expr", 4u)) { if (!sc_u32(&s, &e_c0)) return false; }
+                        else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                    e_cc = 1u;
+                } else if (memcmp(k, "axiom", 5u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_AXIOM, span)) return false;
+                } else if (memcmp(k, "param", 5u) == 0) {
+                    rec = REC_LEVEL;
+                    l_kind = (uint8_t)TARSKI_LVL_PARAM;
+                    if (!sc_u32(&s, &l_c0)) return false;
+                } else {
+                    if (!sc_skip(&s, 1)) return false;
+                }
                 break;
-            }
-            cc = 1u;
-        } else if (sl_eq(k, kn, "natVal") || sl_eq(k, kn, "strVal")) {
-            ek = (k[0] == 'n') ? TARSKI_EXPR_NATVAL : TARSKI_EXPR_STRVAL;
-            /* Zero-copy slice into env->buf (valid for lifetime of TarskiEnv). */
-            if (!sc_str(&s, &lit, &lit_len)) return false;
-        } else {
-            if (!sc_skip(&s, 1)) return false;
+
+            case 6u:
+                if (memcmp(k, "natVal", 6u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_NATVAL;
+                    if (!sc_str(&s, &e_lit, &e_lit_len)) return false;
+                } else if (memcmp(k, "strVal", 6u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_STRVAL;
+                    if (!sc_str(&s, &e_lit, &e_lit_len)) return false;
+                } else if (memcmp(k, "opaque", 6u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_OPAQUE, span)) return false;
+                } else {
+                    if (!sc_skip(&s, 1)) return false;
+                }
+                break;
+
+            case 7u:
+                if (memcmp(k, "forallE", 7u) == 0) {
+                    rec = REC_EXPR;
+                    ek = TARSKI_EXPR_FORALL;
+                    if (!sc_ch(&s, '{')) return false;
+                    for (;;) {
+                        const char *fk; size_t fkn;
+                        if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
+                        if (sl_eq(fk, fkn, "name", 4u)) { if (!sc_u32(&s, &e_name)) return false; }
+                        else if (sl_eq(fk, fkn, "type", 4u)) { if (!sc_u32(&s, &e_c0)) return false; }
+                        else if (sl_eq(fk, fkn, "body", 4u)) { if (!sc_u32(&s, &e_c1)) return false; }
+                        else if (sl_eq(fk, fkn, "binderInfo", 10u)) {
+                            const char *bv; size_t bvn;
+                            if (!sc_str(&s, &bv, &bvn)) return false;
+                            if (sl_eq(bv, bvn, "implicit", 8u)) e_bi = (uint8_t)TARSKI_BI_IMPLICIT;
+                            else if (sl_eq(bv, bvn, "strictImplicit", 14u)) e_bi = (uint8_t)TARSKI_BI_STRICT_IMPLICIT;
+                            else if (sl_eq(bv, bvn, "instImplicit", 12u)) e_bi = (uint8_t)TARSKI_BI_INST_IMPLICIT;
+                        } else { if (!sc_skip(&s, 1)) return false; }
+                        if (sc_ch(&s, ',')) continue;
+                        if (!sc_ch(&s, '}')) return false;
+                        break;
+                    }
+                    e_cc = 2u;
+                } else if (memcmp(k, "theorem", 7u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_THEOREM, span)) return false;
+                } else {
+                    if (!sc_skip(&s, 1)) return false;
+                }
+                break;
+
+            case 9u:
+                if (memcmp(k, "inductive", 9u) == 0) {
+                    if (!parse_single_decl_obj(&s, env, TARSKI_DECL_INDUCTIVE, span)) return false;
+                } else {
+                    if (!sc_skip(&s, 1)) return false;
+                }
+                break;
+
+            default:
+                if (!sc_skip(&s, 1)) return false;
+                break;
         }
 
+        if (sc_ch(&s, ',')) continue;
         if (!sc_ch(&s, '}')) return false;
-        env->expr_kind[eid] = (uint8_t)ek;
-        env->expr_name_id[eid] = name_id;
-        env->expr_c0[eid] = c0;
-        env->expr_c1[eid] = c1;
-        env->expr_c2[eid] = c2;
-        env->expr_child_count[eid] = cc;
-        env->expr_bi[eid] = bi;
-        env->expr_aux[eid] = aux;
-        env->expr_lit[eid] = lit;
-        env->expr_lit_len[eid] = (uint32_t)lit_len;
-        env->expr_span[eid] = span;
-        env->stats.exprs_parsed++;
-        return true;
+        break;
     }
 
-    if (kn == 2u && k[0] == 'i' && k[1] == 'n') {
-        uint32_t nid = 0u;
-        if (!sc_u32(&s, &nid) || !sc_ch(&s, ',')) return false;
-        if (!ensure_name_cap(env, nid)) return false;
-        if (nid > env->max_name_id) env->max_name_id = nid;
-
-        if (!sc_str(&s, &k, &kn) || !sc_ch(&s, ':')) return false;
-        uint32_t pre_id = 0u;
-        const char *part = "";
-        size_t part_len = 0u;
-
-        if (sl_eq(k, kn, "str")) {
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "pre")) { if (!sc_u32(&s, &pre_id)) return false; }
-                else if (sl_eq(fk, fkn, "str")) { if (!sc_str(&s, &part, &part_len)) return false; }
-                else { if (!sc_skip(&s, 1)) return false; }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
-                break;
-            }
-        } else if (sl_eq(k, kn, "num")) {
-            uint64_t num = 0u;
-            if (!sc_ch(&s, '{')) return false;
-            for (;;) {
-                const char *fk; size_t fkn;
-                if (!sc_str(&s, &fk, &fkn) || !sc_ch(&s, ':')) return false;
-                if (sl_eq(fk, fkn, "pre")) { if (!sc_u32(&s, &pre_id)) return false; }
-                else if (sl_eq(fk, fkn, "i")) { if (!sc_u64(&s, &num)) return false; }
-                else { if (!sc_skip(&s, 1)) return false; }
-                if (sc_ch(&s, ',')) continue;
-                if (!sc_ch(&s, '}')) return false;
-                break;
-            }
-            char nb[32];
-            int wn = snprintf(nb, sizeof(nb), "%llu", (unsigned long long)num);
-            if (wn <= 0) return false;
-            part_len = (size_t)wn;
-            part = tarski_arena_strndup(&env->str_arena, nb, part_len);
-            if (!part) return false;
-        } else {
-            if (!sc_skip(&s, 1)) return false;
+    if (has_id) {
+        if (rec == REC_EXPR) {
+            if (!ensure_expr_cap(env, obj_id)) return false;
+            if (obj_id > env->max_expr_id) env->max_expr_id = obj_id;
+            env->expr_kind[obj_id] = (uint8_t)ek;
+            env->expr_name_id[obj_id] = e_name;
+            env->expr_c0[obj_id] = e_c0;
+            env->expr_c1[obj_id] = e_c1;
+            env->expr_c2[obj_id] = e_c2;
+            env->expr_child_count[obj_id] = e_cc;
+            env->expr_bi[obj_id] = e_bi;
+            env->expr_aux[obj_id] = e_aux;
+            env->expr_lit[obj_id] = e_lit;
+            env->expr_lit_len[obj_id] = (uint32_t)e_lit_len;
+            env->expr_span[obj_id] = span;
+            env->stats.exprs_parsed++;
+        } else if (rec == REC_NAME) {
+            if (!ensure_name_cap(env, obj_id)) return false;
+            if (obj_id > env->max_name_id) env->max_name_id = obj_id;
+            env->name_pre[obj_id] = n_pre;
+            env->name_part[obj_id] = n_part;
+            env->name_part_len[obj_id] = (uint32_t)n_part_len;
+            env->name_present[obj_id] = 1u;
+            env->name_span[obj_id] = span;
+            env->stats.names_parsed++;
+        } else if (rec == REC_LEVEL) {
+            if (!ensure_level_cap(env, obj_id)) return false;
+            if (obj_id > env->max_level_id) env->max_level_id = obj_id;
+            env->level_kind[obj_id] = l_kind;
+            env->level_c0[obj_id] = l_c0;
+            env->level_c1[obj_id] = l_c1;
+            env->level_span[obj_id] = span;
         }
-
-        if (!sc_ch(&s, '}')) return false;
-        env->name_pre[nid] = pre_id;
-        env->name_part[nid] = part;
-        env->name_part_len[nid] = (uint32_t)part_len;
-        env->name_present[nid] = 1u;
-        env->name_span[nid] = span;
-        env->stats.names_parsed++;
-        return true;
-    }
-
-    if (kn == 2u && k[0] == 'i' && k[1] == 'l') {
-        uint32_t lid = 0u;
-        if (!sc_u32(&s, &lid) || !sc_ch(&s, ',')) return false;
-        if (!ensure_level_cap(env, lid)) return false;
-        if (lid > env->max_level_id) env->max_level_id = lid;
-
-        if (!sc_str(&s, &k, &kn) || !sc_ch(&s, ':')) return false;
-        uint8_t lk = (uint8_t)TARSKI_LVL_NONE;
-        uint32_t c0 = TARSKI_ID_NONE, c1 = TARSKI_ID_NONE;
-
-        if (sl_eq(k, kn, "succ")) {
-            lk = (uint8_t)TARSKI_LVL_SUCC;
-            if (!sc_u32(&s, &c0)) return false;
-        } else if (sl_eq(k, kn, "param")) {
-            lk = (uint8_t)TARSKI_LVL_PARAM;
-            if (!sc_u32(&s, &c0)) return false;
-        } else if (sl_eq(k, kn, "max") || sl_eq(k, kn, "imax")) {
-            lk = (k[0] == 'm') ? (uint8_t)TARSKI_LVL_MAX : (uint8_t)TARSKI_LVL_IMAX;
-            if (!sc_ch(&s, '[')) return false;
-            if (!sc_u32(&s, &c0) || !sc_ch(&s, ',') || !sc_u32(&s, &c1) || !sc_ch(&s, ']')) return false;
-        } else {
-            if (!sc_skip(&s, 1)) return false;
-        }
-        if (!sc_ch(&s, '}')) return false;
-        env->level_kind[lid] = lk;
-        env->level_c0[lid] = c0;
-        env->level_c1[lid] = c1;
-        env->level_span[lid] = span;
-        return true;
-    }
-
-    if (sl_eq(k, kn, "meta")) {
-        env->meta_span = span;
-        env->has_meta = true;
-        return true;
-    }
-
-    TarskiDeclKind dk;
-    bool is_decl = true;
-    if (sl_eq(k, kn, "thm") || sl_eq(k, kn, "theorem")) dk = TARSKI_DECL_THEOREM;
-    else if (sl_eq(k, kn, "def")) dk = TARSKI_DECL_DEF;
-    else if (sl_eq(k, kn, "axiom")) dk = TARSKI_DECL_AXIOM;
-    else if (sl_eq(k, kn, "opaque")) dk = TARSKI_DECL_OPAQUE;
-    else if (sl_eq(k, kn, "quot")) dk = TARSKI_DECL_QUOT;
-    else if (sl_eq(k, kn, "inductive")) dk = TARSKI_DECL_INDUCTIVE;
-    else if (sl_eq(k, kn, "ctor")) dk = TARSKI_DECL_CTOR;
-    else if (sl_eq(k, kn, "rec")) dk = TARSKI_DECL_REC;
-    else is_decl = false;
-
-    if (is_decl) {
-        if (!parse_single_decl_obj(&s, env, dk, span)) return false;
-        return sc_ch(&s, '}');
     }
     return true;
 }
@@ -679,23 +733,14 @@ bool tarski_env_load_file(TarskiEnv *env, const char *path) {
     if (!env || !path) return false;
     int fd = open(path, O_RDONLY);
     if (fd < 0) return false;
-
     struct stat st;
-    if (fstat(fd, &st) != 0 || st.st_size < 0) {
-        close(fd);
-        return false;
-    }
+    if (fstat(fd, &st) != 0 || st.st_size < 0) { close(fd); return false; }
     size_t sz = (size_t)st.st_size;
-    if (sz == 0u) {
-        close(fd);
-        return load_buffer_internal(env, "", 0u, false);
-    }
-
+    if (sz == 0u) { close(fd); return load_buffer_internal(env, "", 0u, false); }
     void *mapped = mmap(NULL, sz, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (mapped == MAP_FAILED) return false;
     (void)posix_madvise(mapped, sz, POSIX_MADV_SEQUENTIAL);
-
     return load_buffer_internal(env, (const char *)mapped, sz, true);
 }
 
@@ -740,7 +785,6 @@ size_t tarski_env_format_name(const TarskiEnv *env, uint32_t name_id, char *out,
     if (name_id == 0u || name_id == TARSKI_ID_NONE || name_id >= env->name_cap || !env->name_present[name_id]) {
         return 0u;
     }
-
     uint32_t chain[64];
     uint32_t depth = 0u;
     uint32_t cur = name_id;
@@ -750,7 +794,6 @@ size_t tarski_env_format_name(const TarskiEnv *env, uint32_t name_id, char *out,
         if (pre == cur) break;
         cur = pre;
     }
-
     size_t off = 0u;
     for (int i = (int)depth - 1; i >= 0; --i) {
         uint32_t id = chain[i];
