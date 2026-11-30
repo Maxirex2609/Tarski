@@ -19,8 +19,9 @@ EXPLAIN_SRCS   := decompiler/explain.c
 GAUNTLET_SRCS  := core/sha256.c gauntlet/runner.c
 REGISTRY_SRCS  := $(DAG_SRCS) registry/spec_registry.c
 PREFLIGHT_SRCS := preflight/fuzzer.c
-LEDGER_SRCS    := $(REGISTRY_SRCS) decompiler/attribution.c decompiler/sig_extract.c decompiler/ladder.c decompiler/explain.c gauntlet/runner.c ledger/receipt.c ledger/html_report.c
-ALL_SRCS       := $(LEDGER_SRCS) decompiler/cone_slice.c $(PREFLIGHT_SRCS) main.c
+LEDGER_SRCS    := $(REGISTRY_SRCS) decompiler/attribution.c decompiler/sig_extract.c decompiler/ladder.c decompiler/explain.c gauntlet/runner.c ledger/receipt.c ledger/html_report.c ledger/badge.c
+SERVER_SRCS    := $(LEDGER_SRCS) server/http_server.c
+ALL_SRCS       := $(SERVER_SRCS) decompiler/cone_slice.c $(PREFLIGHT_SRCS) main.c
 
 .PHONY: all debug asan release clean
 
@@ -43,6 +44,7 @@ debug: $(BUILD_DIR)
 	$(CC) $(CFLAGS_DEBUG) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
 	$(CC) $(CFLAGS_DEBUG) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_DEBUG) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
+	$(CC) $(CFLAGS_DEBUG) $(SERVER_SRCS) tests/test_server.c -o $(BUILD_DIR)/test_server
 	$(CC) $(CFLAGS_DEBUG) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
@@ -57,6 +59,7 @@ debug: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_registry
 	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
+	./$(BUILD_DIR)/test_server
 
 asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
@@ -72,6 +75,7 @@ asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
 	$(CC) $(CFLAGS_ASAN) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_ASAN) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
+	$(CC) $(CFLAGS_ASAN) $(SERVER_SRCS) tests/test_server.c -o $(BUILD_DIR)/test_server
 	$(CC) $(CFLAGS_ASAN) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
@@ -86,6 +90,7 @@ asan: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_registry
 	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
+	./$(BUILD_DIR)/test_server
 
 release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_TEST_RELEASE) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
@@ -101,6 +106,7 @@ release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_TEST_RELEASE) $(REGISTRY_SRCS) tests/test_registry.c -o $(BUILD_DIR)/test_registry
 	$(CC) $(CFLAGS_TEST_RELEASE) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_TEST_RELEASE) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
+	$(CC) $(CFLAGS_TEST_RELEASE) $(SERVER_SRCS) tests/test_server.c -o $(BUILD_DIR)/test_server
 	$(CC) $(CFLAGS_RELEASE) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
@@ -115,6 +121,7 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_registry
 	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
+	./$(BUILD_DIR)/test_server
 
 clean:
 	rm -rf $(BUILD_DIR) tarski

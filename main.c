@@ -9,10 +9,12 @@
 #include "decompiler/ladder.h"
 #include "decompiler/sig_extract.h"
 #include "gauntlet/runner.h"
+#include "ledger/badge.h"
 #include "ledger/html_report.h"
 #include "ledger/receipt.h"
 #include "preflight/fuzzer.h"
 #include "registry/spec_registry.h"
+#include "server/http_server.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -37,7 +39,9 @@ static void print_usage(const char *prog) {
         "  %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>] [--desc <text>]\n"
         "  %s keygen [--dir <path>]\n"
         "  %s verify <tarski.receipt.json>\n"
-        "  %s preflight --builtin <name> [--iters <N>] [--seed <S>]\n\n"
+        "  %s preflight --builtin <name> [--iters <N>] [--seed <S>]\n"
+        "  %s serve [--port <8080>] [--host <127.0.0.1>]\n"
+        "  %s init-ci [--target <TheoremName>] [--out <.github/workflows/tarski.yml>]\n\n"
         "Audit / Pin-Spec Options:\n"
         "  --target <name>     Fully-qualified Lean theorem name (required)\n"
         "  --module <name>     Lean module to export/check (default: inferred from --target)\n"
@@ -53,8 +57,9 @@ static void print_usage(const char *prog) {
         "  --ladder <path>     Proof ladder JSON output path (default: tarski.ladder.json)\n"
         "  --explain <path>    Optional UNVERIFIED_AI_EXPLANATION JSON for HTML report (never signed)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
+        "  --badge <path>      SVG verification badge output path (default: tarski_badge.svg)\n"
         "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n",
-        prog, prog, prog, prog, prog, prog);
+        prog, prog, prog, prog, prog, prog, prog, prog);
 }
 
 static void default_key_dir(char *out, size_t cap) {
@@ -77,6 +82,48 @@ static void print_node_list(const char *label, const TarskiDag *dag, const uint3
         printf("%s", tarski_dag_node_name(dag, nodes[i]));
     }
     printf("\n");
+}
+
+static int run_serve_cli(int argc, char **argv) {
+    const char *host = "127.0.0.1";
+    uint16_t port = 8080u;
+    for (int i = 2; i < argc; ++i) {
+        if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            unsigned long v = strtoul(argv[++i], NULL, 10);
+            if (v == 0ul || v > 65535ul) {
+                fprintf(stderr, "error: invalid port\n");
+                return 1;
+            }
+            port = (uint16_t)v;
+        } else if (strcmp(argv[i], "--host") == 0 && i + 1 < argc) {
+            host = argv[++i];
+        } else {
+            fprintf(stderr, "error: unknown serve option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
+    return tarski_http_serve(host, port);
+}
+
+static int run_init_ci_cli(int argc, char **argv) {
+    const char *target = "Main.target_theorem";
+    const char *out_path = ".github/workflows/tarski.yml";
+    for (int i = 2; i < argc; ++i) {
+        if (strcmp(argv[i], "--target") == 0 && i + 1 < argc) {
+            target = argv[++i];
+        } else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
+            out_path = argv[++i];
+        } else {
+            fprintf(stderr, "error: unknown init-ci option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
+    if (!tarski_ci_write_workflow(target, out_path)) {
+        fprintf(stderr, "error: failed to write CI workflow '%s'\n", out_path);
+        return 1;
+    }
+    printf("Generated GitHub Actions TARSKI workflow -> %s (target: %s)\n", out_path, target);
+    return 0;
 }
 
 static int run_explain_cli(int argc, char **argv) {
@@ -394,6 +441,8 @@ int main(int argc, char **argv) {
         return (argc < 2) ? 1 : 0;
     }
 
+    if (strcmp(argv[1], "serve") == 0)     return run_serve_cli(argc, argv);
+    if (strcmp(argv[1], "init-ci") == 0)   return run_init_ci_cli(argc, argv);
     if (strcmp(argv[1], "explain") == 0)   return run_explain_cli(argc, argv);
     if (strcmp(argv[1], "pin-spec") == 0)  return run_pin_spec_cli(argc, argv);
     if (strcmp(argv[1], "keygen") == 0)    return run_keygen_cli(argc, argv);
@@ -401,7 +450,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "preflight") == 0) return run_preflight_cli(argc, argv);
 
     if (strcmp(argv[1], "audit") != 0 || argc < 3) {
-        fprintf(stderr, "error: expected `audit`, `explain`, `pin-spec`, `keygen`, `verify`, or `preflight`\n\n");
+        fprintf(stderr, "error: expected `audit`, `explain`, `pin-spec`, `keygen`, `verify`, `preflight`, `serve`, or `init-ci`\n\n");
         print_usage(argv[0]);
         return 1;
     }
@@ -416,6 +465,7 @@ int main(int argc, char **argv) {
     const char *ladder_path = "tarski.ladder.json";
     const char *explain_path = NULL;
     const char *html_path = "tarski_report.html";
+    const char *badge_path = "tarski_badge.svg";
     char key_dir_buf[1024];
     default_key_dir(key_dir_buf, sizeof(key_dir_buf));
     const char *key_dir = key_dir_buf;
@@ -449,6 +499,8 @@ int main(int argc, char **argv) {
             explain_path = argv[++i];
         } else if (strcmp(argv[i], "--html") == 0 && i + 1 < argc) {
             html_path = argv[++i];
+        } else if (strcmp(argv[i], "--badge") == 0 && i + 1 < argc) {
+            badge_path = argv[++i];
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
             unsigned long v = strtoul(argv[++i], NULL, 10);
             timeout_ms = (v > 0ul && v <= UINT32_MAX) ? (uint32_t)v : 120000u;
@@ -674,6 +726,7 @@ int main(int argc, char **argv) {
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
+    (void)tarski_badge_write_svg(&rin, badge_path);
 
     TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit, &spec_check);
     const char *target_sig = audit.target_found ? tarski_sig_get(&sigs, audit.target_node) : NULL;
@@ -749,6 +802,7 @@ int main(int argc, char **argv) {
     print_node_list("Custom Defs", &dag, audit.custom_defs, audit.custom_def_count);
     printf("  %-18s: %s\n", "JSON Receipt", receipt_path);
     printf("  %-18s: %s\n", "HTML Report", html_path);
+    printf("  %-18s: %s\n", "SVG Badge", badge_path);
     printf("============================================================\n");
 
     tarski_ladder_destroy(&ladder);
