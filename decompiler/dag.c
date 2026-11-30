@@ -4,37 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct DagBuilder {
-    TarskiIntern *intern;
-
-    /* lean4export `in` ID -> TarskiSymId */
-    TarskiSymId *name_to_sym;
-    uint32_t name_cap;
-
-    /* lean4export `ie` ID -> SoA expression arrays */
-    uint8_t *expr_kind;
-    TarskiSymId *expr_const_sym;
-    uint32_t *expr_child0;
-    uint32_t *expr_child1;
-    uint32_t *expr_child2;
-    uint8_t *expr_child_count;
-    uint32_t expr_cap;
-
-    /* Declarations collected during streaming */
-    TarskiSymId *node_sym;
-    TarskiDeclKind *node_kind;
-    uint16_t *node_flags;
-    uint32_t *node_type_expr;
-    uint32_t *node_val_expr;
-    uint32_t node_count;
-    uint32_t node_cap;
-
-    /* Reusable scratch buffer for building hierarchical dotted names */
-    char *name_buf;
-    size_t name_buf_cap;
-    bool oom;
-} DagBuilder;
-
 static bool has_prefix(const char *s, const char *prefix) {
     size_t n = strlen(prefix);
     return strncmp(s, prefix, n) == 0;
@@ -124,230 +93,8 @@ static uint16_t classify_node(const char *name, TarskiDeclKind kind) {
     return flags;
 }
 
-static bool ensure_name_cap(DagBuilder *b, uint32_t id) {
-    if (id < b->name_cap) {
-        return true;
-    }
-    uint32_t new_cap = (b->name_cap == 0u) ? 256u : b->name_cap;
-    while (new_cap <= id) {
-        if (new_cap > (UINT32_MAX / 2u)) {
-            return false;
-        }
-        new_cap *= 2u;
-    }
-    TarskiSymId *p = (TarskiSymId *)realloc(b->name_to_sym, (size_t)new_cap * sizeof(TarskiSymId));
-    if (!p) {
-        return false;
-    }
-    for (uint32_t i = b->name_cap; i < new_cap; ++i) {
-        p[i] = TARSKI_SYM_INVALID;
-    }
-    b->name_to_sym = p;
-    b->name_cap = new_cap;
-    return true;
-}
-
-static bool ensure_expr_cap(DagBuilder *b, uint32_t id) {
-    if (id < b->expr_cap) {
-        return true;
-    }
-    uint32_t new_cap = (b->expr_cap == 0u) ? 256u : b->expr_cap;
-    while (new_cap <= id) {
-        if (new_cap > (UINT32_MAX / 2u)) {
-            return false;
-        }
-        new_cap *= 2u;
-    }
-
-    uint8_t *ek = (uint8_t *)realloc(b->expr_kind, (size_t)new_cap * sizeof(uint8_t));
-    if (!ek) return false;
-    b->expr_kind = ek;
-
-    TarskiSymId *cs = (TarskiSymId *)realloc(b->expr_const_sym, (size_t)new_cap * sizeof(TarskiSymId));
-    if (!cs) return false;
-    b->expr_const_sym = cs;
-
-    uint32_t *c0 = (uint32_t *)realloc(b->expr_child0, (size_t)new_cap * sizeof(uint32_t));
-    if (!c0) return false;
-    b->expr_child0 = c0;
-
-    uint32_t *c1 = (uint32_t *)realloc(b->expr_child1, (size_t)new_cap * sizeof(uint32_t));
-    if (!c1) return false;
-    b->expr_child1 = c1;
-
-    uint32_t *c2 = (uint32_t *)realloc(b->expr_child2, (size_t)new_cap * sizeof(uint32_t));
-    if (!c2) return false;
-    b->expr_child2 = c2;
-
-    uint8_t *cc = (uint8_t *)realloc(b->expr_child_count, (size_t)new_cap * sizeof(uint8_t));
-    if (!cc) return false;
-    b->expr_child_count = cc;
-
-    for (uint32_t i = b->expr_cap; i < new_cap; ++i) {
-        b->expr_kind[i] = (uint8_t)TARSKI_EXPR_LEAF;
-        b->expr_const_sym[i] = TARSKI_SYM_INVALID;
-        b->expr_child0[i] = TARSKI_ID_NONE;
-        b->expr_child1[i] = TARSKI_ID_NONE;
-        b->expr_child2[i] = TARSKI_ID_NONE;
-        b->expr_child_count[i] = 0u;
-    }
-    b->expr_cap = new_cap;
-    return true;
-}
-
-static bool ensure_node_cap(DagBuilder *b) {
-    if (b->node_count < b->node_cap) {
-        return true;
-    }
-    uint32_t new_cap = (b->node_cap == 0u) ? 128u : (b->node_cap * 2u);
-
-    TarskiSymId *ns = (TarskiSymId *)realloc(b->node_sym, (size_t)new_cap * sizeof(TarskiSymId));
-    if (!ns) return false;
-    b->node_sym = ns;
-
-    TarskiDeclKind *nk = (TarskiDeclKind *)realloc(b->node_kind, (size_t)new_cap * sizeof(TarskiDeclKind));
-    if (!nk) return false;
-    b->node_kind = nk;
-
-    uint16_t *nf = (uint16_t *)realloc(b->node_flags, (size_t)new_cap * sizeof(uint16_t));
-    if (!nf) return false;
-    b->node_flags = nf;
-
-    uint32_t *nt = (uint32_t *)realloc(b->node_type_expr, (size_t)new_cap * sizeof(uint32_t));
-    if (!nt) return false;
-    b->node_type_expr = nt;
-
-    uint32_t *nv = (uint32_t *)realloc(b->node_val_expr, (size_t)new_cap * sizeof(uint32_t));
-    if (!nv) return false;
-    b->node_val_expr = nv;
-
-    b->node_cap = new_cap;
-    return true;
-}
-
-static bool ensure_name_buf(DagBuilder *b, size_t needed) {
-    if (needed <= b->name_buf_cap) {
-        return true;
-    }
-    size_t new_cap = (b->name_buf_cap == 0u) ? 256u : b->name_buf_cap;
-    while (new_cap < needed) {
-        new_cap *= 2u;
-    }
-    char *p = (char *)realloc(b->name_buf, new_cap);
-    if (!p) {
-        return false;
-    }
-    b->name_buf = p;
-    b->name_buf_cap = new_cap;
-    return true;
-}
-
-static bool builder_intern_joined_name(DagBuilder *b, uint32_t id, uint32_t pre_id, const char *part, size_t part_len) {
-    if (!ensure_name_cap(b, id)) {
-        return false;
-    }
-    const char *pre_str = NULL;
-    size_t pre_len = 0u;
-    if (pre_id != 0u && pre_id < b->name_cap && b->name_to_sym[pre_id] != TARSKI_SYM_INVALID) {
-        TarskiSymId pre_sym = b->name_to_sym[pre_id];
-        pre_str = tarski_intern_str(b->intern, pre_sym);
-        pre_len = (size_t)tarski_intern_len(b->intern, pre_sym);
-    }
-
-    size_t total = (pre_len > 0u) ? (pre_len + 1u + part_len) : part_len;
-    if (!ensure_name_buf(b, total + 1u)) {
-        return false;
-    }
-
-    size_t off = 0u;
-    if (pre_len > 0u) {
-        memcpy(b->name_buf, pre_str, pre_len);
-        b->name_buf[pre_len] = '.';
-        off = pre_len + 1u;
-    }
-    if (part_len > 0u) {
-        memcpy(b->name_buf + off, part, part_len);
-    }
-    b->name_buf[total] = '\0';
-
-    TarskiSymId sym = tarski_intern_put(b->intern, b->name_buf, total);
-    if (sym == TARSKI_SYM_INVALID) {
-        return false;
-    }
-    b->name_to_sym[id] = sym;
-    return true;
-}
-
-static bool on_export_event(const TarskiExportEvent *ev, void *ctx) {
-    DagBuilder *b = (DagBuilder *)ctx;
-
-    if (ev->kind == TARSKI_EV_NAME_STR) {
-        if (!builder_intern_joined_name(
-                b, ev->data.name_str.id, ev->data.name_str.pre_id,
-                ev->data.name_str.str, ev->data.name_str.str_len)) {
-            b->oom = true;
-            return false;
-        }
-    } else if (ev->kind == TARSKI_EV_NAME_NUM) {
-        char num_buf[32];
-        int n = snprintf(num_buf, sizeof(num_buf), "%llu", (unsigned long long)ev->data.name_num.num);
-        if (n < 0 || !builder_intern_joined_name(b, ev->data.name_num.id, ev->data.name_num.pre_id, num_buf, (size_t)n)) {
-            b->oom = true;
-            return false;
-        }
-    } else if (ev->kind == TARSKI_EV_EXPR) {
-        uint32_t eid = ev->data.expr.id;
-        if (!ensure_expr_cap(b, eid)) {
-            b->oom = true;
-            return false;
-        }
-        TarskiSymId csym = TARSKI_SYM_INVALID;
-        uint32_t cname = ev->data.expr.const_name_id;
-        if (cname != TARSKI_ID_NONE && cname < b->name_cap) {
-            csym = b->name_to_sym[cname];
-        }
-        b->expr_kind[eid] = (uint8_t)ev->data.expr.expr_kind;
-        b->expr_const_sym[eid] = csym;
-        b->expr_child0[eid] = ev->data.expr.children[0];
-        b->expr_child1[eid] = ev->data.expr.children[1];
-        b->expr_child2[eid] = ev->data.expr.children[2];
-        b->expr_child_count[eid] = ev->data.expr.child_count;
-    } else if (ev->kind == TARSKI_EV_DECL) {
-        uint32_t nid = ev->data.decl.name_id;
-        if (nid >= b->name_cap || b->name_to_sym[nid] == TARSKI_SYM_INVALID) {
-            return true;
-        }
-        if (!ensure_node_cap(b)) {
-            b->oom = true;
-            return false;
-        }
-        TarskiSymId sym = b->name_to_sym[nid];
-        const char *name = tarski_intern_str(b->intern, sym);
-        uint32_t idx = b->node_count++;
-        b->node_sym[idx] = sym;
-        b->node_kind[idx] = ev->data.decl.decl_kind;
-        b->node_flags[idx] = classify_node(name, ev->data.decl.decl_kind);
-        b->node_type_expr[idx] = ev->data.decl.type_expr_id;
-        b->node_val_expr[idx] = ev->data.decl.value_expr_id;
-    }
-    return true;
-}
-
-static void builder_free_temps(DagBuilder *b) {
-    free(b->name_to_sym);
-    free(b->expr_kind);
-    free(b->expr_const_sym);
-    free(b->expr_child0);
-    free(b->expr_child1);
-    free(b->expr_child2);
-    free(b->expr_child_count);
-    free(b->node_type_expr);
-    free(b->node_val_expr);
-    free(b->name_buf);
-}
-
-static void hash_expr_subtree(
-    const DagBuilder *b,
+static void hash_expr_subtree_env(
+    const TarskiEnv *env,
     uint32_t root_eid,
     uint8_t out_hash[TARSKI_SHA256_DIGEST_SIZE],
     uint32_t *stack,
@@ -356,7 +103,7 @@ static void hash_expr_subtree(
     TarskiSha256Ctx ctx;
     tarski_sha256_init(&ctx);
 
-    if (root_eid == TARSKI_ID_NONE || root_eid >= b->expr_cap) {
+    if (root_eid == TARSKI_ID_NONE || root_eid >= env->expr_cap) {
         const char *none_tag = "NONE";
         tarski_sha256_update(&ctx, none_tag, 4u);
         tarski_sha256_final(&ctx, out_hash);
@@ -367,28 +114,26 @@ static void hash_expr_subtree(
     stack[sp++] = root_eid;
     uint32_t steps = 0u;
     const uint32_t MAX_STEPS = 250000u;
+    char nbuf[1024];
 
     while (sp > 0u && steps < MAX_STEPS) {
         uint32_t eid = stack[--sp];
         steps++;
 
-        uint8_t hdr[2] = { b->expr_kind[eid], b->expr_child_count[eid] };
+        uint8_t hdr[2] = { env->expr_kind[eid], env->expr_child_count[eid] };
         tarski_sha256_update(&ctx, hdr, sizeof(hdr));
 
-        TarskiSymId csym = b->expr_const_sym[eid];
-        if (csym != TARSKI_SYM_INVALID) {
-            const char *cname = tarski_intern_str(b->intern, csym);
-            uint32_t clen = tarski_intern_len(b->intern, csym);
-            if (cname) {
-                tarski_sha256_update(&ctx, cname, (size_t)clen + 1u);
-            }
+        uint32_t nid = env->expr_name_id[eid];
+        if (nid != TARSKI_ID_NONE && nid < env->name_cap && env->name_present[nid]) {
+            size_t clen = tarski_env_format_name(env, nid, nbuf, sizeof(nbuf));
+            tarski_sha256_update(&ctx, nbuf, clen + 1u);
         }
 
-        uint8_t cc = b->expr_child_count[eid];
-        uint32_t ch[3] = { b->expr_child0[eid], b->expr_child1[eid], b->expr_child2[eid] };
+        uint8_t cc = env->expr_child_count[eid];
+        uint32_t ch[3] = { env->expr_c0[eid], env->expr_c1[eid], env->expr_c2[eid] };
         for (int i = (int)cc - 1; i >= 0; --i) {
             uint32_t cid = ch[i];
-            if (cid != TARSKI_ID_NONE && cid < b->expr_cap && sp < stack_cap) {
+            if (cid != TARSKI_ID_NONE && cid < env->expr_cap && sp < stack_cap) {
                 stack[sp++] = cid;
             }
         }
@@ -397,45 +142,96 @@ static void hash_expr_subtree(
     tarski_sha256_final(&ctx, out_hash);
 }
 
-static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
+static void hash_single_node(
+    TarskiDag *dag,
+    const TarskiEnv *env,
+    uint32_t u,
+    uint32_t *stack,
+    uint32_t stack_cap
+) {
+    if (u >= dag->node_count || u >= env->decl_count) return;
+    hash_expr_subtree_env(env, env->decl_type_expr[u], dag->node_type_hash[u], stack, stack_cap);
+    if (dag->node_kind[u] == TARSKI_DECL_DEF || dag->node_kind[u] == TARSKI_DECL_OPAQUE) {
+        hash_expr_subtree_env(env, env->decl_val_expr[u], dag->node_val_hash[u], stack, stack_cap);
+    } else {
+        hash_expr_subtree_env(env, TARSKI_ID_NONE, dag->node_val_hash[u], stack, stack_cap);
+    }
+}
+
+bool tarski_dag_hash_audit_nodes(TarskiDag *dag, const TarskiEnv *env, const TarskiAuditResult *audit) {
+    if (!dag || !env || !audit) return false;
+    if (!audit->target_found) return true;
+
+    uint32_t stack_cap = (env->expr_cap > 64u) ? env->expr_cap : 64u;
+    uint32_t *stack = (uint32_t *)malloc((size_t)stack_cap * sizeof(uint32_t));
+    if (!stack) return false;
+
+    hash_single_node(dag, env, audit->target_node, stack, stack_cap);
+    for (uint32_t i = 0u; i < audit->custom_def_count; ++i) {
+        hash_single_node(dag, env, audit->custom_defs[i], stack, stack_cap);
+    }
+
+    free(stack);
+    return true;
+}
+
+bool tarski_dag_build_from_env_ex(TarskiDag *dag, const TarskiEnv *env, bool hash_all_nodes) {
+    if (!dag || !env) return false;
+    memset(dag, 0, sizeof(*dag));
+    dag->stream_stats = env->stats;
+
+    uint32_t n = env->decl_count;
+    uint32_t init_intern = (n > 256u) ? (n * 2u) : 256u;
+    if (!tarski_intern_init(&dag->intern, init_intern)) {
+        return false;
+    }
+
+    size_t alloc_n = (n > 0u) ? (size_t)n : 1u;
+    dag->node_sym = (TarskiSymId *)malloc(alloc_n * sizeof(TarskiSymId));
+    dag->node_kind = (TarskiDeclKind *)malloc(alloc_n * sizeof(TarskiDeclKind));
+    dag->node_flags = (uint16_t *)malloc(alloc_n * sizeof(uint16_t));
+    dag->node_type_hash = calloc(alloc_n, sizeof(*dag->node_type_hash));
+    dag->node_val_hash = calloc(alloc_n, sizeof(*dag->node_val_hash));
+    dag->row_ptr = (uint32_t *)calloc((size_t)n + 1u, sizeof(uint32_t));
+    if (!dag->node_sym || !dag->node_kind || !dag->node_flags ||
+        !dag->node_type_hash || !dag->node_val_hash || !dag->row_ptr) {
+        tarski_dag_destroy(dag);
+        return false;
+    }
+    dag->node_count = n;
+
+    char nbuf[1024];
+    for (uint32_t u = 0u; u < n; ++u) {
+        size_t len = tarski_env_format_name(env, env->decl_name_id[u], nbuf, sizeof(nbuf));
+        TarskiSymId sym = tarski_intern_put(&dag->intern, nbuf, len);
+        if (sym == TARSKI_SYM_INVALID) {
+            tarski_dag_destroy(dag);
+            return false;
+        }
+        dag->node_sym[u] = sym;
+        dag->node_kind[u] = env->decl_kind[u];
+        dag->node_flags[u] = classify_node(nbuf, env->decl_kind[u]);
+    }
+
     uint32_t sym_count = tarski_intern_count(&dag->intern);
     uint32_t sym_cap = (sym_count == 0u) ? 1u : sym_count;
     dag->sym_to_node = (uint32_t *)malloc((size_t)sym_cap * sizeof(uint32_t));
     if (!dag->sym_to_node) {
+        tarski_dag_destroy(dag);
         return false;
     }
     memset(dag->sym_to_node, 0xFF, (size_t)sym_cap * sizeof(uint32_t));
     dag->sym_to_node_cap = sym_cap;
-
-    for (uint32_t u = 0u; u < b->node_count; ++u) {
-        TarskiSymId s = b->node_sym[u];
-        if (s < sym_cap) {
-            dag->sym_to_node[s] = u;
-        }
+    for (uint32_t u = 0u; u < n; ++u) {
+        TarskiSymId s = dag->node_sym[u];
+        if (s < sym_cap) dag->sym_to_node[s] = u;
     }
 
-    dag->node_sym = b->node_sym;
-    dag->node_kind = b->node_kind;
-    dag->node_flags = b->node_flags;
-    dag->node_count = b->node_count;
-
-    b->node_sym = NULL;
-    b->node_kind = NULL;
-    b->node_flags = NULL;
-
-    size_t hash_count = (dag->node_count > 0u) ? (size_t)dag->node_count : 1u;
-    dag->node_type_hash = calloc(hash_count, sizeof(*dag->node_type_hash));
-    dag->node_val_hash  = calloc(hash_count, sizeof(*dag->node_val_hash));
-    dag->row_ptr = (uint32_t *)calloc((size_t)dag->node_count + 1u, sizeof(uint32_t));
-    if (!dag->node_type_hash || !dag->node_val_hash || !dag->row_ptr) {
-        return false;
-    }
-
-    uint32_t edge_cap = (dag->node_count > 64u) ? (dag->node_count * 4u) : 256u;
+    uint32_t edge_cap = (n > 64u) ? (n * 4u) : 256u;
     uint32_t *col_idx = (uint32_t *)malloc((size_t)edge_cap * sizeof(uint32_t));
-    uint32_t *expr_stamp = (uint32_t *)calloc((size_t)(b->expr_cap > 0u ? b->expr_cap : 1u), sizeof(uint32_t));
-    uint32_t *node_stamp = (uint32_t *)calloc((size_t)(dag->node_count > 0u ? dag->node_count : 1u), sizeof(uint32_t));
-    uint32_t stack_cap = (b->expr_cap > 64u) ? b->expr_cap : 64u;
+    uint32_t *expr_stamp = (uint32_t *)calloc((size_t)(env->expr_cap > 0u ? env->expr_cap : 1u), sizeof(uint32_t));
+    uint32_t *node_stamp = (uint32_t *)calloc(alloc_n, sizeof(uint32_t));
+    uint32_t stack_cap = (env->expr_cap > 64u) ? env->expr_cap : 64u;
     uint32_t *stack = (uint32_t *)malloc((size_t)stack_cap * sizeof(uint32_t));
 
     if (!col_idx || !expr_stamp || !node_stamp || !stack) {
@@ -443,28 +239,26 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
         free(expr_stamp);
         free(node_stamp);
         free(stack);
+        tarski_dag_destroy(dag);
         return false;
     }
 
     uint32_t edge_count = 0u;
     uint32_t cur_stamp = 0u;
 
-    for (uint32_t u = 0u; u < dag->node_count; ++u) {
-        hash_expr_subtree(b, b->node_type_expr[u], dag->node_type_hash[u], stack, stack_cap);
-        if (dag->node_kind[u] == TARSKI_DECL_DEF || dag->node_kind[u] == TARSKI_DECL_OPAQUE) {
-            hash_expr_subtree(b, b->node_val_expr[u], dag->node_val_hash[u], stack, stack_cap);
-        } else {
-            hash_expr_subtree(b, TARSKI_ID_NONE, dag->node_val_hash[u], stack, stack_cap);
+    for (uint32_t u = 0u; u < n; ++u) {
+        if (hash_all_nodes) {
+            hash_single_node(dag, env, u, stack, stack_cap);
         }
 
         dag->row_ptr[u] = edge_count;
         cur_stamp++;
         uint32_t sp = 0u;
 
-        uint32_t roots[2] = { b->node_type_expr[u], b->node_val_expr[u] };
+        uint32_t roots[2] = { env->decl_type_expr[u], env->decl_val_expr[u] };
         for (int r = 0; r < 2; ++r) {
             uint32_t root = roots[r];
-            if (root != TARSKI_ID_NONE && root < b->expr_cap && expr_stamp[root] != cur_stamp) {
+            if (root != TARSKI_ID_NONE && root < env->expr_cap && expr_stamp[root] != cur_stamp) {
                 expr_stamp[root] = cur_stamp;
                 stack[sp++] = root;
             }
@@ -472,9 +266,9 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
 
         while (sp > 0u) {
             uint32_t eid = stack[--sp];
-            TarskiSymId csym = b->expr_const_sym[eid];
-            if (csym != TARSKI_SYM_INVALID && csym < dag->sym_to_node_cap) {
-                uint32_t v = dag->sym_to_node[csym];
+            uint32_t cname = env->expr_name_id[eid];
+            if (cname != TARSKI_ID_NONE && cname < env->name_cap) {
+                uint32_t v = env->name_to_decl[cname];
                 if (v != TARSKI_ID_NONE && v != u && node_stamp[v] != cur_stamp) {
                     node_stamp[v] = cur_stamp;
                     if (edge_count == edge_cap) {
@@ -485,6 +279,7 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
                             free(expr_stamp);
                             free(node_stamp);
                             free(stack);
+                            tarski_dag_destroy(dag);
                             return false;
                         }
                         col_idx = nc;
@@ -494,11 +289,11 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
                 }
             }
 
-            uint8_t cc = b->expr_child_count[eid];
-            uint32_t ch[3] = { b->expr_child0[eid], b->expr_child1[eid], b->expr_child2[eid] };
+            uint8_t cc = env->expr_child_count[eid];
+            uint32_t ch[3] = { env->expr_c0[eid], env->expr_c1[eid], env->expr_c2[eid] };
             for (uint8_t i = 0u; i < cc; ++i) {
                 uint32_t cid = ch[i];
-                if (cid != TARSKI_ID_NONE && cid < b->expr_cap && expr_stamp[cid] != cur_stamp) {
+                if (cid != TARSKI_ID_NONE && cid < env->expr_cap && expr_stamp[cid] != cur_stamp) {
                     expr_stamp[cid] = cur_stamp;
                     stack[sp++] = cid;
                 }
@@ -506,7 +301,7 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
         }
     }
 
-    dag->row_ptr[dag->node_count] = edge_count;
+    dag->row_ptr[n] = edge_count;
     dag->col_idx = col_idx;
     dag->edge_count = edge_count;
 
@@ -516,47 +311,24 @@ static bool finalize_csr(TarskiDag *dag, DagBuilder *b) {
     return true;
 }
 
-static bool dag_build_internal(TarskiDag *dag, const char *path, const char *buf, size_t len) {
-    if (!dag) {
-        return false;
-    }
-    memset(dag, 0, sizeof(*dag));
-    if (!tarski_intern_init(&dag->intern, 256u)) {
-        return false;
-    }
-
-    DagBuilder b;
-    memset(&b, 0, sizeof(b));
-    b.intern = &dag->intern;
-
-    bool parsed = path
-        ? tarski_ndjson_parse_file(path, on_export_event, &b, &dag->stream_stats)
-        : tarski_ndjson_parse_buffer(buf, len, on_export_event, &b, &dag->stream_stats);
-
-    if (!parsed || b.oom) {
-        free(b.node_sym);
-        free(b.node_kind);
-        free(b.node_flags);
-        builder_free_temps(&b);
-        tarski_dag_destroy(dag);
-        return false;
-    }
-
-    bool csr_ok = finalize_csr(dag, &b);
-    builder_free_temps(&b);
-    if (!csr_ok) {
-        tarski_dag_destroy(dag);
-        return false;
-    }
-    return true;
+bool tarski_dag_build_from_env(TarskiDag *dag, const TarskiEnv *env) {
+    return tarski_dag_build_from_env_ex(dag, env, true);
 }
 
 bool tarski_dag_build_from_buffer(TarskiDag *dag, const char *buf, size_t len) {
-    return dag_build_internal(dag, NULL, buf, len);
+    TarskiEnv env;
+    if (!tarski_env_load_buffer(&env, buf, len)) return false;
+    bool ok = tarski_dag_build_from_env_ex(dag, &env, true);
+    tarski_env_destroy(&env);
+    return ok;
 }
 
 bool tarski_dag_build_from_file(TarskiDag *dag, const char *path) {
-    return dag_build_internal(dag, path, NULL, 0u);
+    TarskiEnv env;
+    if (!tarski_env_load_file(&env, path)) return false;
+    bool ok = tarski_dag_build_from_env_ex(dag, &env, true);
+    tarski_env_destroy(&env);
+    return ok;
 }
 
 void tarski_dag_destroy(TarskiDag *dag) {
@@ -627,10 +399,6 @@ static bool is_kept_in_pruned_dag(
     if ((f & TARSKI_NODE_BOILERPLATE) != 0u) {
         return false;
     }
-    /* When auditing a namespaced project target (e.g. `TarskiDemo.double_add`),
-     * bare root-namespace declarations with no '.' (like `dite_eq_left`, `iff_self`,
-     * `forall_congr`, `true_and`) are Lean 4 Init/Prelude micro-plumbing and are
-     * collapsed into clean transitive edges unless `--show-internals` is passed. */
     if (target_has_ns) {
         const char *name = tarski_dag_node_name(dag, node_id);
         if (name && strchr(name, '.') == NULL) {

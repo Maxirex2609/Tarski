@@ -4,6 +4,7 @@
 #include "core/arena.h"
 #include "core/intern.h"
 #include "decompiler/dag.h"
+#include "decompiler/env_loader.h"
 #include "decompiler/ndjson_stream.h"
 
 #include <stdbool.h>
@@ -18,6 +19,15 @@ typedef struct TarskiSigTable {
 
 bool tarski_sig_table_init(TarskiSigTable *tbl, uint32_t node_count);
 void tarski_sig_table_destroy(TarskiSigTable *tbl);
+
+/* Zero-I/O extraction directly from an already-loaded TarskiEnv. */
+bool tarski_sig_extract_from_env(
+    TarskiSigTable *tbl,
+    const TarskiEnv *env,
+    const TarskiDag *dag,
+    const uint32_t *target_nodes,
+    uint32_t target_count
+);
 
 bool tarski_sig_extract_file(
     TarskiSigTable *tbl,

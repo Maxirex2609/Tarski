@@ -3,6 +3,7 @@
 
 #include "core/intern.h"
 #include "core/sha256.h"
+#include "decompiler/env_loader.h"
 #include "decompiler/ndjson_stream.h"
 
 #include <stdbool.h>
@@ -67,6 +68,13 @@ typedef struct TarskiAuditResult {
     TarskiPrunedEdge *pruned_edges;
     uint32_t pruned_edge_count;
 } TarskiAuditResult;
+
+/* Fused single-pass builders directly from TarskiEnv. */
+bool tarski_dag_build_from_env_ex(TarskiDag *dag, const TarskiEnv *env, bool hash_all_nodes);
+bool tarski_dag_build_from_env(TarskiDag *dag, const TarskiEnv *env);
+
+/* Computes structural AST hashes on demand for target_node and custom_defs after audit. */
+bool tarski_dag_hash_audit_nodes(TarskiDag *dag, const TarskiEnv *env, const TarskiAuditResult *audit);
 
 bool tarski_dag_build_from_buffer(TarskiDag *dag, const char *buf, size_t len);
 bool tarski_dag_build_from_file(TarskiDag *dag, const char *path);

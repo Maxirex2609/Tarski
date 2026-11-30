@@ -1,5 +1,8 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "core/ed25519.h"
 #include "decompiler/dag.h"
+#include "decompiler/env_loader.h"
 #include "decompiler/explain.h"
 #include "decompiler/ladder.h"
 #include "decompiler/sig_extract.h"
@@ -14,11 +17,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
+
+static uint64_t now_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0u;
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000L);
+}
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v1.0.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
+        "TARSKI v1.1.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
         "  %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>]\n"
@@ -280,19 +290,30 @@ static int run_pin_spec_cli(int argc, char **argv) {
         }
     }
 
-    TarskiDag dag;
-    if (!tarski_dag_build_from_file(&dag, export_path)) {
+    uint64_t t0 = now_ms();
+    TarskiEnv env;
+    if (!tarski_env_load_file(&env, export_path)) {
         fprintf(stderr, "error: failed to parse '%s'\n", export_path);
+        return 1;
+    }
+    TarskiDag dag;
+    if (!tarski_dag_build_from_env_ex(&dag, &env, false)) {
+        fprintf(stderr, "error: failed to build DAG from '%s'\n", export_path);
+        tarski_env_destroy(&env);
         return 1;
     }
 
     TarskiAuditResult audit;
-    if (!tarski_dag_audit_target(&dag, target, &audit) || !audit.target_found) {
+    if (!tarski_dag_audit_target(&dag, target, &audit) || !audit.target_found ||
+        !tarski_dag_hash_audit_nodes(&dag, &env, &audit)) {
         fprintf(stderr, "error: target '%s' not found in '%s'\n", target, export_path);
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_env_destroy(&env);
         return 1;
     }
+    tarski_env_destroy(&env);
+    uint64_t core_ms = now_ms() - t0;
 
     TarskiSpecEntry entry;
     memset(&entry, 0, sizeof(entry));
@@ -326,8 +347,8 @@ static int run_pin_spec_cli(int argc, char **argv) {
         return 1;
     }
 
-    printf("Pinned canonical spec for %s -> %s (%u total specs)\n",
-           target, out_path, reg.count);
+    printf("Pinned canonical spec for %s -> %s (%u total specs, C17 core %llu ms)\n",
+           target, out_path, reg.count, (unsigned long long)core_ms);
     printf("  Type AST SHA-256 : %s\n", entry.type_sha256);
     printf("  Spec AST SHA-256 : %s\n", entry.spec_sha256);
 
@@ -457,9 +478,21 @@ int main(int argc, char **argv) {
     TarskiGauntletReport gauntlet;
     tarski_gauntlet_run(&gcfg, &gauntlet);
 
+    /* Fused single-pass C17 decompiler pipeline */
+    uint64_t t_c17_start = now_ms();
+    TarskiEnv env;
+    if (!tarski_env_load_file(&env, export_path)) {
+        fprintf(stderr, "error: failed to load lean4export NDJSON file '%s'\n", export_path);
+        tarski_explain_destroy(&explain_set);
+        tarski_spec_registry_destroy(&spec_reg);
+        return 1;
+    }
+    uint64_t t_load_ms = now_ms() - t_c17_start;
+
     TarskiDag dag;
-    if (!tarski_dag_build_from_file(&dag, export_path)) {
-        fprintf(stderr, "error: failed to parse lean4export NDJSON file '%s'\n", export_path);
+    if (!tarski_dag_build_from_env_ex(&dag, &env, false)) {
+        fprintf(stderr, "error: failed to build DAG from '%s'\n", export_path);
+        tarski_env_destroy(&env);
         tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
@@ -469,6 +502,17 @@ int main(int argc, char **argv) {
     if (!tarski_dag_audit_target_ex(&dag, target, show_internals, &audit)) {
         fprintf(stderr, "error: internal OOM while auditing target '%s'\n", target);
         tarski_dag_destroy(&dag);
+        tarski_env_destroy(&env);
+        tarski_explain_destroy(&explain_set);
+        tarski_spec_registry_destroy(&spec_reg);
+        return 1;
+    }
+
+    if (!tarski_dag_hash_audit_nodes(&dag, &env, &audit)) {
+        fprintf(stderr, "error: failed to hash audited AST nodes\n");
+        tarski_audit_result_destroy(&audit);
+        tarski_dag_destroy(&dag);
+        tarski_env_destroy(&env);
         tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
@@ -479,21 +523,24 @@ int main(int argc, char **argv) {
         fprintf(stderr, "error: internal OOM initializing signature table\n");
         tarski_audit_result_destroy(&audit);
         tarski_dag_destroy(&dag);
+        tarski_env_destroy(&env);
         tarski_explain_destroy(&explain_set);
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
     if (audit.pruned_node_count > 0u) {
-        if (!tarski_sig_extract_file(&sigs, export_path, &dag, audit.pruned_nodes, audit.pruned_node_count)) {
+        if (!tarski_sig_extract_from_env(&sigs, &env, &dag, audit.pruned_nodes, audit.pruned_node_count)) {
             fprintf(stderr, "error: failed to extract signatures from '%s'\n", export_path);
             tarski_sig_table_destroy(&sigs);
             tarski_audit_result_destroy(&audit);
             tarski_dag_destroy(&dag);
+            tarski_env_destroy(&env);
             tarski_explain_destroy(&explain_set);
             tarski_spec_registry_destroy(&spec_reg);
             return 1;
         }
     }
+    tarski_env_destroy(&env);
 
     TarskiLadder ladder;
     if (!tarski_ladder_build(&dag, &audit, &ladder)) {
@@ -546,12 +593,13 @@ int main(int argc, char **argv) {
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
+    uint64_t t_c17_total_ms = now_ms() - t_c17_start;
 
     TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit, &spec_check);
     const char *target_sig = audit.target_found ? tarski_sig_get(&sigs, audit.target_node) : NULL;
 
     printf("============================================================\n");
-    printf("TARSKI v1.0.0 AUDIT SUMMARY\n");
+    printf("TARSKI v1.1.0 AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);
@@ -561,6 +609,11 @@ int main(int argc, char **argv) {
     printf("  %-18s: %s\n", "Type AST SHA-256", spec_check.actual_type_sha256[0] ? spec_check.actual_type_sha256 : "(none)");
     printf("  %-18s: %s\n", "Spec AST SHA-256", spec_check.actual_spec_sha256[0] ? spec_check.actual_spec_sha256 : "(none)");
     printf("  %-18s: %s\n", "Ed25519 Signed", has_key ? "YES (Ed25519-SHA256)" : "NO (run `tarski keygen`)");
+    printf("  %-18s: %llu ms (mmap+parse: %llu ms, dag+sig+emit: %llu ms)\n",
+           "C17 Core Time",
+           (unsigned long long)t_c17_total_ms,
+           (unsigned long long)t_load_ms,
+           (unsigned long long)(t_c17_total_ms >= t_load_ms ? t_c17_total_ms - t_load_ms : 0u));
     printf("  %-18s: %u passed / %u failed / %u skipped\n",
            "Kernels", gauntlet.kernels_passed, gauntlet.kernels_failed, gauntlet.kernels_skipped);
     for (uint32_t i = 0u; i < gauntlet.kernel_count; ++i) {
