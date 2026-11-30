@@ -68,15 +68,15 @@ bool tarski_tool_available(const char *binary) {
     return false;
 }
 
-static void append_snippet(TarskiExecResult *res, const char *buf, size_t n) {
-    if (n == 0u || res->output_len >= TARSKI_LOG_SNIPPET_CAP - 1u) {
+static void append_snippet_buf(char *dst, size_t *io_len, const char *buf, size_t n) {
+    if (n == 0u || *io_len >= TARSKI_LOG_SNIPPET_CAP - 1u) {
         return;
     }
-    size_t avail = (TARSKI_LOG_SNIPPET_CAP - 1u) - res->output_len;
+    size_t avail = (TARSKI_LOG_SNIPPET_CAP - 1u) - *io_len;
     size_t copy_n = (n < avail) ? n : avail;
-    memcpy(res->output_snippet + res->output_len, buf, copy_n);
-    res->output_len += copy_n;
-    res->output_snippet[res->output_len] = '\0';
+    memcpy(dst + *io_len, buf, copy_n);
+    *io_len += copy_n;
+    dst[*io_len] = '\0';
 }
 
 bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
@@ -177,7 +177,7 @@ bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
                 for (;;) {
                     ssize_t n = read(pipefd[0], read_buf, sizeof(read_buf));
                     if (n > 0) {
-                        append_snippet(out, read_buf, (size_t)n);
+                        append_snippet_buf(out->output_snippet, &out->output_len, read_buf, (size_t)n);
                     } else if (n == 0) {
                         pipe_open = false;
                         break;
@@ -224,10 +224,60 @@ bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
     return true;
 }
 
-void tarski_gauntlet_run_checks(
+typedef struct KernelSlot {
+    uint32_t check_idx;
+    pid_t pid;
+    int pipe_fd;
+    uint64_t start_ms;
+    uint32_t timeout_ms;
+    bool timed_out;
+    bool active;
+    size_t snippet_len;
+} KernelSlot;
+
+static void finalize_kernel_slot(
+    KernelSlot *slot,
+    int wstatus,
+    const struct rusage *ru,
+    TarskiGauntletReport *out
+) {
+    TarskiKernelReport *kr = &out->kernels[slot->check_idx];
+    kr->duration_ms = monotonic_ms() - slot->start_ms;
+    kr->peak_rss_kb = (ru->ru_maxrss > 0L) ? (uint64_t)ru->ru_maxrss : 0u;
+
+    if (slot->timed_out) {
+        kr->status = TARSKI_KERNEL_TIMEOUT;
+        kr->exit_code = -1;
+    } else if (WIFEXITED(wstatus)) {
+        kr->exit_code = WEXITSTATUS(wstatus);
+        kr->status = (kr->exit_code == 0) ? TARSKI_KERNEL_PASS : TARSKI_KERNEL_FAIL;
+    } else if (WIFSIGNALED(wstatus)) {
+        kr->exit_code = -1;
+        kr->status = TARSKI_KERNEL_FAIL;
+    } else {
+        kr->exit_code = -1;
+        kr->status = TARSKI_KERNEL_ERROR;
+    }
+
+    if (kr->status == TARSKI_KERNEL_PASS) {
+        out->kernels_passed++;
+    } else {
+        out->kernels_failed++;
+    }
+
+    if (slot->pipe_fd >= 0) {
+        close(slot->pipe_fd);
+        slot->pipe_fd = -1;
+    }
+    slot->pid = -1;
+    slot->active = false;
+}
+
+void tarski_gauntlet_run_checks_ex(
     const TarskiKernelCheck *checks,
     uint32_t check_count,
     const char *cwd,
+    uint32_t max_jobs,
     TarskiGauntletReport *out
 ) {
     if (!out) {
@@ -237,8 +287,15 @@ void tarski_gauntlet_run_checks(
     out->kernels_passed = 0u;
     out->kernels_failed = 0u;
     out->kernels_skipped = 0u;
+    out->wall_ms = 0u;
 
     uint32_t limit = (check_count > TARSKI_MAX_KERNELS) ? TARSKI_MAX_KERNELS : check_count;
+    if (max_jobs == 0u) max_jobs = 4u;
+    if (max_jobs > TARSKI_MAX_KERNELS) max_jobs = TARSKI_MAX_KERNELS;
+
+    uint32_t queue[TARSKI_MAX_KERNELS];
+    uint32_t queue_len = 0u;
+
     for (uint32_t i = 0u; i < limit; ++i) {
         TarskiKernelReport *kr = &out->kernels[out->kernel_count++];
         memset(kr, 0, sizeof(*kr));
@@ -249,37 +306,187 @@ void tarski_gauntlet_run_checks(
             kr->exit_code = -1;
             snprintf(kr->output_snippet, sizeof(kr->output_snippet), "binary not found on PATH");
             out->kernels_skipped++;
-            continue;
-        }
-
-        TarskiExecSpec spec;
-        memset(&spec, 0, sizeof(spec));
-        spec.argv = checks[i].argv;
-        spec.cwd = cwd;
-        spec.timeout_ms = checks[i].timeout_ms;
-
-        TarskiExecResult res;
-        if (!tarski_exec_sandboxed(&spec, &res)) {
-            kr->status = TARSKI_KERNEL_ERROR;
-            kr->exit_code = -1;
-            out->kernels_failed++;
-            continue;
-        }
-
-        kr->status = res.status;
-        kr->exit_code = res.exit_code;
-        kr->duration_ms = res.duration_ms;
-        kr->peak_rss_kb = res.peak_rss_kb;
-        memcpy(kr->output_snippet, res.output_snippet, sizeof(kr->output_snippet));
-
-        if (kr->status == TARSKI_KERNEL_PASS) {
-            out->kernels_passed++;
         } else {
-            out->kernels_failed++;
+            queue[queue_len++] = i;
         }
     }
 
+    uint64_t t_wall_start = monotonic_ms();
+
+    KernelSlot slots[TARSKI_MAX_KERNELS];
+    for (uint32_t s = 0u; s < TARSKI_MAX_KERNELS; ++s) {
+        memset(&slots[s], 0, sizeof(slots[s]));
+        slots[s].pid = -1;
+        slots[s].pipe_fd = -1;
+    }
+
+    uint32_t next_q = 0u;
+    uint32_t active_count = 0u;
+    char read_buf[512];
+
+    while (next_q < queue_len || active_count > 0u) {
+        /* 1. Fill available worker slots up to max_jobs */
+        while (active_count < max_jobs && next_q < queue_len) {
+            uint32_t cidx = queue[next_q++];
+            uint32_t sidx = 0u;
+            while (sidx < max_jobs && slots[sidx].active) {
+                sidx++;
+            }
+            if (sidx >= max_jobs) break;
+
+            int pipefd[2];
+            if (pipe(pipefd) != 0) {
+                out->kernels[cidx].status = TARSKI_KERNEL_ERROR;
+                out->kernels[cidx].exit_code = -1;
+                out->kernels_failed++;
+                continue;
+            }
+
+            uint64_t t_start = monotonic_ms();
+            pid_t pid = fork();
+            if (pid < 0) {
+                close(pipefd[0]);
+                close(pipefd[1]);
+                out->kernels[cidx].status = TARSKI_KERNEL_ERROR;
+                out->kernels[cidx].exit_code = -1;
+                out->kernels_failed++;
+                continue;
+            }
+
+            if (pid == 0) {
+                close(pipefd[0]);
+                if (cwd && cwd[0] != '\0') {
+                    if (chdir(cwd) != 0) _exit(126);
+                }
+                (void)dup2(pipefd[1], STDOUT_FILENO);
+                (void)dup2(pipefd[1], STDERR_FILENO);
+                close(pipefd[1]);
+                char *const *mut_argv = (char *const *)(uintptr_t)checks[cidx].argv;
+                execvp(checks[cidx].argv[0], mut_argv);
+                _exit(127);
+            }
+
+            close(pipefd[1]);
+            int flags = fcntl(pipefd[0], F_GETFL, 0);
+            if (flags >= 0) {
+                (void)fcntl(pipefd[0], F_SETFL, flags | O_NONBLOCK);
+            }
+
+            slots[sidx].check_idx = cidx;
+            slots[sidx].pid = pid;
+            slots[sidx].pipe_fd = pipefd[0];
+            slots[sidx].start_ms = t_start;
+            slots[sidx].timeout_ms = (checks[cidx].timeout_ms == 0u) ? 30000u : checks[cidx].timeout_ms;
+            slots[sidx].timed_out = false;
+            slots[sidx].active = true;
+            slots[sidx].snippet_len = 0u;
+            active_count++;
+        }
+
+        if (active_count == 0u) break;
+
+        /* 2. Enforce per-kernel timeouts and build poll set */
+        struct pollfd pfds[TARSKI_MAX_KERNELS];
+        uint32_t pfd_slot[TARSKI_MAX_KERNELS];
+        nfds_t nfds = 0u;
+        uint64_t now = monotonic_ms();
+
+        for (uint32_t s = 0u; s < max_jobs; ++s) {
+            if (!slots[s].active) continue;
+            if (now - slots[s].start_ms >= (uint64_t)slots[s].timeout_ms) {
+                slots[s].timed_out = true;
+                (void)kill(slots[s].pid, SIGKILL);
+                int wstatus = 0;
+                struct rusage ru;
+                memset(&ru, 0, sizeof(ru));
+                while (wait4(slots[s].pid, &wstatus, 0, &ru) < 0) {
+                    if (errno != EINTR) break;
+                }
+                finalize_kernel_slot(&slots[s], wstatus, &ru, out);
+                active_count--;
+                continue;
+            }
+            if (slots[s].pipe_fd >= 0) {
+                pfds[nfds].fd = slots[s].pipe_fd;
+                pfds[nfds].events = POLLIN;
+                pfds[nfds].revents = 0;
+                pfd_slot[nfds] = s;
+                nfds++;
+            }
+        }
+
+        if (active_count == 0u) continue;
+
+        /* 3. Poll active pipes (or short wait if all pipes already hit EOF) */
+        if (nfds > 0u) {
+            int pr = poll(pfds, nfds, 25);
+            if (pr > 0) {
+                for (nfds_t k = 0u; k < nfds; ++k) {
+                    if (pfds[k].revents == 0) continue;
+                    KernelSlot *slot = &slots[pfd_slot[k]];
+                    TarskiKernelReport *kr = &out->kernels[slot->check_idx];
+                    if ((pfds[k].revents & (POLLIN | POLLHUP)) != 0) {
+                        for (;;) {
+                            ssize_t n = read(slot->pipe_fd, read_buf, sizeof(read_buf));
+                            if (n > 0) {
+                                append_snippet_buf(kr->output_snippet, &slot->snippet_len, read_buf, (size_t)n);
+                            } else if (n == 0) {
+                                close(slot->pipe_fd);
+                                slot->pipe_fd = -1;
+                                break;
+                            } else {
+                                if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+                                close(slot->pipe_fd);
+                                slot->pipe_fd = -1;
+                                break;
+                            }
+                        }
+                    } else if ((pfds[k].revents & (POLLERR | POLLNVAL)) != 0) {
+                        close(slot->pipe_fd);
+                        slot->pipe_fd = -1;
+                    }
+                }
+            }
+        } else {
+            (void)poll(NULL, 0u, 10);
+        }
+
+        /* 4. Reap any exited children non-blockingly */
+        for (uint32_t s = 0u; s < max_jobs; ++s) {
+            if (!slots[s].active) continue;
+            int wstatus = 0;
+            struct rusage ru;
+            memset(&ru, 0, sizeof(ru));
+            pid_t wp = wait4(slots[s].pid, &wstatus, WNOHANG, &ru);
+            if (wp == slots[s].pid) {
+                if (slots[s].pipe_fd >= 0) {
+                    TarskiKernelReport *kr = &out->kernels[slots[s].check_idx];
+                    for (;;) {
+                        ssize_t n = read(slots[s].pipe_fd, read_buf, sizeof(read_buf));
+                        if (n > 0) {
+                            append_snippet_buf(kr->output_snippet, &slots[s].snippet_len, read_buf, (size_t)n);
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                finalize_kernel_slot(&slots[s], wstatus, &ru, out);
+                active_count--;
+            }
+        }
+    }
+
+    out->wall_ms = monotonic_ms() - t_wall_start;
     out->consensus_passed = (out->kernels_failed == 0u && out->kernels_passed >= 1u);
+}
+
+void tarski_gauntlet_run_checks(
+    const TarskiKernelCheck *checks,
+    uint32_t check_count,
+    const char *cwd,
+    TarskiGauntletReport *out
+) {
+    tarski_gauntlet_run_checks_ex(checks, check_count, cwd, 4u, out);
 }
 
 static void infer_module_name(const char *target, char *out_mod, size_t cap) {
@@ -302,6 +509,34 @@ static bool lake_env_has_tool(const char *repo_path, const char *tool_name) {
     TarskiExecSpec spec = { argv, repo_path, NULL, 5000u, 0u, 0u };
     TarskiExecResult res;
     return tarski_exec_sandboxed(&spec, &res) && res.status == TARSKI_KERNEL_PASS;
+}
+
+static bool csv_contains_token(const char *csv, const char *token) {
+    if (!csv || !token || token[0] == '\0') return false;
+    size_t tlen = strlen(token);
+    const char *p = csv;
+    while (*p != '\0') {
+        while (*p == ' ' || *p == ',') p++;
+        if (*p == '\0') break;
+        const char *start = p;
+        while (*p != '\0' && *p != ',') p++;
+        const char *end = p;
+        while (end > start && end[-1] == ' ') end--;
+        if ((size_t)(end - start) == tlen && memcmp(start, token, tlen) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool kernel_selected(const char *name, const TarskiGauntletConfig *cfg) {
+    if (cfg->kernels_csv && cfg->kernels_csv[0] != '\0') {
+        return csv_contains_token(cfg->kernels_csv, name);
+    }
+    if (cfg->fast_mode && strcmp(name, "leanchecker-paranoid") == 0) {
+        return false;
+    }
+    return true;
 }
 
 static bool write_nanoda_config(const char *cfg_path, const char *export_path) {
@@ -401,8 +636,13 @@ void tarski_gauntlet_run_kernels(const TarskiGauntletConfig *cfg, TarskiGauntlet
         resolved_export = abs_export_buf;
     }
 
-    bool has_con_ron = has_lake && has_export && lake_env_has_tool(cfg->repo_path, "con-ron");
-    bool has_nanoda = has_lake && has_export && lake_env_has_tool(cfg->repo_path, "nanoda_bin");
+    bool want_con_ron   = kernel_selected("con-ron", cfg);
+    bool want_nanoda    = kernel_selected("nanoda", cfg);
+    bool want_con_leche = kernel_selected("con-leche", cfg);
+
+    bool has_con_ron   = want_con_ron   && has_lake && has_export && lake_env_has_tool(cfg->repo_path, "con-ron");
+    bool has_nanoda    = want_nanoda    && has_lake && has_export && lake_env_has_tool(cfg->repo_path, "nanoda_bin");
+    bool has_con_leche = want_con_leche && has_lake && has_export && lake_env_has_tool(cfg->repo_path, "con-leche");
 
     char nanoda_cfg_path[256] = {0};
     bool nanoda_cfg_ready = false;
@@ -411,23 +651,34 @@ void tarski_gauntlet_run_kernels(const TarskiGauntletConfig *cfg, TarskiGauntlet
         nanoda_cfg_ready = write_nanoda_config(nanoda_cfg_path, resolved_export);
     }
 
-    const char *const lc_argv[]      = { "lake", "env", "leanchecker", mod, NULL };
-    const char *const lcp_argv[]     = { "lake", "env", "leanchecker", "--fresh", mod, NULL };
-    const char *const conron_live[]  = { "lake", "env", "con-ron", "--verified", resolved_export, NULL };
-    const char *const conron_skip[]  = { "con-ron", NULL };
-    const char *const nanoda_live[]  = { "lake", "env", "nanoda_bin", nanoda_cfg_path, NULL };
-    const char *const nanoda_skip[]  = { "nanoda_bin", NULL };
-    const char *const cmp_argv[]     = { "comparator", resolved_export, NULL };
+    const char *const lc_argv[]       = { "lake", "env", "leanchecker", mod, NULL };
+    const char *const lcp_argv[]      = { "lake", "env", "leanchecker", "--fresh", mod, NULL };
+    const char *const conron_live[]   = { "lake", "env", "con-ron", "--verified", resolved_export, NULL };
+    const char *const conron_skip[]   = { "con-ron", NULL };
+    const char *const nanoda_live[]   = { "lake", "env", "nanoda_bin", nanoda_cfg_path, NULL };
+    const char *const nanoda_skip[]   = { "nanoda_bin", NULL };
+    const char *const conleche_live[] = { "lake", "env", "con-leche", "--verified", resolved_export, NULL };
+    const char *const conleche_skip[] = { "con-leche", NULL };
+    const char *const cmp_argv[]      = { "comparator", resolved_export, NULL };
 
-    const TarskiKernelCheck checks[5] = {
-        { "leanchecker",          lc_argv,                                      timeout },
-        { "leanchecker-paranoid", lcp_argv,                                     timeout },
-        { "con-ron",              has_con_ron ? conron_live : conron_skip,      timeout },
-        { "nanoda",               nanoda_cfg_ready ? nanoda_live : nanoda_skip, timeout },
-        { "comparator",           cmp_argv,                                     timeout }
+    const TarskiKernelCheck all_checks[6] = {
+        { "leanchecker",          lc_argv,                                        timeout },
+        { "leanchecker-paranoid", lcp_argv,                                       timeout },
+        { "con-ron",              has_con_ron ? conron_live : conron_skip,        timeout },
+        { "nanoda",               nanoda_cfg_ready ? nanoda_live : nanoda_skip,   timeout },
+        { "con-leche",            has_con_leche ? conleche_live : conleche_skip,  timeout },
+        { "comparator",           cmp_argv,                                       timeout }
     };
 
-    tarski_gauntlet_run_checks(checks, 5u, cfg->repo_path, out);
+    TarskiKernelCheck selected[6];
+    uint32_t sel_count = 0u;
+    for (uint32_t i = 0u; i < 6u; ++i) {
+        if (kernel_selected(all_checks[i].name, cfg)) {
+            selected[sel_count++] = all_checks[i];
+        }
+    }
+
+    tarski_gauntlet_run_checks_ex(selected, sel_count, cfg->repo_path, cfg->max_jobs, out);
 
     if (nanoda_cfg_ready) {
         (void)unlink(nanoda_cfg_path);

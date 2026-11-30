@@ -57,7 +57,10 @@ typedef struct TarskiGauntletConfig {
     const char *module_name;
     const char *target_theorem;
     const char *export_ndjson_path;
-    const char *cone_ndjson_path; /* Optional target-cone NDJSON for con-ron & nanoda_bin */
+    const char *cone_ndjson_path; /* Optional target-cone NDJSON for con-ron, nanoda_bin & con-leche */
+    const char *kernels_csv;      /* Optional comma-separated kernel allowlist */
+    uint32_t max_jobs;            /* Max parallel kernels (0 = default 4) */
+    bool fast_mode;               /* Skip leanchecker-paranoid for fast local consensus */
     bool skip_lake_build;
     bool skip_export;
     uint32_t timeout_ms;
@@ -80,6 +83,7 @@ typedef struct TarskiGauntletReport {
     uint32_t kernels_passed;
     uint32_t kernels_failed;
     uint32_t kernels_skipped;
+    uint64_t wall_ms;
 
     bool consensus_passed;
 } TarskiGauntletReport;
@@ -87,6 +91,14 @@ typedef struct TarskiGauntletReport {
 const char *tarski_kernel_status_str(TarskiKernelStatus status);
 bool tarski_tool_available(const char *binary);
 bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out);
+
+void tarski_gauntlet_run_checks_ex(
+    const TarskiKernelCheck *checks,
+    uint32_t check_count,
+    const char *cwd,
+    uint32_t max_jobs,
+    TarskiGauntletReport *out
+);
 
 void tarski_gauntlet_run_checks(
     const TarskiKernelCheck *checks,

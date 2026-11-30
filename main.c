@@ -45,6 +45,9 @@ static void print_usage(const char *prog) {
         "  --spec <path>       Canonical Spec Registry JSON file for anti-spoofing verification\n"
         "  --key <dir>         Directory holding tarski.key (default: $HOME/.tarski)\n"
         "  --skip-build        Skip `lake build` and `lean4export` (use existing --export file)\n"
+        "  --jobs <N>          Max parallel verification kernels (default: 4)\n"
+        "  --fast              Skip leanchecker-paranoid for fast multi-kernel consensus\n"
+        "  --kernels <csv>     Comma-separated kernel list (e.g. leanchecker,con-ron,nanoda,con-leche)\n"
         "  --show-internals    Keep Init/Std/Mathlib internal nodes in the proof DAG\n"
         "  --receipt <path>    JSON receipt output path (default: tarski.receipt.json)\n"
         "  --ladder <path>     Proof ladder JSON output path (default: tarski.ladder.json)\n"
@@ -383,6 +386,7 @@ int main(int argc, char **argv) {
     const char *module_name = NULL;
     const char *export_path = NULL;
     const char *spec_path = NULL;
+    const char *kernels_csv = NULL;
     const char *receipt_path = "tarski.receipt.json";
     const char *ladder_path = "tarski.ladder.json";
     const char *explain_path = NULL;
@@ -391,7 +395,9 @@ int main(int argc, char **argv) {
     default_key_dir(key_dir_buf, sizeof(key_dir_buf));
     const char *key_dir = key_dir_buf;
     bool skip_build = false;
+    bool fast_mode = false;
     bool show_internals = false;
+    uint32_t max_jobs = 4u;
     uint32_t timeout_ms = 120000u;
 
     for (int i = 3; i < argc; ++i) {
@@ -405,6 +411,11 @@ int main(int argc, char **argv) {
             spec_path = argv[++i];
         } else if (strcmp(argv[i], "--key") == 0 && i + 1 < argc) {
             key_dir = argv[++i];
+        } else if (strcmp(argv[i], "--kernels") == 0 && i + 1 < argc) {
+            kernels_csv = argv[++i];
+        } else if (strcmp(argv[i], "--jobs") == 0 && i + 1 < argc) {
+            unsigned long v = strtoul(argv[++i], NULL, 10);
+            max_jobs = (v > 0ul && v <= TARSKI_MAX_KERNELS) ? (uint32_t)v : 4u;
         } else if (strcmp(argv[i], "--receipt") == 0 && i + 1 < argc) {
             receipt_path = argv[++i];
         } else if (strcmp(argv[i], "--ladder") == 0 && i + 1 < argc) {
@@ -418,6 +429,8 @@ int main(int argc, char **argv) {
             timeout_ms = (v > 0ul && v <= UINT32_MAX) ? (uint32_t)v : 120000u;
         } else if (strcmp(argv[i], "--skip-build") == 0) {
             skip_build = true;
+        } else if (strcmp(argv[i], "--fast") == 0) {
+            fast_mode = true;
         } else if (strcmp(argv[i], "--show-internals") == 0) {
             show_internals = true;
         } else {
@@ -473,6 +486,9 @@ int main(int argc, char **argv) {
     gcfg.module_name = module_name;
     gcfg.target_theorem = target;
     gcfg.export_ndjson_path = export_path;
+    gcfg.kernels_csv = kernels_csv;
+    gcfg.max_jobs = max_jobs;
+    gcfg.fast_mode = fast_mode;
     gcfg.skip_lake_build = skip_build;
     gcfg.skip_export = skip_build;
     gcfg.timeout_ms = timeout_ms;
@@ -570,7 +586,7 @@ int main(int argc, char **argv) {
     tarski_env_destroy(&env);
     uint64_t t_c17_total_ms = now_ms() - t_c17_start;
 
-    /* Phase C: Run multi-kernel gauntlet (con-ron & nanoda verify the compact target cone) */
+    /* Phase C: Parallel multi-kernel gauntlet (con-ron, nanoda & con-leche verify the compact target cone) */
     gcfg.cone_ndjson_path = has_cone ? cone_path : NULL;
     tarski_gauntlet_run_kernels(&gcfg, &gauntlet);
     if (has_cone) {
@@ -660,8 +676,13 @@ int main(int argc, char **argv) {
                cone_stats.exprs_kept,
                (double)cone_stats.bytes_written / (1024.0 * 1024.0));
     }
-    printf("  %-18s: %u passed / %u failed / %u skipped\n",
-           "Kernels", gauntlet.kernels_passed, gauntlet.kernels_failed, gauntlet.kernels_skipped);
+    printf("  %-18s: %u passed / %u failed / %u skipped (wall: %llu ms, jobs: %u)\n",
+           "Kernels",
+           gauntlet.kernels_passed,
+           gauntlet.kernels_failed,
+           gauntlet.kernels_skipped,
+           (unsigned long long)gauntlet.wall_ms,
+           max_jobs);
     for (uint32_t i = 0u; i < gauntlet.kernel_count; ++i) {
         const TarskiKernelReport *kr = &gauntlet.kernels[i];
         printf("    - %-20s %-7s (%llu ms, %llu KB RSS)\n",

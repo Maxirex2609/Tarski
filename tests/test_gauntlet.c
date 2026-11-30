@@ -88,12 +88,35 @@ static void test_multi_kernel_consensus(void) {
     assert(!rep.consensus_passed);
 }
 
+static void test_parallel_speedup_and_order(void) {
+    const char *const slp_argv[] = { "sleep", "0.25", NULL };
+    const TarskiKernelCheck checks[3] = {
+        { "p0", slp_argv, 5000u },
+        { "p1", slp_argv, 5000u },
+        { "p2", slp_argv, 5000u }
+    };
+
+    TarskiGauntletReport rep;
+    memset(&rep, 0, sizeof(rep));
+    tarski_gauntlet_run_checks_ex(checks, 3u, NULL, 3u, &rep);
+
+    assert(rep.kernel_count == 3u);
+    assert(rep.kernels_passed == 3u);
+    assert(rep.kernels_failed == 0u);
+    assert(rep.consensus_passed);
+    assert(strcmp(rep.kernels[0].name, "p0") == 0);
+    assert(strcmp(rep.kernels[1].name, "p1") == 0);
+    assert(strcmp(rep.kernels[2].name, "p2") == 0);
+    assert(rep.wall_ms < 650u);
+}
+
 int main(void) {
     test_exec_pass_and_capture();
     test_exec_fail();
     test_exec_timeout_kill();
     test_exec_stdout_redirect();
     test_multi_kernel_consensus();
-    printf("[PASS] Step 4 gauntlet/runner tests passed under sanitizers.\n");
+    test_parallel_speedup_and_order();
+    printf("[PASS] Step 5.5 parallel gauntlet/runner tests passed under sanitizers.\n");
     return 0;
 }
