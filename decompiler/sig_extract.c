@@ -46,6 +46,15 @@ static void pb_putc(PrintBuf *pb, char ch) {
     pb_putn(pb, &ch, 1u);
 }
 
+static uint32_t strip_mdata(const TarskiEnv *env, uint32_t eid) {
+    int guard = 0;
+    while (eid != TARSKI_ID_NONE && eid < env->expr_cap &&
+           (TarskiExprKind)env->expr_kind[eid] == TARSKI_EXPR_MDATA && guard++ < 16) {
+        eid = env->expr_c0[eid];
+    }
+    return eid;
+}
+
 static bool has_free_bvar(const TarskiEnv *env, uint32_t eid, uint32_t target_idx, int depth) {
     if (eid == TARSKI_ID_NONE || eid >= env->expr_cap || depth > SIG_MAX_DEPTH) return false;
     TarskiExprKind ek = (TarskiExprKind)env->expr_kind[eid];
@@ -175,20 +184,57 @@ static void pp_expr(const TarskiEnv *env, uint32_t eid, BinderStack *bs, PrintBu
                     pp_expr(env, args[1], bs, pb, prec, depth + 1);
                     return;
                 }
+                if (strcmp(hn, "Exists") == 0 && argc == 2u) {
+                    uint32_t pred = strip_mdata(env, args[1]);
+                    if (pred != TARSKI_ID_NONE && pred < env->expr_cap &&
+                        (TarskiExprKind)env->expr_kind[pred] == TARSKI_EXPR_LAM &&
+                        bs->depth < SIG_MAX_BINDERS) {
+                        uint32_t bnid = env->expr_name_id[pred];
+                        char bname[256];
+                        size_t blen = tarski_env_format_name(env, bnid, bname, sizeof(bname));
+                        if (prec > 10) pb_putc(pb, '(');
+                        pb_puts(pb, "\xE2\x88\x83 "); /* ∃ */
+                        pb_puts(pb, (blen > 0u) ? bname : "_");
+                        pb_puts(pb, ", ");
+                        bs->name_ids[bs->depth++] = bnid;
+                        pp_expr(env, env->expr_c1[pred], bs, pb, 10, depth + 1);
+                        bs->depth--;
+                        if (prec > 10) pb_putc(pb, ')');
+                        return;
+                    }
+                }
+                if (strcmp(hn, "Subtype") == 0 && argc == 2u) {
+                    uint32_t pred = strip_mdata(env, args[1]);
+                    if (pred != TARSKI_ID_NONE && pred < env->expr_cap &&
+                        (TarskiExprKind)env->expr_kind[pred] == TARSKI_EXPR_LAM &&
+                        bs->depth < SIG_MAX_BINDERS) {
+                        uint32_t bnid = env->expr_name_id[pred];
+                        char bname[256];
+                        size_t blen = tarski_env_format_name(env, bnid, bname, sizeof(bname));
+                        pb_putc(pb, '{');
+                        pb_puts(pb, (blen > 0u) ? bname : "_");
+                        pb_puts(pb, " // ");
+                        bs->name_ids[bs->depth++] = bnid;
+                        pp_expr(env, env->expr_c1[pred], bs, pb, 0, depth + 1);
+                        bs->depth--;
+                        pb_putc(pb, '}');
+                        return;
+                    }
+                }
                 if (strcmp(hn, "Eq") == 0 && argc == 3u) {
                     pp_infix(env, args[1], " = ", args[2], bs, pb, prec, 50, depth);
                     return;
                 }
                 if (strcmp(hn, "Ne") == 0 && argc == 3u) {
-                    pp_infix(env, args[1], " != ", args[2], bs, pb, prec, 50, depth);
+                    pp_infix(env, args[1], " \xE2\x89\xA0 ", args[2], bs, pb, prec, 50, depth); /* ≠ */
                     return;
                 }
                 if ((strcmp(hn, "LE.le") == 0 || strcmp(hn, "Nat.le") == 0) && argc >= 2u) {
-                    pp_infix(env, args[argc - 2u], " <= ", args[argc - 1u], bs, pb, prec, 50, depth);
+                    pp_infix(env, args[argc - 2u], " \xE2\x89\xA4 ", args[argc - 1u], bs, pb, prec, 50, depth); /* ≤ */
                     return;
                 }
                 if (strcmp(hn, "GE.ge") == 0 && argc >= 2u) {
-                    pp_infix(env, args[argc - 2u], " >= ", args[argc - 1u], bs, pb, prec, 50, depth);
+                    pp_infix(env, args[argc - 2u], " \xE2\x89\xA5 ", args[argc - 1u], bs, pb, prec, 50, depth); /* ≥ */
                     return;
                 }
                 if ((strcmp(hn, "LT.lt") == 0 || strcmp(hn, "Nat.lt") == 0) && argc >= 2u) {
@@ -220,20 +266,20 @@ static void pp_expr(const TarskiEnv *env, uint32_t eid, BinderStack *bs, PrintBu
                     return;
                 }
                 if (strcmp(hn, "And") == 0 && argc == 2u) {
-                    pp_infix(env, args[0], " /\\ ", args[1], bs, pb, prec, 35, depth);
+                    pp_infix(env, args[0], " \xE2\x88\xA7 ", args[1], bs, pb, prec, 35, depth); /* ∧ */
                     return;
                 }
                 if (strcmp(hn, "Or") == 0 && argc == 2u) {
-                    pp_infix(env, args[0], " \\/ ", args[1], bs, pb, prec, 30, depth);
+                    pp_infix(env, args[0], " \xE2\x88\xA8 ", args[1], bs, pb, prec, 30, depth); /* ∨ */
                     return;
                 }
                 if (strcmp(hn, "Iff") == 0 && argc == 2u) {
-                    pp_infix(env, args[0], " <-> ", args[1], bs, pb, prec, 20, depth);
+                    pp_infix(env, args[0], " \xE2\x86\x94 ", args[1], bs, pb, prec, 20, depth); /* ↔ */
                     return;
                 }
                 if (strcmp(hn, "Not") == 0 && argc == 1u) {
                     if (prec > 40) pb_putc(pb, '(');
-                    pb_puts(pb, "!");
+                    pb_puts(pb, "\xC2\xAC"); /* ¬ */
                     pp_expr(env, args[0], bs, pb, 41, depth + 1);
                     if (prec > 40) pb_putc(pb, ')');
                     return;
@@ -252,33 +298,59 @@ static void pp_expr(const TarskiEnv *env, uint32_t eid, BinderStack *bs, PrintBu
     }
     if (ek == TARSKI_EXPR_FORALL) {
         uint32_t bnid = env->expr_name_id[eid];
-        char bname[256];
-        size_t blen = tarski_env_format_name(env, bnid, bname, sizeof(bname));
         bool used = has_free_bvar(env, env->expr_c1[eid], 0u, 0);
         TarskiBinderInfo bi = (TarskiBinderInfo)env->expr_bi[eid];
         if (prec > 10) pb_putc(pb, '(');
 
         if (!used && bi == TARSKI_BI_DEFAULT) {
             pp_expr(env, env->expr_c0[eid], bs, pb, 25, depth + 1);
-            pb_puts(pb, " -> ");
+            pb_puts(pb, " \xE2\x86\x92 "); /* → */
+            if (bs->depth < SIG_MAX_BINDERS) {
+                bs->name_ids[bs->depth++] = bnid;
+                pp_expr(env, env->expr_c1[eid], bs, pb, 10, depth + 1);
+                bs->depth--;
+            } else {
+                pb_puts(pb, "...");
+            }
         } else {
+            uint32_t domain_eid = env->expr_c0[eid];
+            uint32_t group_names[16];
+            uint32_t group_cnt = 0u;
+            uint32_t cur = eid;
+            while (cur != TARSKI_ID_NONE && cur < env->expr_cap &&
+                   (TarskiExprKind)env->expr_kind[cur] == TARSKI_EXPR_FORALL &&
+                   (TarskiBinderInfo)env->expr_bi[cur] == bi &&
+                   env->expr_c0[cur] == domain_eid &&
+                   group_cnt < 16u &&
+                   bs->depth + group_cnt < SIG_MAX_BINDERS) {
+                if (group_cnt > 0u && bi == TARSKI_BI_DEFAULT &&
+                    !has_free_bvar(env, env->expr_c1[cur], 0u, 0)) {
+                    break;
+                }
+                group_names[group_cnt++] = env->expr_name_id[cur];
+                cur = strip_mdata(env, env->expr_c1[cur]);
+            }
+
             char open_ch = (bi == TARSKI_BI_IMPLICIT) ? '{' : (bi == TARSKI_BI_INST_IMPLICIT ? '[' : '(');
             char close_ch = (bi == TARSKI_BI_IMPLICIT) ? '}' : (bi == TARSKI_BI_INST_IMPLICIT ? ']' : ')');
-            pb_puts(pb, "forall ");
+            pb_puts(pb, "\xE2\x88\x80 "); /* ∀ */
             pb_putc(pb, open_ch);
-            pb_puts(pb, (blen > 0u) ? bname : "_");
+            for (uint32_t i = 0u; i < group_cnt; ++i) {
+                if (i > 0u) pb_putc(pb, ' ');
+                char bname[256];
+                size_t blen = tarski_env_format_name(env, group_names[i], bname, sizeof(bname));
+                pb_puts(pb, (blen > 0u) ? bname : "_");
+            }
             pb_puts(pb, " : ");
-            pp_expr(env, env->expr_c0[eid], bs, pb, 0, depth + 1);
+            pp_expr(env, domain_eid, bs, pb, 0, depth + 1);
             pb_putc(pb, close_ch);
             pb_puts(pb, ", ");
-        }
 
-        if (bs->depth < SIG_MAX_BINDERS) {
-            bs->name_ids[bs->depth++] = bnid;
-            pp_expr(env, env->expr_c1[eid], bs, pb, 10, depth + 1);
-            bs->depth--;
-        } else {
-            pb_puts(pb, "...");
+            for (uint32_t i = 0u; i < group_cnt; ++i) {
+                bs->name_ids[bs->depth++] = group_names[i];
+            }
+            pp_expr(env, cur, bs, pb, 10, depth + 1);
+            bs->depth -= group_cnt;
         }
         if (prec > 10) pb_putc(pb, ')');
         return;
@@ -384,4 +456,4 @@ bool tarski_sig_extract_buffer(
     bool ok = tarski_sig_extract_from_env(tbl, &env, dag, target_nodes, target_count);
     tarski_env_destroy(&env);
     return ok;
-} 
+}

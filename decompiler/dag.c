@@ -22,6 +22,21 @@ static bool is_forbidden_symbol(const char *name) {
            strstr(name, "_native") != NULL;
 }
 
+static bool is_compiler_aux_name(const char *name) {
+    static const char *const SUBSTRS[] = {
+        "._f", ".match_", ".brecOn", ".below", ".ibelow",
+        ".casesOn", ".recOn", ".noConfusion", ".noConfusionType",
+        "._simp_", "._proof_", "._private", "._auxLemma",
+        ".eq_def", ".injEq", ".sizeOf_spec", ".ext_iff"
+    };
+    for (size_t i = 0; i < sizeof(SUBSTRS) / sizeof(SUBSTRS[0]); ++i) {
+        if (strstr(name, SUBSTRS[i]) != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool is_boilerplate_name(const char *name) {
     static const char *const PREFIXES[] = {
         "Init.", "Std.", "Lean.", "Mathlib.", "Batteries.",
@@ -29,14 +44,15 @@ static bool is_boilerplate_name(const char *name) {
         "_private.Mathlib.", "_private.Batteries.",
         "Qq.", "Aesop.", "ProofWidgets.", "Classical.", "Quot.",
         "Nat.", "Int.", "Bool.", "List.", "Array.", "Option.",
-        "Eq.", "HEq.", "And.", "Or.", "Not.", "Iff.", "Exists.", "Subtype.",
+        "Eq.", "HEq.", "Ne.", "And.", "Or.", "Not.", "Iff.", "Exists.", "Subtype.",
         "Prod.", "PProd.", "Sum.", "Sigma.", "PSigma.", "Fin.", "String.", "Char.",
         "Unit.", "PUnit.", "True.", "False.", "Empty.", "PEmpty.",
-        "Decidable.", "Nonempty.", "BitVec.", "ByteArray.", "Substring.",
+        "Decidable", "Nonempty.", "BitVec.", "ByteArray.", "Substring.",
         "UInt8.", "UInt16.", "UInt32.", "UInt64.", "USize.",
         "WellFounded.", "WellFoundedRelation.", "Acc.", "Function.", "Pi.",
         "Add.", "HAdd.", "Sub.", "HSub.", "Mul.", "HMul.", "Div.", "HDiv.",
         "Mod.", "HMod.", "Pow.", "HPow.", "NatPow.", "Neg.", "LT.", "LE.", "GT.", "GE.",
+        "Max.", "Min.", "maxOfLe", "minOfLe",
         "OfNat.", "NatCast.", "BEq.", "Dvd.", "Membership.", "GetElem.", "GetElem?.",
         "LawfulGetElem.", "Inhabited.", "ToString.", "Subsingleton.", "inst",
         "decidable_of_decidable_of_iff"
@@ -51,10 +67,12 @@ static bool is_boilerplate_name(const char *name) {
         "Eq", "HEq", "Ne", "And", "Or", "Not", "True", "False", "Iff", "Exists",
         "Subtype", "Prod", "PProd", "Sum", "Sigma", "PSigma", "Unit", "PUnit",
         "Empty", "PEmpty", "ULift", "PLift", "Fin", "Quot", "Quotient",
-        "Decidable", "DecidableEq", "Nonempty", "BitVec", "ByteArray",
+        "Decidable", "DecidableEq", "DecidableRel", "DecidablePred",
+        "Nonempty", "BitVec", "ByteArray",
         "UInt8", "UInt16", "UInt32", "UInt64", "USize", "propext",
         "Add", "HAdd", "Sub", "HSub", "Mul", "HMul", "Div", "HDiv",
         "Mod", "HMod", "Pow", "HPow", "NatPow", "Neg", "LT", "LE", "GT", "GE",
+        "Max", "Min", "maxOfLe", "minOfLe",
         "OfNat", "NatCast", "BEq", "Dvd", "Membership", "GetElem", "GetElem?",
         "LawfulGetElem", "Inhabited", "ToString", "Subsingleton",
         "WellFounded", "WellFoundedRelation", "Acc", "InvImage",
@@ -67,7 +85,7 @@ static bool is_boilerplate_name(const char *name) {
             return true;
         }
     }
-    return false;
+    return is_compiler_aux_name(name);
 }
 
 static uint16_t classify_node(const char *name, TarskiDeclKind kind) {
