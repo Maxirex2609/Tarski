@@ -75,6 +75,7 @@ static void test_http_parse_and_dispatch(void) {
     tarski_http_dispatch(&req, &res);
     assert(res.status_code == 200);
     assert(strstr(res.body, "TARSKI Verification Studio") != NULL);
+    assert(strstr(res.body, "v-drop") != NULL);
     free(res.body);
 
     const char *raw_404 = "GET /api/unknown HTTP/1.1\r\nHost: localhost:8080\r\n\r\n";
@@ -88,11 +89,21 @@ static void test_http_parse_and_dispatch(void) {
     tarski_http_dispatch(&req, &res);
     assert(res.status_code == 400);
     free(res.body);
+
+    /* Unsigned drag-and-drop receipt_json returns 200 with valid:false */
+    const char *raw_drop_verify =
+        "POST /api/verify HTTP/1.1\r\nContent-Type: application/json\r\n\r\n"
+        "{\"receipt_json\":\"{\\\"verdict\\\":\\\"VERIFIED\\\"}\"}";
+    assert(tarski_http_parse_request(raw_drop_verify, strlen(raw_drop_verify), &req));
+    tarski_http_dispatch(&req, &res);
+    assert(res.status_code == 200);
+    assert(strstr(res.body, "\"valid\":false") != NULL);
+    free(res.body);
 }
 
 int main(void) {
     test_badge_and_ci();
     test_http_parse_and_dispatch();
-    printf("[PASS] Step 5.7 badge + init-ci + server/http_server tests passed under sanitizers.\n");
+    printf("[PASS] Step 5.7 badge + init-ci + server/http_server (dropzone + git-url) tests passed under sanitizers.\n");
     return 0;
 }

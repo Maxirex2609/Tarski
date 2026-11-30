@@ -6,6 +6,7 @@
 #include "ledger/receipt.h"
 
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <netinet/in.h>
 #include <signal.h>
@@ -47,44 +48,72 @@ static char *read_file_all(const char *path, size_t *out_len) {
     return buf;
 }
 
-static bool extract_json_str(const char *body, size_t body_len, const char *key, char *out, size_t cap) {
-    if (!body || !key || !out || cap == 0u) return false;
-    out[0] = '\0';
+static char *extract_json_str_alloc(const char *body, size_t body_len, const char *key, size_t *out_len) {
+    if (!body || !key) return NULL;
     char pat[128];
     int pn = snprintf(pat, sizeof(pat), "\"%s\"", key);
-    if (pn <= 0 || (size_t)pn >= sizeof(pat)) return false;
+    if (pn <= 0 || (size_t)pn >= sizeof(pat)) return NULL;
 
     const char *end = body + body_len;
     const char *p = strstr(body, pat);
-    if (!p || p >= end) return false;
+    if (!p || p >= end) return NULL;
     p += (size_t)pn;
     while (p < end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
-    if (p >= end || *p != ':') return false;
+    if (p >= end || *p != ':') return NULL;
     p++;
     while (p < end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
-    if (p >= end || *p != '"') return false;
+    if (p >= end || *p != '"') return NULL;
     p++;
 
+    size_t cap = 256u;
     size_t len = 0u;
+    char *buf = (char *)malloc(cap);
+    if (!buf) return NULL;
+
     while (p < end && *p != '"') {
         char ch = *p++;
         if (ch == '\\' && p < end) {
             char esc = *p++;
             switch (esc) {
-                case 'n': ch = '\n'; break;
-                case 'r': ch = '\r'; break;
-                case 't': ch = '\t'; break;
-                case '"': ch = '"';  break;
+                case 'n':  ch = '\n'; break;
+                case 'r':  ch = '\r'; break;
+                case 't':  ch = '\t'; break;
+                case 'b':  ch = '\b'; break;
+                case 'f':  ch = '\f'; break;
+                case '"':  ch = '"';  break;
                 case '\\': ch = '\\'; break;
-                default: ch = esc; break;
+                case '/':  ch = '/';  break;
+                default:   ch = esc;  break;
             }
         }
-        if (len + 1u < cap) {
-            out[len++] = ch;
+        if (len + 2u > cap) {
+            cap *= 2u;
+            char *nb = (char *)realloc(buf, cap);
+            if (!nb) { free(buf); return NULL; }
+            buf = nb;
         }
+        buf[len++] = ch;
     }
-    out[len] = '\0';
-    return (p < end && *p == '"');
+    if (p >= end || *p != '"') {
+        free(buf);
+        return NULL;
+    }
+    buf[len] = '\0';
+    if (out_len) *out_len = len;
+    return buf;
+}
+
+static bool extract_json_str(const char *body, size_t body_len, const char *key, char *out, size_t cap) {
+    if (!out || cap == 0u) return false;
+    out[0] = '\0';
+    size_t len = 0u;
+    char *val = extract_json_str_alloc(body, body_len, key, &len);
+    if (!val) return false;
+    size_t copy_n = (len < cap - 1u) ? len : (cap - 1u);
+    memcpy(out, val, copy_n);
+    out[copy_n] = '\0';
+    free(val);
+    return true;
 }
 
 static bool extract_json_bool(const char *body, size_t body_len, const char *key, bool default_val) {
@@ -119,6 +148,55 @@ static void json_escape_into(const char *src, char *dst, size_t cap) {
         }
     }
     dst[j] = '\0';
+}
+
+static bool is_remote_git_url(const char *s) {
+    if (!s) return false;
+    return strncmp(s, "https://", 8u) == 0 ||
+           strncmp(s, "http://", 7u) == 0 ||
+           strncmp(s, "git@", 4u) == 0;
+}
+
+static bool is_safe_git_url(const char *s) {
+    if (!is_remote_git_url(s)) return false;
+    for (const unsigned char *p = (const unsigned char *)s; *p != '\0'; ++p) {
+        if (*p <= 0x20u || *p == ';' || *p == '|' || *p == '&' || *p == '$' || *p == '`') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool clone_git_repo(const char *url, const char *dest_dir) {
+    if (!is_safe_git_url(url) || !dest_dir || dest_dir[0] == '\0') return false;
+    pid_t rm_pid = fork();
+    if (rm_pid == 0) {
+        char *const rm_argv[] = { "rm", "-rf", (char *)(uintptr_t)dest_dir, NULL };
+        execvp("rm", rm_argv);
+        _exit(127);
+    }
+    if (rm_pid > 0) {
+        int st = 0;
+        while (waitpid(rm_pid, &st, 0) < 0) { if (errno != EINTR) break; }
+    }
+
+    pid_t pid = fork();
+    if (pid < 0) return false;
+    if (pid == 0) {
+        char *const argv[] = {
+            "git", "clone", "--depth", "1",
+            (char *)(uintptr_t)url,
+            (char *)(uintptr_t)dest_dir,
+            NULL
+        };
+        execvp("git", argv);
+        _exit(127);
+    }
+    int wstatus = 0;
+    while (waitpid(pid, &wstatus, 0) < 0) {
+        if (errno != EINTR) break;
+    }
+    return WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0;
 }
 
 bool tarski_http_parse_request(const char *raw, size_t raw_len, TarskiHttpRequest *out) {
@@ -170,8 +248,8 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "*{box-sizing:border-box;margin:0;padding:0;}\n"
     "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;}\n"
     "header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;}\n"
-    ".brand{display:flex;align-items:center;gap:12px;}\n"
-    ".sub{font-size:12px;color:var(--muted);letter-spacing:0.04em;text-transform:uppercase;}\n"
+    ".brand{display:flex;align-items:center;gap:14px;}\n"
+    ".sub{font-size:12px;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase;}\n"
     ".btn{background:var(--ink);color:var(--bg);border:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}\n"
     ".btn.primary{background:var(--crimson);color:#fff;}\n"
     ".btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--border);}\n"
@@ -179,13 +257,15 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:24px;}\n"
     ".tab{padding:10px 16px;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-weight:600;cursor:pointer;font-size:14px;}\n"
     ".tab.active{color:var(--ink);border-bottom-color:var(--crimson);}\n"
-    ".card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:22px;margin-bottom:20px;}\n"
+    ".card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;margin-bottom:20px;}\n"
     "h2{font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:600;margin-bottom:14px;}\n"
     ".grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}\n"
     "label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:5px;}\n"
     "input[type=text]{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:ui-monospace,monospace;font-size:13px;}\n"
     ".checks{display:flex;gap:18px;margin:14px 0;font-size:13px;color:var(--muted);}\n"
     ".checks label{display:inline-flex;align-items:center;gap:6px;text-transform:none;font-weight:500;cursor:pointer;}\n"
+    ".dropzone{border:1.5px dashed var(--border);border-radius:8px;padding:26px;text-align:center;background:var(--bg);color:var(--muted);cursor:pointer;margin-bottom:16px;transition:border-color 0.15s;}\n"
+    ".dropzone.over{border-color:var(--crimson);color:var(--ink);}\n"
     "pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:14px;overflow:auto;font-family:ui-monospace,monospace;font-size:12.5px;max-height:460px;}\n"
     ".pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.04em;}\n"
     ".pill.ok{background:rgba(21,128,61,0.12);color:var(--emerald);}\n"
@@ -193,10 +273,13 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".hidden{display:none;}\n</style>\n</head>\n<body>\n",
 
     "<header>\n  <div class=\"brand\">\n"
-    "    <svg width=\"136\" height=\"24\" viewBox=\"0 0 136 24\" aria-label=\"TARSKI\">\n"
-    "      <text x=\"0\" y=\"19\" font-family=\"ui-sans-serif,system-ui,sans-serif\" font-size=\"20\" font-weight=\"800\" letter-spacing=\"4.5\" fill=\"#C80815\">T</text>\n"
-    "      <path d=\"M23 19 L30.5 3.5 L38 19 L34.6 19 L30.5 10.2 L26.4 19 Z\" fill=\"#C80815\"/>\n"
-    "      <text x=\"44\" y=\"19\" font-family=\"ui-sans-serif,system-ui,sans-serif\" font-size=\"20\" font-weight=\"800\" letter-spacing=\"4.5\" fill=\"#C80815\">RSKI</text>\n"
+    "    <svg width=\"146\" height=\"24\" viewBox=\"0 0 146 24\" aria-label=\"TARSKI\" fill=\"#C80815\">\n"
+    "      <path d=\"M0 2 H22 V5.1 H12.6 V22 H9.4 V5.1 H0 Z\"/>\n"
+    "      <path d=\"M36 1.5 L47.5 22 H43.8 L36 7.8 L28.2 22 H24.5 Z\"/>\n"
+    "      <path d=\"M54 2 H57.2 V22 H54 Z M57.2 2 H66.2 C71.6 2 74.6 4.7 74.6 8.6 C74.6 12.1 72 14.5 67.4 14.9 L75 22 H70.6 L60.2 12.2 H66 C69.4 12.2 71.3 10.8 71.3 8.6 C71.3 6.3 69.4 5.1 66 5.1 H57.2 Z\"/>\n"
+    "      <path d=\"M86.8 2 H101.5 V5.1 H87.2 C84.7 5.1 83.4 6.2 83.4 7.8 C83.4 9.5 84.7 10.4 87.2 10.4 H95.6 C100.3 10.4 102.9 12.7 102.9 16.2 C102.9 19.7 100.1 22 95.4 22 H80.5 V18.9 H95 C97.9 18.9 99.6 17.8 99.6 16.1 C99.6 14.4 97.9 13.5 95 13.5 H86.8 C82.5 13.5 80.1 11.2 80.1 7.8 C80.1 4.4 82.6 2 86.8 2 Z\"/>\n"
+    "      <path d=\"M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z\"/>\n"
+    "      <path d=\"M136 2 H139.2 V22 H136 Z\"/>\n"
     "    </svg>\n"
     "    <span class=\"sub\">Verification Studio &middot; v1.1.0</span>\n  </div>\n"
     "  <button class=\"btn ghost\" onclick=\"toggleTheme()\">Toggle Theme</button>\n</header>\n"
@@ -206,11 +289,11 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <button class=\"tab\" onclick=\"showTab('explain',this)\">Explain Ladder</button>\n  </div>\n"
     "  <section id=\"tab-audit\" class=\"card\">\n    <h2>Run Multi-Kernel Verification Audit</h2>\n"
     "    <div class=\"grid\">\n"
-    "      <div><label>Lean 4 Repository Path</label><input id=\"a-repo\" type=\"text\" placeholder=\"/home/user/tarski_stress\"></div>\n"
+    "      <div><label>Local Repo Path or GitHub URL</label><input id=\"a-repo\" type=\"text\" placeholder=\"/home/user/tarski_stress or https://github.com/org/repo.git\"></div>\n"
     "      <div><label>Target Theorem</label><input id=\"a-target\" type=\"text\" placeholder=\"TarskiStress.verified_path_energy_exists\"></div>\n"
     "      <div><label>Spec Registry JSON (Optional)</label><input id=\"a-spec\" type=\"text\" placeholder=\"/tmp/stress_specs.json\"></div>\n"
     "    </div>\n    <div class=\"checks\">\n"
-    "      <label><input id=\"a-skip\" type=\"checkbox\" checked> Skip lake build (--skip-build)</label>\n"
+    "      <label><input id=\"a-skip\" type=\"checkbox\" checked> Skip lake build for local repos (--skip-build)</label>\n"
     "      <label><input id=\"a-fast\" type=\"checkbox\" checked> Fast parallel consensus (--fast --jobs 4)</label>\n    </div>\n"
     "    <div style=\"display:flex;gap:10px;align-items:center\">\n"
     "      <button class=\"btn primary\" onclick=\"runAudit()\">Run Audit</button>\n"
@@ -218,9 +301,12 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <div id=\"a-status\" style=\"margin:14px 0\"></div>\n    <pre id=\"a-out\" class=\"hidden\"></pre>\n  </section>\n",
 
     "  <section id=\"tab-verify\" class=\"card hidden\">\n    <h2>Verify Ed25519 Signed Receipt</h2>\n"
-    "    <label>Receipt File Path</label>\n"
+    "    <div id=\"v-drop\" class=\"dropzone\" onclick=\"document.getElementById('v-file').click()\">\n"
+    "      <strong>Drop <code>tarski.receipt.json</code> here</strong> or click to browse\n"
+    "      <input id=\"v-file\" type=\"file\" accept=\".json,application/json\" class=\"hidden\" onchange=\"handleFileSelect(this.files)\">\n    </div>\n"
+    "    <label>Or Verify Local Receipt File Path</label>\n"
     "    <input id=\"v-path\" type=\"text\" placeholder=\"/tmp/cone.receipt.json\" style=\"margin-bottom:14px\">\n"
-    "    <button class=\"btn primary\" onclick=\"runVerify()\">Verify Signature</button>\n"
+    "    <button class=\"btn primary\" onclick=\"runVerifyPath()\">Verify Path</button>\n"
     "    <div id=\"v-status\" style=\"margin:14px 0\"></div>\n    <pre id=\"v-out\" class=\"hidden\"></pre>\n  </section>\n"
     "  <section id=\"tab-explain\" class=\"card hidden\">\n    <h2>Proof Ladder Explainer (UNVERIFIED_AI_EXPLANATION)</h2>\n"
     "    <div class=\"grid\">\n"
@@ -229,12 +315,19 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <div class=\"checks\">\n"
     "      <label><input id=\"e-skel\" type=\"checkbox\" checked> Offline Skeleton Mode (--skeleton)</label>\n    </div>\n"
     "    <button class=\"btn primary\" onclick=\"runExplain()\">Generate Explanations</button>\n"
-    "    <div id=\"e-status\" style=\"margin:14px 0\"></div>\n    <pre id=\"e-out\" class=\"hidden\"></pre>\n  </section>\n</main>\n"
+    "    <div id=\"e-status\" style=\"margin:14px 0\"></div>\n    <pre id=\"e-out\" class=\"hidden\"></pre>\n  </section>\n</main>\n",
+
     "<script>\n"
     "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');}\n"
     "function showTab(id,el){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}\n"
+    "const dz=document.getElementById('v-drop');\n"
+    "dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});\n"
+    "dz.addEventListener('dragleave',()=>dz.classList.remove('over'));\n"
+    "dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleFileSelect(e.dataTransfer.files);});\n"
+    "function handleFileSelect(files){if(!files||!files.length)return;const fr=new FileReader();fr.onload=()=>verifyPayload({receipt_json:String(fr.result||'')});fr.readAsText(files[0]);}\n"
+    "async function runVerifyPath(){await verifyPayload({receipt_path:document.getElementById('v-path').value});}\n"
+    "async function verifyPayload(body){const st=document.getElementById('v-status'),out=document.getElementById('v-out');const r=await fetch('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();st.innerHTML='<span class=\"pill '+(d.valid?'ok':'bad')+'\">'+(d.valid?'VALID SIGNATURE':'INVALID')+'</span> '+(d.reason||'');out.textContent=JSON.stringify(d,null,2);out.classList.remove('hidden');}\n"
     "async function runAudit(){const st=document.getElementById('a-status'),out=document.getElementById('a-out'),lnk=document.getElementById('a-report-link');st.textContent='Running C17 core + parallel kernels...';out.classList.add('hidden');lnk.classList.add('hidden');const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repo_path:document.getElementById('a-repo').value,target:document.getElementById('a-target').value,spec_path:document.getElementById('a-spec').value,skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked})});const d=await r.json();const ok=d.receipt&&d.receipt.verdict==='VERIFIED';st.innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+(d.receipt?d.receipt.verdict:(d.error||'ERROR'))+'</span>';if(d.has_html)lnk.classList.remove('hidden');out.textContent=JSON.stringify(d.receipt||d,null,2);out.classList.remove('hidden');}\n"
-    "async function runVerify(){const st=document.getElementById('v-status'),out=document.getElementById('v-out');const r=await fetch('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({receipt_path:document.getElementById('v-path').value})});const d=await r.json();st.innerHTML='<span class=\"pill '+(d.valid?'ok':'bad')+'\">'+(d.valid?'VALID SIGNATURE':'INVALID')+'</span> '+(d.reason||'');out.textContent=JSON.stringify(d,null,2);out.classList.remove('hidden');}\n"
     "async function runExplain(){const st=document.getElementById('e-status'),out=document.getElementById('e-out');st.textContent='Generating explanations...';const r=await fetch('/api/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ladder_path:document.getElementById('e-path').value,model:document.getElementById('e-model').value,skeleton:document.getElementById('e-skel').checked})});const d=await r.json();st.innerHTML='<span class=\"pill\">'+(d.trust_tag||'UNVERIFIED_AI_EXPLANATION')+'</span>';out.textContent=JSON.stringify(d,null,2);out.classList.remove('hidden');}\n"
     "</script>\n</body>\n</html>\n"
 };
@@ -265,14 +358,43 @@ static void set_json_resp(TarskiHttpResponse *res, int code, const char *text, c
 }
 
 static void handle_api_verify(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
-    char rpath[512];
-    if (!extract_json_str(req->body, req->body_len, "receipt_path", rpath, sizeof(rpath)) || rpath[0] == '\0') {
-        set_json_resp(res, 400, "Bad Request", "{\"valid\":false,\"error\":\"receipt_path is required\"}\n");
-        return;
+    char tmp_path[256] = {0};
+    char rpath[512] = {0};
+    bool created_tmp = false;
+
+    size_t rj_len = 0u;
+    char *rj = extract_json_str_alloc(req->body, req->body_len, "receipt_json", &rj_len);
+    if (rj && rj_len > 0u) {
+        snprintf(tmp_path, sizeof(tmp_path), "/tmp/tarski_verify_upload_%ld.json", (long)getpid());
+        FILE *fp = fopen(tmp_path, "wb");
+        if (!fp) {
+            free(rj);
+            set_json_resp(res, 500, "Internal Server Error", "{\"valid\":false,\"error\":\"failed to write temp receipt\"}\n");
+            return;
+        }
+        bool wok = (fwrite(rj, 1u, rj_len, fp) == rj_len) && !ferror(fp);
+        if (fclose(fp) != 0) wok = false;
+        free(rj);
+        if (!wok) {
+            (void)unlink(tmp_path);
+            set_json_resp(res, 500, "Internal Server Error", "{\"valid\":false,\"error\":\"failed to write temp receipt\"}\n");
+            return;
+        }
+        snprintf(rpath, sizeof(rpath), "%s", tmp_path);
+        created_tmp = true;
+    } else {
+        free(rj);
+        if (!extract_json_str(req->body, req->body_len, "receipt_path", rpath, sizeof(rpath)) || rpath[0] == '\0') {
+            set_json_resp(res, 400, "Bad Request", "{\"valid\":false,\"error\":\"receipt_path or receipt_json is required\"}\n");
+            return;
+        }
     }
 
     char pk[65], verdict[64], reason[256];
     bool ok = tarski_receipt_verify_file(rpath, pk, verdict, reason);
+    if (created_tmp) {
+        (void)unlink(tmp_path);
+    }
 
     char esc_reason[512], esc_verdict[128];
     json_escape_into(reason, esc_reason, sizeof(esc_reason));
@@ -339,6 +461,18 @@ static void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *r
     bool skip_build = extract_json_bool(req->body, req->body_len, "skip_build", true);
     bool fast_mode = extract_json_bool(req->body, req->body_len, "fast", true);
 
+    char clone_dir[256] = {0};
+    const char *audit_repo = repo;
+    if (is_remote_git_url(repo)) {
+        snprintf(clone_dir, sizeof(clone_dir), "/tmp/tarski_clone_%ld", (long)getpid());
+        if (!clone_git_repo(repo, clone_dir)) {
+            set_json_resp(res, 400, "Bad Request", "{\"error\":\"git clone failed for remote repository URL\"}\n");
+            return;
+        }
+        audit_repo = clone_dir;
+        skip_build = false;
+    }
+
     char exe_path[1024];
     ssize_t elen = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1u);
     if (elen <= 0) {
@@ -357,7 +491,7 @@ static void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *r
     size_t argc = 0u;
     argv[argc++] = exe_path;
     argv[argc++] = "audit";
-    argv[argc++] = repo;
+    argv[argc++] = audit_repo;
     argv[argc++] = "--target";
     argv[argc++] = target;
     argv[argc++] = "--jobs";
@@ -525,6 +659,13 @@ int tarski_http_serve(const char *host, uint16_t port) {
     signal(SIGINT, handle_sigint);
     signal(SIGTERM, handle_sigint);
 
+    const size_t max_buf = 262143u;
+    char *req_buf = (char *)malloc(max_buf + 1u);
+    if (!req_buf) {
+        close(srv);
+        return 1;
+    }
+
     printf("============================================================\n");
     printf("TARSKI v1.1.0 VERIFICATION STUDIO\n");
     printf("============================================================\n");
@@ -542,8 +683,6 @@ int tarski_http_serve(const char *host, uint16_t port) {
             break;
         }
 
-        const size_t max_buf = 65535u;
-        char req_buf[65536];
         size_t total = 0u;
         ssize_t n = read(cfd, req_buf, max_buf);
         if (n > 0) {
@@ -599,6 +738,7 @@ int tarski_http_serve(const char *host, uint16_t port) {
         close(cfd);
     }
 
+    free(req_buf);
     close(srv);
     return 0;
 }

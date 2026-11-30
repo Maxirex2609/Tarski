@@ -1,4 +1,3 @@
-
 #define _POSIX_C_SOURCE 200809L
 
 #include "ledger/html_report.h"
@@ -155,13 +154,16 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ".hidden{display:none;}\n"
         "</style>\n</head>\n<body>\n", fp);
 
-    /* 2. Header with Inline SVG TARSKI Chevron-A Wordmark */
+    /* 2. Header with Pure-Vector Geometric TARSKI Wordmark */
     fputs(
         "<header>\n  <div class=\"brand\">\n"
-        "    <svg width=\"136\" height=\"24\" viewBox=\"0 0 136 24\" aria-label=\"TARSKI\">\n"
-        "      <text x=\"0\" y=\"19\" font-family=\"ui-sans-serif,system-ui,sans-serif\" font-size=\"20\" font-weight=\"800\" letter-spacing=\"4.5\" fill=\"#C80815\">T</text>\n"
-        "      <path d=\"M23 19 L30.5 3.5 L38 19 L34.6 19 L30.5 10.2 L26.4 19 Z\" fill=\"#C80815\"/>\n"
-        "      <text x=\"44\" y=\"19\" font-family=\"ui-sans-serif,system-ui,sans-serif\" font-size=\"20\" font-weight=\"800\" letter-spacing=\"4.5\" fill=\"#C80815\">RSKI</text>\n"
+        "    <svg width=\"146\" height=\"24\" viewBox=\"0 0 146 24\" aria-label=\"TARSKI\" fill=\"#C80815\">\n"
+        "      <path d=\"M0 2 H22 V5.1 H12.6 V22 H9.4 V5.1 H0 Z\"/>\n"
+        "      <path d=\"M36 1.5 L47.5 22 H43.8 L36 7.8 L28.2 22 H24.5 Z\"/>\n"
+        "      <path d=\"M54 2 H57.2 V22 H54 Z M57.2 2 H66.2 C71.6 2 74.6 4.7 74.6 8.6 C74.6 12.1 72 14.5 67.4 14.9 L75 22 H70.6 L60.2 12.2 H66 C69.4 12.2 71.3 10.8 71.3 8.6 C71.3 6.3 69.4 5.1 66 5.1 H57.2 Z\"/>\n"
+        "      <path d=\"M86.8 2 H101.5 V5.1 H87.2 C84.7 5.1 83.4 6.2 83.4 7.8 C83.4 9.5 84.7 10.4 87.2 10.4 H95.6 C100.3 10.4 102.9 12.7 102.9 16.2 C102.9 19.7 100.1 22 95.4 22 H80.5 V18.9 H95 C97.9 18.9 99.6 17.8 99.6 16.1 C99.6 14.4 97.9 13.5 95 13.5 H86.8 C82.5 13.5 80.1 11.2 80.1 7.8 C80.1 4.4 82.6 2 86.8 2 Z\"/>\n"
+        "      <path d=\"M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z\"/>\n"
+        "      <path d=\"M136 2 H139.2 V22 H136 Z\"/>\n"
         "    </svg>\n"
         "    <span class=\"brand-sub\">Formal Verification Audit &middot; v1.1.0</span>\n  </div>\n"
         "  <div class=\"hdr-right\">\n"
