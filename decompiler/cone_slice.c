@@ -24,6 +24,20 @@ typedef struct ConeState {
     uint32_t lvl_stk_cap;
 } ConeState;
 
+typedef enum SpanKind {
+    SPAN_META = 0,
+    SPAN_NAME = 1,
+    SPAN_LEVEL = 2,
+    SPAN_EXPR = 3,
+    SPAN_DECL = 4
+} SpanKind;
+
+typedef struct TaggedSpan {
+    TarskiLineSpan span;
+    uint32_t old_id;
+    uint8_t kind;
+} TaggedSpan;
+
 static void mark_name(ConeState *cs, uint32_t nid) {
     const TarskiEnv *env = cs->env;
     uint32_t guard = 0u;
@@ -72,7 +86,6 @@ static void mark_decl_family(ConeState *cs, uint32_t d) {
     if (d == TARSKI_ID_NONE || d >= env->decl_count) return;
     uint64_t off = env->decl_span[d].offset;
 
-    /* Mutual inductive blocks share the exact same NDJSON line offset; keep the full family. */
     uint32_t lo = d;
     while (lo > 0u && env->decl_span[lo - 1u].offset == off) lo--;
     uint32_t hi = d + 1u;
@@ -107,7 +120,6 @@ static const char *scan_u32_inline(const char *p, const char *end, uint32_t *out
     return p;
 }
 
-/* Scans a kept NDJSON line span for auxiliary ID refs (`us`, `levelParams`, `all`, `ctors`, `rhs`, `ctor`, `induct`, `k`). */
 static void scan_span_aux_refs(ConeState *cs, TarskiLineSpan span, bool is_decl_line) {
     if (!cs->env->buf || span.length == 0u) return;
     const char *p = cs->env->buf + span.offset;
@@ -187,10 +199,172 @@ static void scan_span_aux_refs(ConeState *cs, TarskiLineSpan span, bool is_decl_
     }
 }
 
-static int cmp_span_offset(const void *a, const void *b) {
-    const TarskiLineSpan *sa = (const TarskiLineSpan *)a;
-    const TarskiLineSpan *sb = (const TarskiLineSpan *)b;
-    return (sa->offset < sb->offset) ? -1 : ((sa->offset > sb->offset) ? 1 : 0);
+static int cmp_tagged_span(const void *a, const void *b) {
+    const TaggedSpan *sa = (const TaggedSpan *)a;
+    const TaggedSpan *sb = (const TaggedSpan *)b;
+    return (sa->span.offset < sb->span.offset) ? -1 : ((sa->span.offset > sb->span.offset) ? 1 : 0);
+}
+
+typedef enum RemapDomain {
+    REMAP_NONE = 0,
+    REMAP_NAME_SCALAR,
+    REMAP_NAME_ARRAY,
+    REMAP_LEVEL_SCALAR,
+    REMAP_LEVEL_ARRAY,
+    REMAP_EXPR_SCALAR
+} RemapDomain;
+
+static RemapDomain classify_key_domain(const char *k, size_t n) {
+    switch (n) {
+        case 1u:
+            if (k[0] == 'k') return REMAP_NAME_SCALAR;
+            break;
+        case 2u:
+            if (k[0] == 'i' && k[1] == 'n') return REMAP_NAME_SCALAR;
+            if (k[0] == 'i' && k[1] == 'l') return REMAP_LEVEL_SCALAR;
+            if (k[0] == 'i' && k[1] == 'e') return REMAP_EXPR_SCALAR;
+            if (k[0] == 'u' && k[1] == 's') return REMAP_LEVEL_ARRAY;
+            if (k[0] == 'f' && k[1] == 'n') return REMAP_EXPR_SCALAR;
+            break;
+        case 3u:
+            if (memcmp(k, "pre", 3u) == 0) return REMAP_NAME_SCALAR;
+            if (memcmp(k, "all", 3u) == 0) return REMAP_NAME_ARRAY;
+            if (memcmp(k, "max", 3u) == 0) return REMAP_LEVEL_ARRAY;
+            if (memcmp(k, "arg", 3u) == 0) return REMAP_EXPR_SCALAR;
+            if (memcmp(k, "rhs", 3u) == 0) return REMAP_EXPR_SCALAR;
+            break;
+        case 4u:
+            if (memcmp(k, "name", 4u) == 0) return REMAP_NAME_SCALAR;
+            if (memcmp(k, "ctor", 4u) == 0) return REMAP_NAME_SCALAR;
+            if (memcmp(k, "sort", 4u) == 0) return REMAP_LEVEL_SCALAR;
+            if (memcmp(k, "succ", 4u) == 0) return REMAP_LEVEL_SCALAR;
+            if (memcmp(k, "imax", 4u) == 0) return REMAP_LEVEL_ARRAY;
+            if (memcmp(k, "type", 4u) == 0) return REMAP_EXPR_SCALAR;
+            if (memcmp(k, "body", 4u) == 0) return REMAP_EXPR_SCALAR;
+            if (memcmp(k, "expr", 4u) == 0) return REMAP_EXPR_SCALAR;
+            break;
+        case 5u:
+            if (memcmp(k, "param", 5u) == 0) return REMAP_NAME_SCALAR;
+            if (memcmp(k, "ctors", 5u) == 0) return REMAP_NAME_ARRAY;
+            if (memcmp(k, "value", 5u) == 0) return REMAP_EXPR_SCALAR;
+            break;
+        case 6u:
+            if (memcmp(k, "induct", 6u) == 0) return REMAP_NAME_SCALAR;
+            if (memcmp(k, "struct", 6u) == 0) return REMAP_EXPR_SCALAR;
+            break;
+        case 8u:
+            if (memcmp(k, "typeName", 8u) == 0) return REMAP_NAME_SCALAR;
+            break;
+        case 11u:
+            if (memcmp(k, "levelParams", 11u) == 0) return REMAP_NAME_ARRAY;
+            break;
+        default:
+            break;
+    }
+    return REMAP_NONE;
+}
+
+static uint32_t remap_lookup(const uint32_t *table, uint32_t cap, uint32_t old_id) {
+    if (old_id < cap && table[old_id] != TARSKI_ID_NONE) return table[old_id];
+    return old_id;
+}
+
+/* Streams one kept NDJSON line to `fp`, rewriting all `in`/`il`/`ie` back-references to dense IDs. */
+static bool write_remapped_line(
+    FILE *fp,
+    const char *line,
+    size_t len,
+    const uint32_t *name_remap, uint32_t name_cap,
+    const uint32_t *level_remap, uint32_t level_cap,
+    const uint32_t *expr_remap, uint32_t expr_cap,
+    uint64_t *bytes_written
+) {
+    const char *p = line;
+    const char *end = line + len;
+    const char *flush = p;
+    uint64_t written = 0u;
+
+    while (p < end) {
+        if (*p != '"') { p++; continue; }
+        const char *ks = p + 1;
+        const char *ke = ks;
+        while (ke < end && *ke != '"') {
+            if (*ke == '\\' && ke + 1 < end) ke += 2;
+            else ke++;
+        }
+        if (ke >= end) break;
+        size_t kn = (size_t)(ke - ks);
+        const char *after_k = ke + 1;
+        const char *q = after_k;
+        while (q < end && (*q == ' ' || *q == '\t')) q++;
+        if (q >= end || *q != ':') { p = after_k; continue; }
+        q++;
+        while (q < end && (*q == ' ' || *q == '\t')) q++;
+
+        RemapDomain dom = classify_key_domain(ks, kn);
+        if (dom == REMAP_NONE) {
+            p = q;
+            continue;
+        }
+
+        if (dom == REMAP_NAME_SCALAR || dom == REMAP_LEVEL_SCALAR || dom == REMAP_EXPR_SCALAR) {
+            uint32_t old_id = 0u;
+            const char *np = scan_u32_inline(q, end, &old_id);
+            if (!np) { p = q; continue; }
+
+            if (q > flush) {
+                size_t chunk = (size_t)(q - flush);
+                if (fwrite(flush, 1u, chunk, fp) != chunk) return false;
+                written += (uint64_t)chunk;
+            }
+            uint32_t new_id = (dom == REMAP_NAME_SCALAR) ? remap_lookup(name_remap, name_cap, old_id)
+                : ((dom == REMAP_LEVEL_SCALAR) ? remap_lookup(level_remap, level_cap, old_id)
+                : remap_lookup(expr_remap, expr_cap, old_id));
+            int wn = fprintf(fp, "%u", new_id);
+            if (wn < 0) return false;
+            written += (uint64_t)wn;
+            flush = np;
+            p = np;
+        } else {
+            if (q >= end || *q != '[') { p = q; continue; }
+            const char *aq = q + 1;
+            while (aq < end && (*aq == ' ' || *aq == '\t')) aq++;
+            if (aq < end && (*aq == '{' || *aq == ']')) { p = aq; continue; }
+
+            const uint32_t *tbl = (dom == REMAP_NAME_ARRAY) ? name_remap : level_remap;
+            uint32_t cap = (dom == REMAP_NAME_ARRAY) ? name_cap : level_cap;
+
+            p = aq;
+            while (p < end && *p != ']') {
+                uint32_t old_id = 0u;
+                const char *np = scan_u32_inline(p, end, &old_id);
+                if (np) {
+                    if (p > flush) {
+                        size_t chunk = (size_t)(p - flush);
+                        if (fwrite(flush, 1u, chunk, fp) != chunk) return false;
+                        written += (uint64_t)chunk;
+                    }
+                    int wn = fprintf(fp, "%u", remap_lookup(tbl, cap, old_id));
+                    if (wn < 0) return false;
+                    written += (uint64_t)wn;
+                    flush = np;
+                    p = np;
+                } else {
+                    p++;
+                }
+            }
+        }
+    }
+
+    if (end > flush) {
+        size_t chunk = (size_t)(end - flush);
+        if (fwrite(flush, 1u, chunk, fp) != chunk) return false;
+        written += (uint64_t)chunk;
+    }
+    if (fputc('\n', fp) == EOF) return false;
+    written += 1u;
+    *bytes_written += written;
+    return true;
 }
 
 bool tarski_cone_slice_write(
@@ -220,11 +394,22 @@ bool tarski_cone_slice_write(
     cs.lvl_stk = (uint32_t *)malloc((size_t)lc * sizeof(uint32_t));
     cs.lvl_stk_cap = lc;
 
-    bool ok = cs.decl_keep && cs.expr_keep && cs.name_keep && cs.level_keep &&
-              cs.decl_q && cs.expr_stk && cs.lvl_stk;
+    uint32_t *name_remap = (uint32_t *)malloc((size_t)nc * sizeof(uint32_t));
+    uint32_t *level_remap = (uint32_t *)malloc((size_t)lc * sizeof(uint32_t));
+    uint32_t *expr_remap = (uint32_t *)malloc((size_t)ec * sizeof(uint32_t));
 
-    TarskiLineSpan *spans = NULL;
+    bool ok = cs.decl_keep && cs.expr_keep && cs.name_keep && cs.level_keep &&
+              cs.decl_q && cs.expr_stk && cs.lvl_stk &&
+              name_remap && level_remap && expr_remap;
+
+    TaggedSpan *spans = NULL;
     if (ok) {
+        memset(name_remap, 0xFF, (size_t)nc * sizeof(uint32_t));
+        memset(level_remap, 0xFF, (size_t)lc * sizeof(uint32_t));
+        memset(expr_remap, 0xFF, (size_t)ec * sizeof(uint32_t));
+        name_remap[0] = 0u;
+        level_remap[0] = 0u;
+
         mark_decl_family(&cs, target_decl_idx);
 
         while (cs.decl_qh < cs.decl_qt) {
@@ -276,27 +461,47 @@ bool tarski_cone_slice_write(
             if (cs.decl_keep[i] && env->decl_span[i].length > 0u) { d_kept++; total_spans++; }
         }
 
-        spans = (TarskiLineSpan *)malloc((total_spans > 0u ? total_spans : 1u) * sizeof(TarskiLineSpan));
+        spans = (TaggedSpan *)malloc((total_spans > 0u ? total_spans : 1u) * sizeof(TaggedSpan));
         if (!spans) {
             ok = false;
         } else {
             size_t si = 0u;
-            if (env->has_meta && env->meta_span.length > 0u) spans[si++] = env->meta_span;
+            if (env->has_meta && env->meta_span.length > 0u) {
+                spans[si].span = env->meta_span; spans[si].old_id = 0u; spans[si].kind = SPAN_META; si++;
+            }
             for (uint32_t i = 0u; i < env->name_cap; ++i) {
-                if (cs.name_keep[i] && env->name_span[i].length > 0u) spans[si++] = env->name_span[i];
+                if (cs.name_keep[i] && env->name_span[i].length > 0u) {
+                    spans[si].span = env->name_span[i]; spans[si].old_id = i; spans[si].kind = SPAN_NAME; si++;
+                }
             }
             for (uint32_t i = 0u; i < env->level_cap; ++i) {
-                if (cs.level_keep[i] && env->level_span[i].length > 0u) spans[si++] = env->level_span[i];
+                if (cs.level_keep[i] && env->level_span[i].length > 0u) {
+                    spans[si].span = env->level_span[i]; spans[si].old_id = i; spans[si].kind = SPAN_LEVEL; si++;
+                }
             }
             for (uint32_t i = 0u; i < env->expr_cap; ++i) {
-                if (cs.expr_keep[i] && env->expr_span[i].length > 0u) spans[si++] = env->expr_span[i];
+                if (cs.expr_keep[i] && env->expr_span[i].length > 0u) {
+                    spans[si].span = env->expr_span[i]; spans[si].old_id = i; spans[si].kind = SPAN_EXPR; si++;
+                }
             }
             for (uint32_t i = 0u; i < env->decl_count; ++i) {
-                if (cs.decl_keep[i] && env->decl_span[i].length > 0u) spans[si++] = env->decl_span[i];
+                if (cs.decl_keep[i] && env->decl_span[i].length > 0u) {
+                    spans[si].span = env->decl_span[i]; spans[si].old_id = i; spans[si].kind = SPAN_DECL; si++;
+                }
             }
 
             if (si > 1u) {
-                qsort(spans, si, sizeof(TarskiLineSpan), cmp_span_offset);
+                qsort(spans, si, sizeof(TaggedSpan), cmp_tagged_span);
+            }
+
+            /* Assign dense contiguous IDs in topological emit order (in: 1.., il: 1.., ie: 0..). */
+            uint32_t next_in = 1u;
+            uint32_t next_il = 1u;
+            uint32_t next_ie = 0u;
+            for (size_t i = 0u; i < si; ++i) {
+                if (spans[i].kind == SPAN_NAME)       name_remap[spans[i].old_id] = next_in++;
+                else if (spans[i].kind == SPAN_LEVEL) level_remap[spans[i].old_id] = next_il++;
+                else if (spans[i].kind == SPAN_EXPR)  expr_remap[spans[i].old_id] = next_ie++;
             }
 
             FILE *fp = fopen(out_path, "wb");
@@ -306,14 +511,28 @@ bool tarski_cone_slice_write(
                 uint64_t bytes = 0u;
                 uint64_t last_off = UINT64_MAX;
                 for (size_t i = 0u; i < si; ++i) {
-                    if (spans[i].offset == last_off) continue;
-                    last_off = spans[i].offset;
-                    if (fwrite(env->buf + spans[i].offset, 1u, (size_t)spans[i].length, fp) != (size_t)spans[i].length ||
-                        fputc('\n', fp) == EOF) {
-                        ok = false;
-                        break;
+                    if (spans[i].span.offset == last_off) continue;
+                    last_off = spans[i].span.offset;
+                    if (spans[i].kind == SPAN_META) {
+                        if (fwrite(env->buf + spans[i].span.offset, 1u, (size_t)spans[i].span.length, fp) != (size_t)spans[i].span.length ||
+                            fputc('\n', fp) == EOF) {
+                            ok = false;
+                            break;
+                        }
+                        bytes += (uint64_t)spans[i].span.length + 1u;
+                    } else {
+                        if (!write_remapped_line(
+                                fp,
+                                env->buf + spans[i].span.offset,
+                                (size_t)spans[i].span.length,
+                                name_remap, nc,
+                                level_remap, lc,
+                                expr_remap, ec,
+                                &bytes)) {
+                            ok = false;
+                            break;
+                        }
                     }
-                    bytes += (uint64_t)spans[i].length + 1u;
                 }
                 if (fclose(fp) != 0) ok = false;
                 if (ok && out_stats) {
@@ -328,6 +547,9 @@ bool tarski_cone_slice_write(
     }
 
     free(spans);
+    free(name_remap);
+    free(level_remap);
+    free(expr_remap);
     free(cs.decl_keep);
     free(cs.expr_keep);
     free(cs.name_keep);
