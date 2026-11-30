@@ -329,10 +329,8 @@ static bool write_nanoda_config(const char *cfg_path, const char *export_path) {
     return ok;
 }
 
-void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *out) {
-    if (!cfg || !out) {
-        return;
-    }
+void tarski_gauntlet_prepare_export(const TarskiGauntletConfig *cfg, TarskiGauntletReport *out) {
+    if (!cfg || !out) return;
     memset(out, 0, sizeof(*out));
     uint32_t timeout = (cfg->timeout_ms == 0u) ? 120000u : cfg->timeout_ms;
 
@@ -345,7 +343,6 @@ void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *
 
     bool has_lake = tarski_tool_available("lake");
 
-    /* 1. lake build */
     if (cfg->skip_lake_build) {
         out->lake_build_ok = true;
     } else if (has_lake) {
@@ -359,7 +356,6 @@ void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *
         }
     }
 
-    /* 2. lake env lean4export <Module> -> export_ndjson_path */
     if (cfg->skip_export) {
         out->export_ok = (cfg->export_ndjson_path != NULL && access(cfg->export_ndjson_path, R_OK) == 0);
     } else if (cfg->export_ndjson_path && has_lake && tarski_tool_available("lean4export")) {
@@ -373,20 +369,35 @@ void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *
         }
     }
 
-    /* 3. Hash the exported NDJSON artifact with SHA-256 */
-    bool has_export = (cfg->export_ndjson_path != NULL && access(cfg->export_ndjson_path, R_OK) == 0);
-    if (has_export) {
+    if (cfg->export_ndjson_path && access(cfg->export_ndjson_path, R_OK) == 0) {
         uint8_t digest[TARSKI_SHA256_DIGEST_SIZE];
         if (tarski_sha256_file(cfg->export_ndjson_path, digest)) {
             tarski_sha256_to_hex(digest, out->export_sha256);
             out->export_hashed = true;
         }
     }
+}
 
-    /* 4. Multi-Kernel Verification Gauntlet */
+void tarski_gauntlet_run_kernels(const TarskiGauntletConfig *cfg, TarskiGauntletReport *out) {
+    if (!cfg || !out) return;
+    uint32_t timeout = (cfg->timeout_ms == 0u) ? 120000u : cfg->timeout_ms;
+
+    char inferred_mod[256];
+    const char *mod = cfg->module_name;
+    if (!mod || mod[0] == '\0') {
+        infer_module_name(cfg->target_theorem, inferred_mod, sizeof(inferred_mod));
+        mod = inferred_mod;
+    }
+
+    bool has_lake = tarski_tool_available("lake");
+    const char *kernel_ndjson = (cfg->cone_ndjson_path && access(cfg->cone_ndjson_path, R_OK) == 0)
+        ? cfg->cone_ndjson_path
+        : cfg->export_ndjson_path;
+    bool has_export = (kernel_ndjson != NULL && access(kernel_ndjson, R_OK) == 0);
+
     char abs_export_buf[4096];
-    const char *resolved_export = cfg->export_ndjson_path;
-    if (has_export && realpath(cfg->export_ndjson_path, abs_export_buf) != NULL) {
+    const char *resolved_export = kernel_ndjson;
+    if (has_export && realpath(kernel_ndjson, abs_export_buf) != NULL) {
         resolved_export = abs_export_buf;
     }
 
@@ -421,4 +432,9 @@ void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *
     if (nanoda_cfg_ready) {
         (void)unlink(nanoda_cfg_path);
     }
+}
+
+void tarski_gauntlet_run(const TarskiGauntletConfig *cfg, TarskiGauntletReport *out) {
+    tarski_gauntlet_prepare_export(cfg, out);
+    tarski_gauntlet_run_kernels(cfg, out);
 }

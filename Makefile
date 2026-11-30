@@ -11,6 +11,7 @@ CORE_SRCS      := core/arena.c core/intern.c core/sha256.c core/ed25519.c
 NDJSON_SRCS    := decompiler/ndjson_stream.c
 ENV_SRCS       := $(CORE_SRCS) decompiler/env_loader.c
 DAG_SRCS       := $(ENV_SRCS) $(NDJSON_SRCS) decompiler/dag.c
+CONE_SRCS      := $(DAG_SRCS) decompiler/cone_slice.c
 SIG_SRCS       := $(DAG_SRCS) decompiler/sig_extract.c
 LADDER_SRCS    := $(SIG_SRCS) decompiler/ladder.c
 EXPLAIN_SRCS   := decompiler/explain.c
@@ -18,7 +19,7 @@ GAUNTLET_SRCS  := core/sha256.c gauntlet/runner.c
 REGISTRY_SRCS  := $(DAG_SRCS) registry/spec_registry.c
 PREFLIGHT_SRCS := preflight/fuzzer.c
 LEDGER_SRCS    := $(REGISTRY_SRCS) decompiler/sig_extract.c decompiler/ladder.c decompiler/explain.c gauntlet/runner.c ledger/receipt.c ledger/html_report.c
-ALL_SRCS       := $(LEDGER_SRCS) $(PREFLIGHT_SRCS) main.c
+ALL_SRCS       := $(LEDGER_SRCS) decompiler/cone_slice.c $(PREFLIGHT_SRCS) main.c
 
 .PHONY: all debug asan release clean
 
@@ -31,6 +32,7 @@ debug: $(BUILD_DIR)
 	$(CC) $(CFLAGS_DEBUG) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_DEBUG) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_DEBUG) $(SIG_SRCS) tests/test_env_loader.c -o $(BUILD_DIR)/test_env_loader
+	$(CC) $(CFLAGS_DEBUG) $(CONE_SRCS) tests/test_cone_slice.c -o $(BUILD_DIR)/test_cone_slice
 	$(CC) $(CFLAGS_DEBUG) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_DEBUG) $(SIG_SRCS) tests/test_sig.c -o $(BUILD_DIR)/test_sig
 	$(CC) $(CFLAGS_DEBUG) $(LADDER_SRCS) tests/test_ladder.c -o $(BUILD_DIR)/test_ladder
@@ -43,6 +45,7 @@ debug: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_env_loader
+	./$(BUILD_DIR)/test_cone_slice
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_sig
 	./$(BUILD_DIR)/test_ladder
@@ -56,6 +59,7 @@ asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_ASAN) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_ASAN) $(SIG_SRCS) tests/test_env_loader.c -o $(BUILD_DIR)/test_env_loader
+	$(CC) $(CFLAGS_ASAN) $(CONE_SRCS) tests/test_cone_slice.c -o $(BUILD_DIR)/test_cone_slice
 	$(CC) $(CFLAGS_ASAN) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_ASAN) $(SIG_SRCS) tests/test_sig.c -o $(BUILD_DIR)/test_sig
 	$(CC) $(CFLAGS_ASAN) $(LADDER_SRCS) tests/test_ladder.c -o $(BUILD_DIR)/test_ladder
@@ -68,6 +72,7 @@ asan: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_env_loader
+	./$(BUILD_DIR)/test_cone_slice
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_sig
 	./$(BUILD_DIR)/test_ladder
@@ -81,6 +86,7 @@ release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_TEST_RELEASE) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_TEST_RELEASE) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_TEST_RELEASE) $(SIG_SRCS) tests/test_env_loader.c -o $(BUILD_DIR)/test_env_loader
+	$(CC) $(CFLAGS_TEST_RELEASE) $(CONE_SRCS) tests/test_cone_slice.c -o $(BUILD_DIR)/test_cone_slice
 	$(CC) $(CFLAGS_TEST_RELEASE) $(DAG_SRCS) tests/test_dag.c -o $(BUILD_DIR)/test_dag
 	$(CC) $(CFLAGS_TEST_RELEASE) $(SIG_SRCS) tests/test_sig.c -o $(BUILD_DIR)/test_sig
 	$(CC) $(CFLAGS_TEST_RELEASE) $(LADDER_SRCS) tests/test_ladder.c -o $(BUILD_DIR)/test_ladder
@@ -93,6 +99,7 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
 	./$(BUILD_DIR)/test_env_loader
+	./$(BUILD_DIR)/test_cone_slice
 	./$(BUILD_DIR)/test_dag
 	./$(BUILD_DIR)/test_sig
 	./$(BUILD_DIR)/test_ladder

@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "core/ed25519.h"
+#include "decompiler/cone_slice.h"
 #include "decompiler/dag.h"
 #include "decompiler/env_loader.h"
 #include "decompiler/explain.h"
@@ -475,10 +476,11 @@ int main(int argc, char **argv) {
     gcfg.skip_export = skip_build;
     gcfg.timeout_ms = timeout_ms;
 
+    /* Phase A: Build + export + SHA-256 */
     TarskiGauntletReport gauntlet;
-    tarski_gauntlet_run(&gcfg, &gauntlet);
+    tarski_gauntlet_prepare_export(&gcfg, &gauntlet);
 
-    /* Fused single-pass C17 decompiler pipeline */
+    /* Phase B: Fused single-pass C17 decompiler + target-cone NDJSON slicing */
     uint64_t t_c17_start = now_ms();
     TarskiEnv env;
     if (!tarski_env_load_file(&env, export_path)) {
@@ -540,7 +542,26 @@ int main(int argc, char **argv) {
             return 1;
         }
     }
+
+    char cone_path[256] = {0};
+    TarskiConeStats cone_stats;
+    memset(&cone_stats, 0, sizeof(cone_stats));
+    bool has_cone = false;
+    uint64_t t_cone_start = now_ms();
+    if (audit.target_found) {
+        snprintf(cone_path, sizeof(cone_path), "/tmp/tarski_cone_%ld.ndjson", (long)getpid());
+        has_cone = tarski_cone_slice_write(&env, audit.target_node, cone_path, &cone_stats);
+    }
+    uint64_t t_cone_ms = now_ms() - t_cone_start;
     tarski_env_destroy(&env);
+    uint64_t t_c17_total_ms = now_ms() - t_c17_start;
+
+    /* Phase C: Run multi-kernel gauntlet (con-ron & nanoda verify the compact target cone) */
+    gcfg.cone_ndjson_path = has_cone ? cone_path : NULL;
+    tarski_gauntlet_run_kernels(&gcfg, &gauntlet);
+    if (has_cone) {
+        (void)unlink(cone_path);
+    }
 
     TarskiLadder ladder;
     if (!tarski_ladder_build(&dag, &audit, &ladder)) {
@@ -593,7 +614,6 @@ int main(int argc, char **argv) {
         tarski_spec_registry_destroy(&spec_reg);
         return 1;
     }
-    uint64_t t_c17_total_ms = now_ms() - t_c17_start;
 
     TarskiVerdict verdict = tarski_compute_verdict(&gauntlet, &audit, &spec_check);
     const char *target_sig = audit.target_found ? tarski_sig_get(&sigs, audit.target_node) : NULL;
@@ -609,11 +629,18 @@ int main(int argc, char **argv) {
     printf("  %-18s: %s\n", "Type AST SHA-256", spec_check.actual_type_sha256[0] ? spec_check.actual_type_sha256 : "(none)");
     printf("  %-18s: %s\n", "Spec AST SHA-256", spec_check.actual_spec_sha256[0] ? spec_check.actual_spec_sha256 : "(none)");
     printf("  %-18s: %s\n", "Ed25519 Signed", has_key ? "YES (Ed25519-SHA256)" : "NO (run `tarski keygen`)");
-    printf("  %-18s: %llu ms (mmap+parse: %llu ms, dag+sig+emit: %llu ms)\n",
+    printf("  %-18s: %llu ms (mmap+parse: %llu ms, cone: %llu ms)\n",
            "C17 Core Time",
            (unsigned long long)t_c17_total_ms,
            (unsigned long long)t_load_ms,
-           (unsigned long long)(t_c17_total_ms >= t_load_ms ? t_c17_total_ms - t_load_ms : 0u));
+           (unsigned long long)t_cone_ms);
+    if (has_cone) {
+        printf("  %-18s: %u decls, %u exprs (%.2f MB)\n",
+               "Target Cone",
+               cone_stats.decls_kept,
+               cone_stats.exprs_kept,
+               (double)cone_stats.bytes_written / (1024.0 * 1024.0));
+    }
     printf("  %-18s: %u passed / %u failed / %u skipped\n",
            "Kernels", gauntlet.kernels_passed, gauntlet.kernels_failed, gauntlet.kernels_skipped);
     for (uint32_t i = 0u; i < gauntlet.kernel_count; ++i) {
