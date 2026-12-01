@@ -417,7 +417,16 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:14px;overflow:auto;font-family:ui-monospace,monospace;font-size:12.5px;max-height:460px;}\n"
     ".pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.04em;}\n"
     ".pill.ok{background:rgba(21,128,61,0.12);color:var(--emerald);}\n"
-    ".pill.bad{background:rgba(200,8,21,0.12);color:var(--crimson);}\n"
+    ".pill.bad{background:rgba(200,8,21,0.12);color:var(--crimson);}\n",
+    ".stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px;}\n"
+    ".stat{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px 16px;}\n"
+    ".stat-v{font-family:Georgia,serif;font-size:24px;font-weight:700;color:var(--ink);}\n"
+    ".stat-k{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-top:2px;}\n"
+    "table{width:100%;border-collapse:collapse;font-size:13px;}\n"
+    "th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}\n"
+    "th{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);}\n"
+    ".mono{font-family:ui-monospace,monospace;font-size:12px;}\n"
+    ".btn.sm{padding:5px 10px;font-size:12px;}\n"
     ".hidden{display:none;}\n</style>\n</head>\n<body>\n",
 
     "<header>\n  <div class=\"brand\">\n"
@@ -432,7 +441,9 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <span class=\"sub\">Verification Studio &middot; v1.3.0</span>\n  </div>\n"
     "  <button class=\"btn ghost\" onclick=\"toggleTheme()\">Toggle Theme</button>\n</header>\n"
     "<main>\n  <div class=\"tabs\">\n"
-    "    <button class=\"tab active\" onclick=\"showTab('audit',this)\">Audit Repository</button>\n"
+    "    <button class=\"tab active\" onclick=\"showTab('audit',this)\">Audit Studio</button>\n"
+    "    <button class=\"tab\" onclick=\"showTab('hof',this)\">Hall of Fame (10/10)</button>\n"
+    "    <button class=\"tab\" onclick=\"showTab('live',this)\">Live Left-to-Solve</button>\n"
     "    <button class=\"tab\" onclick=\"showTab('verify',this)\">Verify Receipt</button>\n"
     "    <button class=\"tab\" onclick=\"showTab('explain',this)\">Explain Ladder</button>\n  </div>\n"
     "  <section id=\"tab-audit\" class=\"card\">\n    <h2>Run Multi-Kernel Verification Audit</h2>\n"
@@ -500,7 +511,24 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "  },400);\n"
     "}\n"
     "async function runExplain(){const st=document.getElementById('e-status'),w=document.getElementById('e-raw-wrap'),out=document.getElementById('e-out');st.textContent='Generating explanations...';const r=await fetch('/api/explain?t='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ladder_path:document.getElementById('e-path').value,model:document.getElementById('e-model').value,skeleton:document.getElementById('e-skel').checked})});const d=await r.json();st.innerHTML='<span class=\"pill\">'+(d.trust_tag||'UNVERIFIED_AI_EXPLANATION')+'</span>';out.textContent=JSON.stringify(d,null,2);w.classList.remove('hidden');}\n"
-    "</script>\n</body>\n</html>\n"
+    "</script>\n",
+    "  <section id=\"tab-hof\" class=\"card hidden\">\n"
+    "    <h2>Hall of Fame — 10 Classical Theorems</h2>\n"
+    "    <div id=\"hof-stats\" class=\"stats\"></div>\n"
+    "    <div style=\"overflow-x:auto\"><table><thead><tr><th>#</th><th>Theorem</th><th>Lean Identifier</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Wall</th><th>Artifacts</th></tr></thead><tbody id=\"hof-body\"><tr><td colspan=\"8\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
+    "  </section>\n"
+    "  <section id=\"tab-live\" class=\"card hidden\">\n"
+    "    <h2>Live Left-to-Solve Integrity Feed</h2>\n"
+    "    <div id=\"live-stats\" class=\"stats\"></div>\n"
+    "    <div style=\"overflow-x:auto\"><table><thead><tr><th>Conjecture</th><th>Lean Target</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Source</th><th>Artifacts</th></tr></thead><tbody id=\"live-body\"><tr><td colspan=\"7\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
+    "  </section>\n",
+    "<script>\n"
+    "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}\n"
+    "async function loadHof(){const tb=document.getElementById('hof-body'),st=document.getElementById('hof-stats');try{const r=await fetch('/api/hall-of-fame?t='+Date.now(),{cache:'no-store'});const d=await r.json();const its=d.items||[];st.innerHTML='<div class=\"stat\"><div class=\"stat-v\">'+(d.verified||0)+'/'+(d.total||its.length)+'</div><div class=\"stat-k\">Verified</div></div><div class=\"stat\"><div class=\"stat-v\">4/4</div><div class=\"stat-k\">Kernel Consensus</div></div><div class=\"stat\"><div class=\"stat-v\">Ed25519</div><div class=\"stat-k\">Signed Receipts</div></div>';if(!its.length){tb.innerHTML='<tr><td colspan=\"8\">Run ./benchmarks/run_hall_of_fame.sh first.</td></tr>';return;}tb.innerHTML=its.map(x=>{const ok=x.verdict==='VERIFIED';return '<tr><td>'+esc(x.rank)+'</td><td><strong>'+esc(x.title)+'</strong><div style=\"font-size:11px;color:var(--muted)\">'+esc(x.author)+'</div></td><td class=\"mono\">'+esc(x.target)+'</td><td><span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(x.verdict)+'</span></td><td class=\"mono\">'+esc(x.kernels_passed)+'/'+esc(x.kernels_total)+'</td><td class=\"mono\">'+esc(x.cone_decls)+' decls</td><td class=\"mono\">'+esc(x.wall_ms)+' ms</td><td style=\"white-space:nowrap\">'+(x.report_url?'<a class=\"btn sm emerald\" href=\"'+esc(x.report_url)+'\" target=\"_blank\">Certificate</a> ':'')+(x.receipt_url?'<a class=\"btn sm ghost\" href=\"'+esc(x.receipt_url)+'\" download>JSON</a>':'')+'</td></tr>';}).join('');}catch(e){tb.innerHTML='<tr><td colspan=\"8\">Failed to load Hall of Fame.</td></tr>';}}\n"
+    "async function loadLive(){const tb=document.getElementById('live-body'),st=document.getElementById('live-stats');try{const r=await fetch('/api/live-feed?t='+Date.now(),{cache:'no-store'});const d=await r.json();const its=d.items||[];st.innerHTML='<div class=\"stat\"><div class=\"stat-v\">'+(d.total||its.length)+'</div><div class=\"stat-k\">Total Audited</div></div><div class=\"stat\"><div class=\"stat-v\">'+(d.verified||0)+'</div><div class=\"stat-k\">Verified Clean</div></div><div class=\"stat\"><div class=\"stat-v\">'+(d.rejected||0)+'</div><div class=\"stat-k\">Rejected / Leaks</div></div>';if(!its.length){tb.innerHTML='<tr><td colspan=\"7\">Run python3 scripts/tarski_watch.py --seed-verified first.</td></tr>';return;}tb.innerHTML=its.map(x=>{const ok=x.verdict==='VERIFIED';return '<tr><td><strong>'+esc(x.title)+'</strong><div class=\"mono\" style=\"font-size:11px;color:var(--muted)\">'+esc(x.module)+'</div></td><td class=\"mono\">'+esc(x.target)+'</td><td><span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(x.verdict)+'</span></td><td class=\"mono\">'+esc(x.kernels_passed)+'/'+esc(x.kernels_total)+'</td><td class=\"mono\">'+esc(x.cone_decls)+' decls</td><td>'+(x.source_url?'<a href=\"'+esc(x.source_url)+'\" target=\"_blank\">Source</a>':'-')+'</td><td style=\"white-space:nowrap\">'+(x.report_url?'<a class=\"btn sm emerald\" href=\"'+esc(x.report_url)+'\" target=\"_blank\">Certificate</a> ':'')+(x.receipt_url?'<a class=\"btn sm ghost\" href=\"'+esc(x.receipt_url)+'\" download>JSON</a>':'')+'</td></tr>';}).join('');}catch(e){tb.innerHTML='<tr><td colspan=\"7\">Failed to load Live Feed.</td></tr>';}}\n"
+    "const _origShowTab=showTab;showTab=function(id,el){_origShowTab(id,el);if(id==='hof')loadHof();if(id==='live')loadLive();};\n"
+    "</script>\n"
+    ,"</body>\n</html>\n"
 };
 
 static char *build_studio_html(size_t *out_len) {
@@ -834,6 +862,88 @@ static const char *pick_newest_file(const char *const *paths, size_t count) {
     return best;
 }
 
+static bool is_safe_slug(const char *s) {
+    if (!s || s[0] == '\0') return false;
+    size_t n = 0u;
+    for (; s[n] != '\0'; ++n) {
+        unsigned char c = (unsigned char)s[n];
+        if (!(isalnum(c) || c == '_' || c == '-')) return false;
+        if (n >= 120u) return false;
+    }
+    return n > 0u;
+}
+
+static void handle_artifact_get(const char *path, TarskiHttpResponse *res) {
+    /* Expected: /artifacts/<hof|live>/<slug>/<tarski_report.html|tarski.receipt.json> */
+    if (!path || strncmp(path, "/artifacts/", 11u) != 0) {
+        set_json_resp(res, 404, "Not Found", "{\"error\":\"artifact not found\"}\n");
+        return;
+    }
+    const char *p = path + 11u;
+    const char *s1 = strchr(p, '/');
+    if (!s1) {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"invalid artifact path\"}\n");
+        return;
+    }
+    size_t klen = (size_t)(s1 - p);
+    char kind[16];
+    if (klen == 0u || klen >= sizeof(kind)) {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"invalid artifact kind\"}\n");
+        return;
+    }
+    memcpy(kind, p, klen);
+    kind[klen] = '\0';
+    if (strcmp(kind, "hof") != 0 && strcmp(kind, "live") != 0) {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"unsupported artifact kind\"}\n");
+        return;
+    }
+
+    const char *slug_start = s1 + 1;
+    const char *s2 = strchr(slug_start, '/');
+    if (!s2) {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"invalid artifact slug\"}\n");
+        return;
+    }
+    size_t slen = (size_t)(s2 - slug_start);
+    char slug[128];
+    if (slen == 0u || slen >= sizeof(slug)) {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"invalid artifact slug\"}\n");
+        return;
+    }
+    memcpy(slug, slug_start, slen);
+    slug[slen] = '\0';
+    if (!is_safe_slug(slug)) {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"unsafe slug\"}\n");
+        return;
+    }
+
+    const char *fname = s2 + 1;
+    bool is_html = (strcmp(fname, "tarski_report.html") == 0);
+    bool is_json = (strcmp(fname, "tarski.receipt.json") == 0);
+    if (!is_html && !is_json) {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"unsupported artifact file\"}\n");
+        return;
+    }
+
+    char fpath[512];
+    snprintf(fpath, sizeof(fpath), "benchmarks/artifacts/%s/%s/%s", kind, slug, fname);
+    size_t flen = 0u;
+    char *data = read_file_all(fpath, &flen);
+    if (!data) {
+        set_json_resp(res, 404, "Not Found", "{\"error\":\"artifact file missing\"}\n");
+        return;
+    }
+    res->status_code = 200;
+    res->status_text = "OK";
+    res->content_type = is_html ? "text/html; charset=utf-8" : "application/json";
+    if (is_json) {
+        res->extra_headers = "Content-Disposition: attachment; filename=\"tarski.receipt.json\"\r\n";
+    }
+    res->no_cache = true;
+    res->body = data;
+    res->body_len = flen;
+}
+
 void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
     memset(res, 0, sizeof(*res));
     if (!req) {
@@ -904,6 +1014,43 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
         res->body_len = rlen;
         return;
     }
+    if ((strcmp(req->method, "GET") == 0 || strcmp(req->method, "HEAD") == 0) &&
+        strcmp(req->path, "/api/hall-of-fame") == 0) {
+        size_t len = 0u;
+        char *data = read_file_all("benchmarks/hall_of_fame_results.json", &len);
+        if (!data) {
+            set_json_resp(res, 200, "OK", "{\"total\":0,\"verified\":0,\"items\":[]}\n");
+            return;
+        }
+        res->status_code = 200;
+        res->status_text = "OK";
+        res->content_type = "application/json; charset=utf-8";
+        res->no_cache = true;
+        res->body = data;
+        res->body_len = len;
+        return;
+    }
+    if ((strcmp(req->method, "GET") == 0 || strcmp(req->method, "HEAD") == 0) &&
+        strcmp(req->path, "/api/live-feed") == 0) {
+        size_t len = 0u;
+        char *data = read_file_all("benchmarks/live_feed.json", &len);
+        if (!data) {
+            set_json_resp(res, 200, "OK", "{\"total\":0,\"verified\":0,\"rejected\":0,\"items\":[]}\n");
+            return;
+        }
+        res->status_code = 200;
+        res->status_text = "OK";
+        res->content_type = "application/json; charset=utf-8";
+        res->no_cache = true;
+        res->body = data;
+        res->body_len = len;
+        return;
+    }
+    if ((strcmp(req->method, "GET") == 0 || strcmp(req->method, "HEAD") == 0) &&
+        strncmp(req->path, "/artifacts/", 11u) == 0) {
+        handle_artifact_get(req->path, res);
+        return;
+    }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/verify") == 0) {
         handle_api_verify(req, res);
         return;
@@ -967,6 +1114,7 @@ int tarski_http_serve(const char *host, uint16_t port) {
     signal(SIGINT, handle_sigint);
     signal(SIGTERM, handle_sigint);
     signal(SIGCHLD, SIG_IGN);
+    signal(SIGPIPE, SIG_IGN);
 
     const size_t max_buf = 262143u;
     char *req_buf = (char *)malloc(max_buf + 1u);

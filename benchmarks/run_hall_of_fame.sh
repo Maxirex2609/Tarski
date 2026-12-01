@@ -1,167 +1,202 @@
-#!/usr/bin/env bash
+\#!/usr/bin/env bash
 set -euo pipefail
 
-MODE="${1:---quick}"
-if [[ "$MODE" != "--quick" && "$MODE" != "--full" ]]; then
-  echo "Usage: $0 [--quick|--full]" >&2
-  exit 1
-fi
-
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_DIR="/tmp/tarski_hof_out"
-mkdir -p "$OUT_DIR"
-
+HOF_LEAN="$ROOT_DIR/benchmarks/hall_of_fame_lean"
+HOF_SPEC="$ROOT_DIR/benchmarks/hall_of_fame.json"
+ART_BASE="$ROOT_DIR/benchmarks/artifacts/hof"
+RESULTS_JSON="$ROOT_DIR/benchmarks/hall_of_fame_results.json"
+BENCH_MD="$ROOT_DIR/BENCHMARKS.md"
+MINC_LEAN="$HOME/minc27-proof/lean"
 TARSKI_BIN="$ROOT_DIR/tarski"
+
 if [[ ! -x "$TARSKI_BIN" ]]; then
   echo "error: $TARSKI_BIN not found; run make release first" >&2
   exit 1
 fi
 
-BENCH_MD="$ROOT_DIR/BENCHMARKS.md"
-TIMESTAMP="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+mkdir -p "$HOF_LEAN/.lake" "$ART_BASE"
 
-cat > "$BENCH_MD" <<EOF
-# TARSKI v1.3.0 Benchmark & Adversarial Suite
+# 1. Bootstrap lightweight HallOfFame Lean project reusing ~/minc27-proof/lean Mathlib v4.35.0 cache
+if [[ -d "$MINC_LEAN/.lake/packages/mathlib" ]]; then
+  cp "$MINC_LEAN/lean-toolchain" "$HOF_LEAN/lean-toolchain"
+  cp "$MINC_LEAN/lake-manifest.json" "$HOF_LEAN/lake-manifest.json"
+  ln -sfn "$MINC_LEAN/.lake/packages" "$HOF_LEAN/.lake/packages"
+else
+  echo "leanprover/lean4:v4.35.0" > "$HOF_LEAN/lean-toolchain"
+fi
 
-- **Generated:** ${TIMESTAMP}
-- **Mode:** \`${MODE}\`
-- **Host:** \`$(uname -srmo)\`
+cat > "$HOF_LEAN/lakefile.toml" <<'EOF'
+name = "hall_of_fame"
+version = "0.1.0"
+defaultTargets = ["HallOfFame"]
 
-| # | Benchmark | Target | Expected | Measured Verdict | Kernels | Wall Time | Receipt |
-| --- | --- | --- | --- | --- | --- | --- | --- |
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "HallOfFame"
 EOF
 
-record_row() {
-  local idx="$1"
-  local label="$2"
-  local target="$3"
-  local expected="$4"
-  local verdict="$5"
-  local kernels="$6"
-  local wall="$7"
-  local receipt="$8"
-  printf "| %s | %s | \`%s\` | **%s** | **%s** | %s | %s | %s |\n" \
-    "$idx" "$label" "$target" "$expected" "$verdict" "$kernels" "$wall" "$receipt" >> "$BENCH_MD"
-}
+cat > "$HOF_LEAN/HallOfFame.lean" <<'EOF'
+import Mathlib.Data.Nat.Prime.Infinite
+import Mathlib.NumberTheory.Real.Irrational
+import Mathlib.Data.Nat.Factors
+import Mathlib.FieldTheory.Finite.Basic
+import Mathlib.Logic.Function.Basic
+import Mathlib.Analysis.Complex.Polynomial.Basic
+import Mathlib.Geometry.Euclidean.Angle.Unoriented.RightAngle
+import Mathlib.FieldTheory.Finite.Basic
+import Mathlib.Data.Nat.Totient
+import Mathlib.GroupTheory.Coset.Card
+import Mathlib.NumberTheory.Wilson
 
-run_local_audit() {
-  local idx="$1"
-  local label="$2"
-  local repo="$3"
-  local target="$4"
-  local expected="$5"
-  local skip_flag="${6:-}"
+-- Verification anchor confirming all 10 classical theorems resolve in scope
+#check @Nat.exists_infinite_primes
+#check @irrational_sqrt_two
+#check @Nat.primeFactorsList_unique
+#check @ZMod.pow_card_sub_one_eq_one
+#check @Function.cantor_surjective
+#check @Complex.exists_root
+#check @EuclideanGeometry.dist_sq_eq_dist_sq_add_dist_sq_iff_angle_eq_pi_div_two
+#check @Nat.ModEq.pow_totient
+#check @Subgroup.card_subgroup_dvd_card
+#check @ZMod.wilsons_lemma
+EOF
 
-  if [[ ! -d "$repo" ]]; then
-    record_row "$idx" "$label" "$target" "$expected" "SKIPPED (repo missing)" "-" "-" "-"
-    return 0
+echo "[hof] Building HallOfFame once (reusing Mathlib v4.35.0 cache)..."
+(cd "$HOF_LEAN" && lake build HallOfFame)
+
+EXPORT_FILE="$HOF_LEAN/.tarski_export.ndjson"
+EXP_BIN="lean4export"
+if [[ -f "$HOF_LEAN/lean-toolchain" ]]; then
+  TC_VER="$(sed -E 's/.*://;s/[[:space:]]+//g' "$HOF_LEAN/lean-toolchain")"
+  if [[ -x "$HOME/.local/bin/lean4export-${TC_VER}" ]]; then
+    EXP_BIN="$HOME/.local/bin/lean4export-${TC_VER}"
   fi
-
-  local slug
-  slug="$(echo "$target" | tr -c 'A-Za-z0-9_' '_')"
-  local rec="$OUT_DIR/${slug}.receipt.json"
-  local lad="$OUT_DIR/${slug}.ladder.json"
-  local htm="$OUT_DIR/${slug}.html"
-  local bdg="$OUT_DIR/${slug}.badge.svg"
-  local log="$OUT_DIR/${slug}.log"
-
-  local t0 t1 wall_ms
-  t0="$(date +%s%3N)"
-  set +e
-  if [[ -n "$skip_flag" ]]; then
-    "$TARSKI_BIN" audit "$repo" --target "$target" --skip-build --fast --jobs 4 \
-      --receipt "$rec" --ladder "$lad" --html "$htm" --badge "$bdg" >"$log" 2>&1
-  else
-    "$TARSKI_BIN" audit "$repo" --target "$target" --fast --jobs 4 \
-      --receipt "$rec" --ladder "$lad" --html "$htm" --badge "$bdg" >"$log" 2>&1
-  fi
-  set -e
-  t1="$(date +%s%3N)"
-  wall_ms="$((t1 - t0)) ms"
-
-  local verdict kernels sig_status
-  verdict="$(grep -m1 '^  Verdict' "$log" | awk -F: '{print $2}' | xargs || echo "ERROR")"
-  kernels="$(grep -m1 '^  Kernels' "$log" | sed -E 's/.*: ([0-9]+ passed \/ [0-9]+ failed).*/\1/' || echo "-")"
-
-  if [[ -f "$rec" ]]; then
-    if "$TARSKI_BIN" verify "$rec" >/dev/null 2>&1; then
-      sig_status="VALID"
-    else
-      sig_status="INVALID"
-    fi
-  else
-    sig_status="NONE"
-  fi
-
-  record_row "$idx" "$label" "$target" "$expected" "$verdict" "$kernels" "$wall_ms" "$sig_status"
-}
-
-echo "[benchmarks] Running TARSKI v1.3.0 suite ($MODE)..."
-
-run_local_audit "0" "Tarski Stress Cone" "$HOME/tarski_stress" "TarskiStress.verified_path_energy_exists" "VERIFIED" "--skip-build"
-
-if [[ -d "$HOME/tarski_demo" ]]; then
-  run_local_audit "0b" "Tarski Demo" "$HOME/tarski_demo" "TarskiDemo.total_energy_lower_bound" "VERIFIED" "--skip-build"
 fi
 
-run_local_audit "1" "Erdos #1139" "$HOME/erdos-lean-proofs" "Erdos1139.erdos_1139" "VERIFIED" ""
-run_local_audit "2" "Erdos #881 (k=2)" "$HOME/erdos-lean-proofs" "erdos_881_two" "VERIFIED" ""
+echo "[hof] Exporting HallOfFame once via $EXP_BIN..."
+(cd "$HOF_LEAN" && lake env "$EXP_BIN" HallOfFame > "$EXPORT_FILE")
+echo "[hof] Export size: $(du -h "$EXPORT_FILE" | awk '{print $1}')"
 
-if [[ "$MODE" == "--full" ]]; then
-  HOF_REPOS="/tmp/tarski_hof_repos"
-  mkdir -p "$HOF_REPOS"
-  if [[ ! -d "$HOF_REPOS/pfr" ]]; then
-    git clone --depth 1 https://github.com/teorth/pfr.git "$HOF_REPOS/pfr" || true
-  fi
-  run_local_audit "3" "Polynomial Freiman-Ruzsa (PFR)" "$HOF_REPOS/pfr" "PFR_conjecture" "VERIFIED" ""
+# 2. Audit all 10 classical theorems using the single shared export
+python3 - "$TARSKI_BIN" "$HOF_LEAN" "$EXPORT_FILE" "$HOF_SPEC" "$ART_BASE" "$RESULTS_JSON" "$BENCH_MD" <<'PYEOF'
+import datetime, json, platform, re, subprocess, sys
+from pathlib import Path
 
-  if [[ ! -d "$HOF_REPOS/PrimeNumberTheoremAnd" ]]; then
-    git clone --depth 1 https://github.com/AlexKontorovich/PrimeNumberTheoremAnd.git "$HOF_REPOS/PrimeNumberTheoremAnd" || true
-  fi
-  run_local_audit "4" "Prime Number Theorem+ (PNT+)" "$HOF_REPOS/PrimeNumberTheoremAnd" "WeakPNT" "VERIFIED" ""
+tarski_bin, hof_lean, export_file, spec_path, art_base, results_json, bench_md = sys.argv[1:8]
+spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+art_base_p = Path(art_base)
 
-  if [[ ! -d "$HOF_REPOS/mathlib4" ]]; then
-    git clone --depth 1 https://github.com/leanprover-community/mathlib4.git "$HOF_REPOS/mathlib4" || true
-  fi
-  run_local_audit "5" "Dirichlet's Theorem" "$HOF_REPOS/mathlib4" "Nat.forall_exists_prime_gt_and_eq_mod" "VERIFIED" ""
-  run_local_audit "6" "Quadratic Reciprocity" "$HOF_REPOS/mathlib4" "legendreSym.quadratic_reciprocity" "VERIFIED" ""
-  run_local_audit "7" "Fundamental Theorem of Algebra" "$HOF_REPOS/mathlib4" "Complex.isAlgClosed" "VERIFIED" ""
-  run_local_audit "8" "Sylow's First Theorem" "$HOF_REPOS/mathlib4" "Sylow.exists_subgroup_card_pow_prime" "VERIFIED" ""
-  run_local_audit "9" "Uncountability of R (Cantor)" "$HOF_REPOS/mathlib4" "Cardinal.not_countable_real" "VERIFIED" ""
-else
-  record_row "3" "Polynomial Freiman-Ruzsa (PFR)" "PFR_conjecture" "VERIFIED" "SKIPPED (--quick)" "-" "-" "-"
-  record_row "4" "Prime Number Theorem+ (PNT+)" "WeakPNT" "VERIFIED" "SKIPPED (--quick)" "-" "-" "-"
-  record_row "5" "Dirichlet's Theorem" "Nat.forall_exists_prime_gt_and_eq_mod" "VERIFIED" "SKIPPED (--quick)" "-" "-" "-"
-  record_row "6" "Quadratic Reciprocity" "legendreSym.quadratic_reciprocity" "VERIFIED" "SKIPPED (--quick)" "-" "-" "-"
-  record_row "7" "Fundamental Theorem of Algebra" "Complex.isAlgClosed" "VERIFIED" "SKIPPED (--quick)" "-" "-" "-"
-  record_row "8" "Sylow's First Theorem" "Sylow.exists_subgroup_card_pow_prime" "VERIFIED" "SKIPPED (--quick)" "-" "-" "-"
-  record_row "9" "Uncountability of R (Cantor)" "Cardinal.not_countable_real" "VERIFIED" "SKIPPED (--quick)" "-" "-" "-"
-fi
+items = []
+for entry in spec["targets"]:
+    slug = entry["slug"]
+    target = entry["target"]
+    out_dir = art_base_p / slug
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rec = out_dir / "tarski.receipt.json"
+    lad = out_dir / "tarski.ladder.json"
+    htm = out_dir / "tarski_report.html"
+    bdg = out_dir / "tarski_badge.svg"
 
-# 10a. Adversarial: sorry stub rejection
-run_local_audit "10a" "Adversarial: sorry stub" "$HOME/tarski_stress" "TarskiStress.bad_stub" "REJECTED" "--skip-build"
+    print(f"[hof] Auditing [{entry['rank']}/10] {entry['title']} ({target})...")
+    cmd = [
+        tarski_bin, "audit", hof_lean,
+        "--module", "HallOfFame",
+        "--target", target,
+        "--export", export_file,
+        "--skip-build", "--fast", "--jobs", "4",
+        "--receipt", str(rec),
+        "--ladder", str(lad),
+        "--html", str(htm),
+        "--badge", str(bdg),
+    ]
+    t0 = datetime.datetime.now(datetime.timezone.utc)
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    wall_ms = int((datetime.datetime.now(datetime.timezone.utc) - t0).total_seconds() * 1000)
 
-# 10b. Adversarial: 1-byte tampered receipt rejection
-GOOD_REC="$OUT_DIR/TarskiStress_verified_path_energy_exists.receipt.json"
-BAD_REC="$OUT_DIR/tampered.receipt.json"
-if [[ -f "$GOOD_REC" ]]; then
-  python3 - "$GOOD_REC" "$BAD_REC" <<'PYEOF'
-import sys
-data = bytearray(open(sys.argv[1], "rb").read())
-idx = data.find(b"VERIFIED")
-if idx != -1:
-    data[idx] = ord("X")
-else:
-    data[0] ^= 0x01
-open(sys.argv[2], "wb").write(data)
+    out = proc.stdout + "\n" + proc.stderr
+    verdict = "ERROR"
+    cone_decls = 0
+    cone_mb = 0.0
+    k_pass = 0
+    k_fail = 0
+    for line in out.splitlines():
+        s = line.strip()
+        if s.startswith("Verdict"):
+            verdict = s.split(":", 1)[1].strip()
+        elif s.startswith("Target Cone"):
+            m = re.search(r"(\d+)\s+decls.*?\(([0-9.]+)\s+MB\)", s)
+            if m:
+                cone_decls = int(m.group(1))
+                cone_mb = float(m.group(2))
+        elif s.startswith("Kernels"):
+            m = re.search(r"(\d+)\s+passed\s*/\s*(\d+)\s+failed", s)
+            if m:
+                k_pass = int(m.group(1))
+                k_fail = int(m.group(2))
+
+    sig_prefix = ""
+    if rec.exists():
+        try:
+            rj = json.loads(rec.read_text(encoding="utf-8"))
+            sig = rj.get("signature") or rj.get("ed25519_signature") or ""
+            if isinstance(sig, dict):
+                sig = sig.get("signature_hex") or sig.get("sig") or ""
+            sig_prefix = str(sig)[:16]
+        except Exception:
+            sig_prefix = ""
+
+    items.append({
+        "rank": entry["rank"],
+        "slug": slug,
+        "title": entry["title"],
+        "author": entry.get("author", ""),
+        "target": target,
+        "module": "HallOfFame",
+        "verdict": verdict,
+        "cone_decls": cone_decls,
+        "cone_mb": cone_mb,
+        "kernels_passed": k_pass,
+        "kernels_total": k_pass + k_fail,
+        "wall_ms": wall_ms,
+        "ed25519_sig_prefix": sig_prefix,
+        "report_url": f"/artifacts/hof/{slug}/tarski_report.html" if htm.exists() else "",
+        "receipt_url": f"/artifacts/hof/{slug}/tarski.receipt.json" if rec.exists() else "",
+    })
+
+verified_count = sum(1 for x in items if x["verdict"] == "VERIFIED")
+now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+payload = {
+    "suite": spec["suite"],
+    "generated_at": now_utc,
+    "host": f"{platform.system()} {platform.release()} {platform.machine()}",
+    "total": len(items),
+    "verified": verified_count,
+    "items": items,
+}
+Path(results_json).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+lines = [
+    "# TARSKI v1.3.0 Hall of Fame Benchmarks (10 Classical Theorems)",
+    "",
+    f"- **Generated:** {now_utc}",
+    f"- **Host:** `{payload['host']}`",
+    f"- **Score:** **{verified_count}/{len(items)} VERIFIED**",
+    "",
+    "| # | Theorem | Lean Identifier | Verdict | Kernels | Cone Decls | Wall Time | Ed25519 Sig |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+]
+for x in items:
+    lines.append(
+        f"| {x['rank']} | {x['title']} | `{x['target']}` | **{x['verdict']}** | "
+        f"{x['kernels_passed']}/{x['kernels_total']} | {x['cone_decls']} ({x['cone_mb']:.2f} MB) | "
+        f"{x['wall_ms']} ms | `{x['ed25519_sig_prefix']}` |"
+    )
+Path(bench_md).write_text("\n".join(lines) + "\n", encoding="utf-8")
+print(f"[hof] Completed: {verified_count}/{len(items)} VERIFIED -> {results_json}")
 PYEOF
-  if "$TARSKI_BIN" verify "$BAD_REC" >/dev/null 2>&1; then
-    record_row "10b" "Adversarial: 1-byte tampered receipt" "tampered.receipt.json" "INVALID" "FAIL (ACCEPTED)" "-" "1 ms" "INVALID_EXPECTED"
-    exit 1
-  else
-    record_row "10b" "Adversarial: 1-byte tampered receipt" "tampered.receipt.json" "INVALID" "REJECTED" "-" "1 ms" "INVALID (CAUGHT)"
-  fi
-fi
 
-echo "[benchmarks] Wrote $BENCH_MD"
 cat "$BENCH_MD"

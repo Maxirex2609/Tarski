@@ -564,6 +564,38 @@ static bool write_nanoda_config(const char *cfg_path, const char *export_path) {
     return ok;
 }
 
+static void resolve_lean4export_bin(const char *repo_path, char *out, size_t cap) {
+    if (!out || cap == 0u) return;
+    snprintf(out, cap, "lean4export");
+    if (!repo_path || repo_path[0] == '\0') return;
+    char tc_path[1024];
+    snprintf(tc_path, sizeof(tc_path), "%s/lean-toolchain", repo_path);
+    FILE *f = fopen(tc_path, "rb");
+    if (!f) return;
+    char line[256] = {0};
+    if (fgets(line, (int)sizeof(line), f)) {
+        const char *colon = strchr(line, ':');
+        const char *ver = colon ? (colon + 1) : line;
+        char clean[128];
+        size_t j = 0u;
+        for (size_t i = 0u; ver[i] != '\0' && j + 1u < sizeof(clean); ++i) {
+            if (ver[i] != ' ' && ver[i] != '\t' && ver[i] != '\r' && ver[i] != '\n') {
+                clean[j++] = ver[i];
+            }
+        }
+        clean[j] = '\0';
+        const char *home = getenv("HOME");
+        if (home && home[0] != '\0' && clean[0] != '\0') {
+            char cand[1024];
+            snprintf(cand, sizeof(cand), "%s/.local/bin/lean4export-%s", home, clean);
+            if (access(cand, X_OK) == 0) {
+                snprintf(out, cap, "%s", cand);
+            }
+        }
+    }
+    fclose(f);
+}
+
 void tarski_gauntlet_prepare_export(const TarskiGauntletConfig *cfg, TarskiGauntletReport *out) {
     if (!cfg || !out) return;
     memset(out, 0, sizeof(*out));
@@ -581,7 +613,7 @@ void tarski_gauntlet_prepare_export(const TarskiGauntletConfig *cfg, TarskiGaunt
     if (cfg->skip_lake_build) {
         out->lake_build_ok = true;
     } else if (has_lake) {
-        const char *const lake_argv[] = { "lake", "build", NULL };
+        const char *const lake_argv[] = { "lake", "build", (mod && mod[0]) ? mod : NULL, NULL };
         TarskiExecSpec spec = { lake_argv, cfg->repo_path, NULL, timeout, 0u, 0u };
         TarskiExecResult res;
         if (tarski_exec_sandboxed(&spec, &res)) {
@@ -594,7 +626,9 @@ void tarski_gauntlet_prepare_export(const TarskiGauntletConfig *cfg, TarskiGaunt
     if (cfg->skip_export) {
         out->export_ok = (cfg->export_ndjson_path != NULL && access(cfg->export_ndjson_path, R_OK) == 0);
     } else if (cfg->export_ndjson_path && has_lake && tarski_tool_available("lean4export")) {
-        const char *const exp_argv[] = { "lake", "env", "lean4export", mod, NULL };
+        char exp_bin[1024];
+        resolve_lean4export_bin(cfg->repo_path, exp_bin, sizeof(exp_bin));
+        const char *const exp_argv[] = { "lake", "env", exp_bin, mod, NULL };
         TarskiExecSpec spec = { exp_argv, cfg->repo_path, cfg->export_ndjson_path, timeout, 0u, 0u };
         TarskiExecResult res;
         if (tarski_exec_sandboxed(&spec, &res)) {

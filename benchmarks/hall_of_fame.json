@@ -1,0 +1,77 @@
+{
+  "suite": "TARSKI Hall of Fame (10 Classical Theorems)",
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "module": "HallOfFame",
+  "targets": [
+    {
+      "rank": 1,
+      "slug": "infinitude_of_primes",
+      "title": "Infinitude of Primes",
+      "author": "Euclid (~300 BCE)",
+      "target": "Nat.exists_infinite_primes"
+    },
+    {
+      "rank": 2,
+      "slug": "irrational_sqrt_two",
+      "title": "Irrationality of √2",
+      "author": "Pythagoreans (~500 BCE)",
+      "target": "irrational_sqrt_two"
+    },
+    {
+      "rank": 3,
+      "slug": "fundamental_theorem_of_arithmetic",
+      "title": "Fundamental Theorem of Arithmetic",
+      "author": "Euclid / Gauss (1801)",
+      "target": "Nat.primeFactorsList_unique"
+    },
+    {
+      "rank": 4,
+      "slug": "fermats_little_theorem",
+      "title": "Fermat's Little Theorem",
+      "author": "Pierre de Fermat (1640)",
+      "target": "ZMod.pow_card_sub_one_eq_one"
+    },
+    {
+      "rank": 5,
+      "slug": "cantors_theorem",
+      "title": "Cantor's Theorem",
+      "author": "Georg Cantor (1891)",
+      "target": "Function.cantor_surjective"
+    },
+    {
+      "rank": 6,
+      "slug": "fundamental_theorem_of_algebra",
+      "title": "Fundamental Theorem of Algebra",
+      "author": "Carl Friedrich Gauss (1799)",
+      "target": "Complex.exists_root"
+    },
+    {
+      "rank": 7,
+      "slug": "pythagorean_theorem",
+      "title": "Pythagorean Theorem",
+      "author": "Pythagoras / Euclid",
+      "target": "EuclideanGeometry.dist_sq_eq_dist_sq_add_dist_sq_iff_angle_eq_pi_div_two"
+    },
+    {
+      "rank": 8,
+      "slug": "eulers_totient_theorem",
+      "title": "Euler's Totient Theorem",
+      "author": "Leonhard Euler (1763)",
+      "target": "Nat.ModEq.pow_totient"
+    },
+    {
+      "rank": 9,
+      "slug": "lagranges_theorem",
+      "title": "Lagrange's Theorem",
+      "author": "Joseph-Louis Lagrange (1771)",
+      "target": "Subgroup.card_subgroup_dvd_card"
+    },
+    {
+      "rank": 10,
+      "slug": "wilsons_theorem",
+      "title": "Wilson's Theorem",
+      "author": "Lagrange / Wilson (1771)",
+      "target": "ZMod.wilsons_lemma"
+    }
+  ]
+}
