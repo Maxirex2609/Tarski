@@ -1,4 +1,5 @@
 CC := gcc
+MINGW_CC := x86_64-w64-mingw32-gcc
 
 CFLAGS_COMMON       := -std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -I.
 CFLAGS_DEBUG        := $(CFLAGS_COMMON) -g3 -O0 -DTARSKI_DEBUG
@@ -23,7 +24,7 @@ LEDGER_SRCS    := $(REGISTRY_SRCS) decompiler/attribution.c decompiler/sig_extra
 SERVER_SRCS    := $(LEDGER_SRCS) server/http_server.c
 ALL_SRCS       := $(SERVER_SRCS) decompiler/cone_slice.c $(PREFLIGHT_SRCS) main.c
 
-.PHONY: all debug asan release clean
+.PHONY: all debug asan release launcher clean
 
 all: release
 
@@ -123,5 +124,21 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_ledger
 	./$(BUILD_DIR)/test_server
 
+launcher:
+	$(MINGW_CC) -std=c17 -Wall -Wextra -Werror -O2 -mwindows -o tarski-studio.exe launcher/tarski_studio_win.c -lws2_32 -lshell32
+	@WIN_PROF=$$(cmd.exe /c echo %USERPROFILE% 2>/dev/null | tr -d '\r'); \
+	if [ -n "$$WIN_PROF" ]; then \
+		DESK=$$(wslpath -u "$$WIN_PROF")/Desktop; \
+		if [ -d "$$DESK" ]; then \
+			cp tarski-studio.exe "$$DESK/tarski-studio.exe"; \
+			printf '@echo off\r\nstart "" "%%~dp0tarski-studio.exe" --report\r\n' > "$$DESK/Tarski Last Certificate.bat"; \
+			echo "Installed tarski-studio.exe and 'Tarski Last Certificate.bat' -> $$DESK"; \
+		else \
+			echo "Built ./tarski-studio.exe (Desktop folder not found at $$DESK)"; \
+		fi; \
+	else \
+		echo "Built ./tarski-studio.exe"; \
+	fi
+
 clean:
-	rm -rf $(BUILD_DIR) tarski
+	rm -rf $(BUILD_DIR) tarski tarski-studio.exe
