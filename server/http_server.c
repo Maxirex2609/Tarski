@@ -8,6 +8,7 @@
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <stdio.h>
@@ -15,13 +16,26 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
+
+#define TARSKI_STUDIO_STATUS_PATH   "/tmp/tarski_studio_status.json"
+#define TARSKI_STUDIO_RECEIPT_PATH  "/tmp/tarski_studio_last.receipt.json"
+#define TARSKI_STUDIO_LADDER_PATH   "/tmp/tarski_studio_last.ladder.json"
+#define TARSKI_STUDIO_HTML_PATH     "/tmp/tarski_studio_last.html"
+#define TARSKI_STUDIO_BADGE_PATH    "/tmp/tarski_studio_last.badge.svg"
 
 static volatile sig_atomic_t g_stop_server = 0;
 
 static void handle_sigint(int sig) {
     (void)sig;
     g_stop_server = 1;
+}
+
+static uint64_t monotonic_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0u;
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000L);
 }
 
 static char *dup_str_n(const char *s, size_t n) {
@@ -134,7 +148,10 @@ static bool extract_json_bool(const char *body, size_t body_len, const char *key
 
 static void json_escape_into(const char *src, char *dst, size_t cap) {
     size_t j = 0u;
-    if (!src || cap == 0u) return;
+    if (!src || cap == 0u) {
+        if (cap > 0u) dst[0] = '\0';
+        return;
+    }
     for (const unsigned char *p = (const unsigned char *)src; *p != '\0' && j + 6u < cap; ++p) {
         if (*p == '"' || *p == '\\') {
             dst[j++] = '\\';
@@ -148,6 +165,41 @@ static void json_escape_into(const char *src, char *dst, size_t cap) {
         }
     }
     dst[j] = '\0';
+}
+
+static bool contains_case_insensitive(const char *haystack, const char *needle) {
+    if (!haystack || !needle || needle[0] == '\0') return false;
+    size_t nlen = strlen(needle);
+    for (const char *p = haystack; *p != '\0'; ++p) {
+        size_t i = 0u;
+        while (i < nlen && p[i] != '\0' &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) {
+            i++;
+        }
+        if (i == nlen) return true;
+    }
+    return false;
+}
+
+bool tarski_repo_uses_mathlib(const char *repo_path) {
+    if (!repo_path || repo_path[0] == '\0') return false;
+    static const char *const FILES[3] = {
+        "lakefile.lean",
+        "lakefile.toml",
+        "lake-manifest.json"
+    };
+    char fpath[1024];
+    for (size_t i = 0u; i < 3u; ++i) {
+        int n = snprintf(fpath, sizeof(fpath), "%s/%s", repo_path, FILES[i]);
+        if (n <= 0 || (size_t)n >= sizeof(fpath)) continue;
+        size_t len = 0u;
+        char *buf = read_file_all(fpath, &len);
+        if (!buf) continue;
+        bool found = contains_case_insensitive(buf, "mathlib");
+        free(buf);
+        if (found) return true;
+    }
+    return false;
 }
 
 static bool is_remote_git_url(const char *s) {
@@ -167,36 +219,97 @@ static bool is_safe_git_url(const char *s) {
     return true;
 }
 
-static bool clone_git_repo(const char *url, const char *dest_dir) {
-    if (!is_safe_git_url(url) || !dest_dir || dest_dir[0] == '\0') return false;
-    pid_t rm_pid = fork();
-    if (rm_pid == 0) {
-        char *const rm_argv[] = { "rm", "-rf", (char *)(uintptr_t)dest_dir, NULL };
-        execvp("rm", rm_argv);
+static int run_cmd_with_timeout(const char *const *argv, const char *cwd, const char *stdout_file, uint32_t timeout_sec) {
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        if (cwd && cwd[0] != '\0') {
+            if (chdir(cwd) != 0) _exit(126);
+        }
+        if (stdout_file && stdout_file[0] != '\0') {
+            int fd = open(stdout_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd < 0) _exit(126);
+            (void)dup2(fd, STDOUT_FILENO);
+            close(fd);
+        }
+        char *const *mut_argv = (char *const *)(uintptr_t)argv;
+        execvp(argv[0], mut_argv);
         _exit(127);
-    }
-    if (rm_pid > 0) {
-        int st = 0;
-        while (waitpid(rm_pid, &st, 0) < 0) { if (errno != EINTR) break; }
     }
 
-    pid_t pid = fork();
-    if (pid < 0) return false;
-    if (pid == 0) {
-        char *const argv[] = {
-            "git", "clone", "--depth", "1",
-            (char *)(uintptr_t)url,
-            (char *)(uintptr_t)dest_dir,
-            NULL
-        };
-        execvp("git", argv);
-        _exit(127);
-    }
+    uint64_t t0 = monotonic_ms();
+    uint64_t limit_ms = (uint64_t)timeout_sec * 1000u;
     int wstatus = 0;
-    while (waitpid(pid, &wstatus, 0) < 0) {
-        if (errno != EINTR) break;
+    for (;;) {
+        pid_t wp = waitpid(pid, &wstatus, WNOHANG);
+        if (wp == pid) {
+            return WIFEXITED(wstatus) ? WEXITSTATUS(wstatus) : -1;
+        }
+        if (wp < 0 && errno != EINTR) {
+            return -1;
+        }
+        if (monotonic_ms() - t0 >= limit_ms) {
+            (void)kill(pid, SIGKILL);
+            while (waitpid(pid, &wstatus, 0) < 0) {
+                if (errno != EINTR) break;
+            }
+            return 124;
+        }
+        struct timespec ts = { 0, 100000000L }; /* 100 ms */
+        (void)nanosleep(&ts, NULL);
     }
-    return WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0;
+}
+
+static bool clone_git_repo(const char *url, const char *dest_dir) {
+    if (!is_safe_git_url(url) || !dest_dir || dest_dir[0] == '\0') return false;
+    const char *const rm_argv[] = { "rm", "-rf", dest_dir, NULL };
+    (void)run_cmd_with_timeout(rm_argv, NULL, NULL, 30u);
+
+    const char *const git_argv[] = { "git", "clone", "--depth", "1", url, dest_dir, NULL };
+    return run_cmd_with_timeout(git_argv, NULL, NULL, 300u) == 0;
+}
+
+static void write_studio_status(
+    const char *job_id,
+    const char *state,
+    uint32_t stage,
+    const char *stage_label,
+    const char *detail,
+    uint64_t elapsed_ms,
+    const char *verdict,
+    bool has_html,
+    bool has_receipt
+) {
+    char tmp_path[256];
+    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld", TARSKI_STUDIO_STATUS_PATH, (long)getpid());
+    FILE *fp = fopen(tmp_path, "wb");
+    if (!fp) return;
+
+    char e_job[128], e_state[64], e_label[256], e_detail[512], e_verdict[128];
+    json_escape_into(job_id ? job_id : "", e_job, sizeof(e_job));
+    json_escape_into(state ? state : "idle", e_state, sizeof(e_state));
+    json_escape_into(stage_label ? stage_label : "", e_label, sizeof(e_label));
+    json_escape_into(detail ? detail : "", e_detail, sizeof(e_detail));
+    json_escape_into(verdict ? verdict : "", e_verdict, sizeof(e_verdict));
+
+    fprintf(fp,
+        "{\"job_id\":\"%s\",\"state\":\"%s\",\"stage\":%u,\"total_stages\":5,"
+        "\"stage_label\":\"%s\",\"detail\":\"%s\",\"elapsed_ms\":%llu,"
+        "\"verdict\":\"%s\",\"has_html\":%s,\"has_receipt\":%s}\n",
+        e_job, e_state, stage, e_label, e_detail,
+        (unsigned long long)elapsed_ms, e_verdict,
+        has_html ? "true" : "false",
+        has_receipt ? "true" : "false");
+    (void)fclose(fp);
+    (void)rename(tmp_path, TARSKI_STUDIO_STATUS_PATH);
+}
+
+static void infer_module_from_target(const char *target, char *out, size_t cap) {
+    const char *dot = strchr(target, '.');
+    size_t len = dot ? (size_t)(dot - target) : strlen(target);
+    if (len >= cap) len = cap - 1u;
+    memcpy(out, target, len);
+    out[len] = '\0';
 }
 
 bool tarski_http_parse_request(const char *raw, size_t raw_len, TarskiHttpRequest *out) {
@@ -239,6 +352,33 @@ bool tarski_http_parse_request(const char *raw, size_t raw_len, TarskiHttpReques
     return true;
 }
 
+size_t tarski_http_format_headers(const TarskiHttpResponse *res, char *out, size_t cap) {
+    if (!res || !out || cap == 0u) return 0u;
+    const char *cache_hdrs = res->no_cache
+        ? "Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n"
+          "Pragma: no-cache\r\n"
+          "Expires: 0\r\n"
+        : "";
+    const char *extra = res->extra_headers ? res->extra_headers : "";
+    int n = snprintf(out, cap,
+        "HTTP/1.1 %d %s\r\n"
+        "Content-Type: %s\r\n"
+        "Content-Length: %zu\r\n"
+        "%s"
+        "%s"
+        "Access-Control-Allow-Origin: *\r\n"
+        "Access-Control-Allow-Headers: Content-Type\r\n"
+        "Connection: close\r\n\r\n",
+        res->status_code,
+        res->status_text ? res->status_text : "OK",
+        res->content_type ? res->content_type : "text/plain",
+        res->body_len,
+        cache_hdrs,
+        extra);
+    if (n <= 0) return 0u;
+    return ((size_t)n < cap) ? (size_t)n : (cap - 1u);
+}
+
 static const char *const STUDIO_HTML_CHUNKS[] = {
     "<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n"
     "<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
@@ -252,6 +392,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".sub{font-size:12px;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase;}\n"
     ".btn{background:var(--ink);color:var(--bg);border:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}\n"
     ".btn.primary{background:var(--crimson);color:#fff;}\n"
+    ".btn.emerald{background:var(--emerald);color:#fff;}\n"
     ".btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--border);}\n"
     "main{max-width:1080px;margin:28px auto;padding:0 20px 60px;}\n"
     ".tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:24px;}\n"
@@ -266,6 +407,12 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".checks label{display:inline-flex;align-items:center;gap:6px;text-transform:none;font-weight:500;cursor:pointer;}\n"
     ".dropzone{border:1.5px dashed var(--border);border-radius:8px;padding:26px;text-align:center;background:var(--bg);color:var(--muted);cursor:pointer;margin-bottom:16px;transition:border-color 0.15s;}\n"
     ".dropzone.over{border-color:var(--crimson);color:var(--ink);}\n"
+    ".prog-wrap{margin:16px 0;padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);}\n"
+    ".prog-top{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:8px;}\n"
+    ".prog-track{height:8px;border-radius:999px;background:var(--border);overflow:hidden;}\n"
+    ".prog-fill{height:100%;background:var(--crimson);width:0%;transition:width 0.3s ease;}\n"
+    ".banner{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);margin:14px 0;}\n"
+    "details{margin-top:12px;}summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;}\n"
     "pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:14px;overflow:auto;font-family:ui-monospace,monospace;font-size:12.5px;max-height:460px;}\n"
     ".pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.04em;}\n"
     ".pill.ok{background:rgba(21,128,61,0.12);color:var(--emerald);}\n"
@@ -281,7 +428,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "      <path d=\"M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z\"/>\n"
     "      <path d=\"M136 2 H139.2 V22 H136 Z\"/>\n"
     "    </svg>\n"
-    "    <span class=\"sub\">Verification Studio &middot; v1.1.0</span>\n  </div>\n"
+    "    <span class=\"sub\">Verification Studio &middot; v1.3.0</span>\n  </div>\n"
     "  <button class=\"btn ghost\" onclick=\"toggleTheme()\">Toggle Theme</button>\n</header>\n"
     "<main>\n  <div class=\"tabs\">\n"
     "    <button class=\"tab active\" onclick=\"showTab('audit',this)\">Audit Repository</button>\n"
@@ -289,16 +436,26 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <button class=\"tab\" onclick=\"showTab('explain',this)\">Explain Ladder</button>\n  </div>\n"
     "  <section id=\"tab-audit\" class=\"card\">\n    <h2>Run Multi-Kernel Verification Audit</h2>\n"
     "    <div class=\"grid\">\n"
-    "      <div><label>Local Repo Path or GitHub URL</label><input id=\"a-repo\" type=\"text\" placeholder=\"/home/user/tarski_stress or https://github.com/org/repo.git\"></div>\n"
+    "      <div><label>Local Repo Path or GitHub URL</label><input id=\"a-repo\" type=\"text\" placeholder=\"/home/maxirex/tarski_stress or https://github.com/org/repo.git\"></div>\n"
     "      <div><label>Target Theorem</label><input id=\"a-target\" type=\"text\" placeholder=\"TarskiStress.verified_path_energy_exists\"></div>\n"
     "      <div><label>Spec Registry JSON (Optional)</label><input id=\"a-spec\" type=\"text\" placeholder=\"/tmp/stress_specs.json\"></div>\n"
     "    </div>\n    <div class=\"checks\">\n"
     "      <label><input id=\"a-skip\" type=\"checkbox\" checked> Skip lake build for local repos (--skip-build)</label>\n"
     "      <label><input id=\"a-fast\" type=\"checkbox\" checked> Fast parallel consensus (--fast --jobs 4)</label>\n    </div>\n"
-    "    <div style=\"display:flex;gap:10px;align-items:center\">\n"
-    "      <button class=\"btn primary\" onclick=\"runAudit()\">Run Audit</button>\n"
-    "      <a id=\"a-report-link\" class=\"btn ghost hidden\" href=\"/api/last-report\" target=\"_blank\">Open Editorial HTML Report</a>\n    </div>\n"
-    "    <div id=\"a-status\" style=\"margin:14px 0\"></div>\n    <pre id=\"a-out\" class=\"hidden\"></pre>\n  </section>\n",
+    "    <button id=\"a-run\" class=\"btn primary\" onclick=\"runAudit()\">Run Audit</button>\n"
+    "    <div id=\"a-prog\" class=\"prog-wrap hidden\">\n"
+    "      <div class=\"prog-top\"><span id=\"a-stage\">Starting...</span><span id=\"a-timer\" class=\"mono\">0.0s</span></div>\n"
+    "      <div class=\"prog-track\"><div id=\"a-bar\" class=\"prog-fill\"></div></div>\n"
+    "      <div id=\"a-detail\" style=\"font-size:12px;color:var(--muted);margin-top:6px\"></div>\n"
+    "    </div>\n"
+    "    <div id=\"a-banner\" class=\"banner hidden\">\n"
+    "      <div id=\"a-verdict\"></div>\n"
+    "      <div style=\"display:flex;gap:8px;flex-wrap:wrap\">\n"
+    "        <a id=\"a-cert-btn\" class=\"btn emerald\" href=\"#\" target=\"_blank\">Open Warm Editorial Certificate</a>\n"
+    "        <a id=\"a-dl-btn\" class=\"btn ghost\" href=\"/api/last-receipt\" download=\"tarski.receipt.json\">Download Receipt (.json)</a>\n"
+    "      </div>\n"
+    "    </div>\n"
+    "    <details id=\"a-raw-wrap\" class=\"hidden\"><summary>View Raw Audit JSON</summary><pre id=\"a-out\"></pre></details>\n  </section>\n",
 
     "  <section id=\"tab-verify\" class=\"card hidden\">\n    <h2>Verify Ed25519 Signed Receipt</h2>\n"
     "    <div id=\"v-drop\" class=\"dropzone\" onclick=\"document.getElementById('v-file').click()\">\n"
@@ -307,17 +464,20 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <label>Or Verify Local Receipt File Path</label>\n"
     "    <input id=\"v-path\" type=\"text\" placeholder=\"/tmp/cone.receipt.json\" style=\"margin-bottom:14px\">\n"
     "    <button class=\"btn primary\" onclick=\"runVerifyPath()\">Verify Path</button>\n"
-    "    <div id=\"v-status\" style=\"margin:14px 0\"></div>\n    <pre id=\"v-out\" class=\"hidden\"></pre>\n  </section>\n"
+    "    <div id=\"v-status\" style=\"margin:14px 0\"></div>\n"
+    "    <details id=\"v-raw-wrap\" class=\"hidden\"><summary>View Raw Verification JSON</summary><pre id=\"v-out\"></pre></details>\n  </section>\n"
     "  <section id=\"tab-explain\" class=\"card hidden\">\n    <h2>Proof Ladder Explainer (UNVERIFIED_AI_EXPLANATION)</h2>\n"
     "    <div class=\"grid\">\n"
     "      <div><label>Ladder JSON Path</label><input id=\"e-path\" type=\"text\" placeholder=\"/tmp/cone.ladder.json\"></div>\n"
-    "      <div><label>Gemini Model</label><input id=\"e-model\" type=\"text\" value=\"gemini-2.5-flash\"></div>\n    </div>\n"
+    "      <div><label>Model</label><input id=\"e-model\" type=\"text\" value=\"gemini-4-hydrogen\"></div>\n    </div>\n"
     "    <div class=\"checks\">\n"
     "      <label><input id=\"e-skel\" type=\"checkbox\" checked> Offline Skeleton Mode (--skeleton)</label>\n    </div>\n"
     "    <button class=\"btn primary\" onclick=\"runExplain()\">Generate Explanations</button>\n"
-    "    <div id=\"e-status\" style=\"margin:14px 0\"></div>\n    <pre id=\"e-out\" class=\"hidden\"></pre>\n  </section>\n</main>\n",
+    "    <div id=\"e-status\" style=\"margin:14px 0\"></div>\n"
+    "    <details id=\"e-raw-wrap\" class=\"hidden\"><summary>View Raw Explanation JSON</summary><pre id=\"e-out\"></pre></details>\n  </section>\n</main>\n",
 
     "<script>\n"
+    "let pollTimer=null,tStart=0;\n"
     "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');}\n"
     "function showTab(id,el){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}\n"
     "const dz=document.getElementById('v-drop');\n"
@@ -326,9 +486,19 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleFileSelect(e.dataTransfer.files);});\n"
     "function handleFileSelect(files){if(!files||!files.length)return;const fr=new FileReader();fr.onload=()=>verifyPayload({receipt_json:String(fr.result||'')});fr.readAsText(files[0]);}\n"
     "async function runVerifyPath(){await verifyPayload({receipt_path:document.getElementById('v-path').value});}\n"
-    "async function verifyPayload(body){const st=document.getElementById('v-status'),out=document.getElementById('v-out');const r=await fetch('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();st.innerHTML='<span class=\"pill '+(d.valid?'ok':'bad')+'\">'+(d.valid?'VALID SIGNATURE':'INVALID')+'</span> '+(d.reason||'');out.textContent=JSON.stringify(d,null,2);out.classList.remove('hidden');}\n"
-    "async function runAudit(){const st=document.getElementById('a-status'),out=document.getElementById('a-out'),lnk=document.getElementById('a-report-link');st.textContent='Running C17 core + parallel kernels...';out.classList.add('hidden');lnk.classList.add('hidden');const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repo_path:document.getElementById('a-repo').value,target:document.getElementById('a-target').value,spec_path:document.getElementById('a-spec').value,skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked})});const d=await r.json();const ok=d.receipt&&d.receipt.verdict==='VERIFIED';st.innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+(d.receipt?d.receipt.verdict:(d.error||'ERROR'))+'</span>';if(d.has_html)lnk.classList.remove('hidden');out.textContent=JSON.stringify(d.receipt||d,null,2);out.classList.remove('hidden');}\n"
-    "async function runExplain(){const st=document.getElementById('e-status'),out=document.getElementById('e-out');st.textContent='Generating explanations...';const r=await fetch('/api/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ladder_path:document.getElementById('e-path').value,model:document.getElementById('e-model').value,skeleton:document.getElementById('e-skel').checked})});const d=await r.json();st.innerHTML='<span class=\"pill\">'+(d.trust_tag||'UNVERIFIED_AI_EXPLANATION')+'</span>';out.textContent=JSON.stringify(d,null,2);out.classList.remove('hidden');}\n"
+    "async function verifyPayload(body){const st=document.getElementById('v-status'),w=document.getElementById('v-raw-wrap'),out=document.getElementById('v-out');const r=await fetch('/api/verify?t='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();st.innerHTML='<span class=\"pill '+(d.valid?'ok':'bad')+'\">'+(d.valid?'VALID SIGNATURE':'INVALID')+'</span> '+(d.reason||'');out.textContent=JSON.stringify(d,null,2);w.classList.remove('hidden');}\n",
+
+    "async function runAudit(){if(pollTimer)clearInterval(pollTimer);const prog=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');ban.classList.add('hidden');rw.classList.add('hidden');prog.classList.remove('hidden');tStart=Date.now();document.getElementById('a-stage').textContent='[1/5] Launching audit worker...';document.getElementById('a-bar').style.width='8%';\n"
+    "  const r=await fetch('/api/audit?t='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repo_path:document.getElementById('a-repo').value,target:document.getElementById('a-target').value,spec_path:document.getElementById('a-spec').value,skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked})});\n"
+    "  const init=await r.json();if(init.error){document.getElementById('a-stage').textContent='Error: '+init.error;return;}\n"
+    "  pollTimer=setInterval(async()=>{const sr=await fetch('/api/status?t='+Date.now(),{cache:'no-store'});const s=await sr.json();const pct=Math.min(100,Math.round((s.stage||1)*20));document.getElementById('a-stage').textContent='['+(s.stage||1)+'/5] '+(s.stage_label||'Running');document.getElementById('a-detail').textContent=s.detail||'';document.getElementById('a-bar').style.width=pct+'%';document.getElementById('a-timer').textContent=((Date.now()-tStart)/1000).toFixed(1)+'s';\n"
+    "    if(s.state==='done'||s.state==='error'){clearInterval(pollTimer);pollTimer=null;const ok=s.verdict==='VERIFIED';document.getElementById('a-verdict').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+(s.verdict||s.state.toUpperCase())+'</span> '+(s.detail||'');const certUrl='/api/last-report?t='+Date.now();document.getElementById('a-cert-btn').href=certUrl;document.getElementById('a-dl-btn').href='/api/last-receipt?t='+Date.now();ban.classList.remove('hidden');\n"
+    "      if(s.state==='done'&&s.has_html){try{window.open(certUrl,'_blank');}catch(_){}}\n"
+    "      if(s.has_receipt){const rr=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});document.getElementById('a-out').textContent=await rr.text();rw.classList.remove('hidden');}\n"
+    "    }\n"
+    "  },400);\n"
+    "}\n"
+    "async function runExplain(){const st=document.getElementById('e-status'),w=document.getElementById('e-raw-wrap'),out=document.getElementById('e-out');st.textContent='Generating explanations...';const r=await fetch('/api/explain?t='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ladder_path:document.getElementById('e-path').value,model:document.getElementById('e-model').value,skeleton:document.getElementById('e-skel').checked})});const d=await r.json();st.innerHTML='<span class=\"pill\">'+(d.trust_tag||'UNVERIFIED_AI_EXPLANATION')+'</span>';out.textContent=JSON.stringify(d,null,2);w.classList.remove('hidden');}\n"
     "</script>\n</body>\n</html>\n"
 };
 
@@ -353,6 +523,7 @@ static void set_json_resp(TarskiHttpResponse *res, int code, const char *text, c
     res->status_code = code;
     res->status_text = text;
     res->content_type = "application/json; charset=utf-8";
+    res->no_cache = true;
     res->body = dup_str_n(json, strlen(json));
     res->body_len = res->body ? strlen(res->body) : 0u;
 }
@@ -409,7 +580,7 @@ static void handle_api_verify(const TarskiHttpRequest *req, TarskiHttpResponse *
 
 static void handle_api_explain(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
     char lpath[512];
-    char model[128] = "gemini-2.5-flash";
+    char model[128] = "gemini-4-hydrogen";
     if (!extract_json_str(req->body, req->body_len, "ladder_path", lpath, sizeof(lpath)) || lpath[0] == '\0') {
         set_json_resp(res, 400, "Bad Request", "{\"error\":\"ladder_path is required\"}\n");
         return;
@@ -445,8 +616,144 @@ static void handle_api_explain(const TarskiHttpRequest *req, TarskiHttpResponse 
     res->status_code = 200;
     res->status_text = "OK";
     res->content_type = "application/json; charset=utf-8";
+    res->no_cache = true;
     res->body = json;
     res->body_len = len;
+}
+
+static void run_async_audit_worker(
+    const char *job_id,
+    const char *exe_path,
+    const char *repo,
+    const char *target,
+    const char *spec,
+    bool skip_build,
+    bool fast_mode
+) {
+    uint64_t t0 = monotonic_ms();
+    char clone_dir[256] = {0};
+    const char *audit_repo = repo;
+
+    /* Stage 1: Preparing / Cloning Repository */
+    write_studio_status(job_id, "running", 1u, "Preparing / Cloning Repository",
+                        is_remote_git_url(repo) ? repo : "Validating local Lean 4 repository",
+                        monotonic_ms() - t0, "", false, false);
+
+    if (is_remote_git_url(repo)) {
+        snprintf(clone_dir, sizeof(clone_dir), "/tmp/tarski_clone_%ld", (long)getpid());
+        if (!clone_git_repo(repo, clone_dir)) {
+            write_studio_status(job_id, "error", 1u, "Preparing / Cloning Repository",
+                                "git clone failed for remote repository URL",
+                                monotonic_ms() - t0, "ERROR", false, false);
+            return;
+        }
+        audit_repo = clone_dir;
+        skip_build = false;
+    }
+
+    /* Stage 2: Fetching Mathlib Precompiled Cache */
+    if (!skip_build && tarski_repo_uses_mathlib(audit_repo)) {
+        write_studio_status(job_id, "running", 2u, "Fetching Mathlib Precompiled Cache",
+                            "Detected Mathlib dependency; running lake exe cache get (600s limit)",
+                            monotonic_ms() - t0, "", false, false);
+        const char *const cache_argv[] = { "lake", "exe", "cache", "get", NULL };
+        (void)run_cmd_with_timeout(cache_argv, audit_repo, NULL, 600u);
+    } else {
+        write_studio_status(job_id, "running", 2u, "Fetching Mathlib Precompiled Cache",
+                            skip_build ? "Skipped (--skip-build)" : "No Mathlib dependency detected",
+                            monotonic_ms() - t0, "", false, false);
+    }
+
+    /* Stage 3: Building & Exporting Lean Environment */
+    char export_path[1024];
+    snprintf(export_path, sizeof(export_path), "%s/.tarski_export.ndjson", audit_repo);
+    if (!skip_build) {
+        write_studio_status(job_id, "running", 3u, "Building & Exporting Lean Environment",
+                            "Running lake build & lean4export (600s limit)",
+                            monotonic_ms() - t0, "", false, false);
+        const char *const build_argv[] = { "lake", "build", NULL };
+        if (run_cmd_with_timeout(build_argv, audit_repo, NULL, 600u) != 0) {
+            write_studio_status(job_id, "error", 3u, "Building & Exporting Lean Environment",
+                                "lake build failed",
+                                monotonic_ms() - t0, "ERROR", false, false);
+            return;
+        }
+        char mod_name[256];
+        infer_module_from_target(target, mod_name, sizeof(mod_name));
+        const char *const exp_argv[] = { "lake", "env", "lean4export", mod_name, NULL };
+        if (run_cmd_with_timeout(exp_argv, audit_repo, export_path, 600u) != 0) {
+            write_studio_status(job_id, "error", 3u, "Building & Exporting Lean Environment",
+                                "lean4export failed",
+                                monotonic_ms() - t0, "ERROR", false, false);
+            return;
+        }
+    } else {
+        write_studio_status(job_id, "running", 3u, "Building & Exporting Lean Environment",
+                            "Using cached .tarski_export.ndjson (--skip-build)",
+                            monotonic_ms() - t0, "", false, false);
+    }
+
+    /* Stage 4: Slicing Load-Bearing Target Cone */
+    write_studio_status(job_id, "running", 4u, "Slicing Load-Bearing Target Cone",
+                        "Extracting target closure, signatures, attribution, and compact cone",
+                        monotonic_ms() - t0, "", false, false);
+
+    /* Stage 5: Running Multi-Kernel Consensus & Signing Receipt */
+    write_studio_status(job_id, "running", 5u, "Running Multi-Kernel Consensus & Signing Receipt",
+                        "Executing parallel verification kernels and Ed25519 signing",
+                        monotonic_ms() - t0, "", false, false);
+
+    const char *argv[28];
+    size_t argc = 0u;
+    argv[argc++] = exe_path;
+    argv[argc++] = "audit";
+    argv[argc++] = audit_repo;
+    argv[argc++] = "--target";
+    argv[argc++] = target;
+    argv[argc++] = "--skip-build";
+    argv[argc++] = "--jobs";
+    argv[argc++] = "4";
+    argv[argc++] = "--timeout";
+    argv[argc++] = "600000";
+    argv[argc++] = "--receipt";
+    argv[argc++] = TARSKI_STUDIO_RECEIPT_PATH;
+    argv[argc++] = "--ladder";
+    argv[argc++] = TARSKI_STUDIO_LADDER_PATH;
+    argv[argc++] = "--html";
+    argv[argc++] = TARSKI_STUDIO_HTML_PATH;
+    argv[argc++] = "--badge";
+    argv[argc++] = TARSKI_STUDIO_BADGE_PATH;
+    if (fast_mode) argv[argc++] = "--fast";
+    if (spec && spec[0] != '\0') {
+        argv[argc++] = "--spec";
+        argv[argc++] = spec;
+    }
+    argv[argc] = NULL;
+
+    int rc = run_cmd_with_timeout(argv, NULL, NULL, 600u);
+    bool has_html = (access(TARSKI_STUDIO_HTML_PATH, R_OK) == 0);
+    bool has_receipt = (access(TARSKI_STUDIO_RECEIPT_PATH, R_OK) == 0);
+
+    char verdict[64] = "ERROR";
+    if (has_receipt) {
+        size_t rlen = 0u;
+        char *rjson = read_file_all(TARSKI_STUDIO_RECEIPT_PATH, &rlen);
+        if (rjson) {
+            (void)extract_json_str(rjson, rlen, "verdict", verdict, sizeof(verdict));
+            free(rjson);
+        }
+    }
+
+    if (has_receipt) {
+        write_studio_status(job_id, "done", 5u, "Audit Complete",
+                            (rc == 0) ? "Multi-kernel consensus & Ed25519 receipt ready"
+                                      : "Audit completed with non-zero verdict",
+                            monotonic_ms() - t0, verdict, has_html, has_receipt);
+    } else {
+        write_studio_status(job_id, "error", 5u, "Audit Failed",
+                            "tarski audit did not produce a receipt",
+                            monotonic_ms() - t0, "ERROR", has_html, false);
+    }
 }
 
 static void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
@@ -461,18 +768,6 @@ static void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *r
     bool skip_build = extract_json_bool(req->body, req->body_len, "skip_build", true);
     bool fast_mode = extract_json_bool(req->body, req->body_len, "fast", true);
 
-    char clone_dir[256] = {0};
-    const char *audit_repo = repo;
-    if (is_remote_git_url(repo)) {
-        snprintf(clone_dir, sizeof(clone_dir), "/tmp/tarski_clone_%ld", (long)getpid());
-        if (!clone_git_repo(repo, clone_dir)) {
-            set_json_resp(res, 400, "Bad Request", "{\"error\":\"git clone failed for remote repository URL\"}\n");
-            return;
-        }
-        audit_repo = clone_dir;
-        skip_build = false;
-    }
-
     char exe_path[1024];
     ssize_t elen = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1u);
     if (elen <= 0) {
@@ -481,36 +776,10 @@ static void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *r
     }
     exe_path[elen] = '\0';
 
-    char receipt_path[256], ladder_path[256], html_path[256], badge_path[256];
-    snprintf(receipt_path, sizeof(receipt_path), "/tmp/tarski_studio_%ld.receipt.json", (long)getpid());
-    snprintf(ladder_path, sizeof(ladder_path), "/tmp/tarski_studio_%ld.ladder.json", (long)getpid());
-    snprintf(html_path, sizeof(html_path), "/tmp/tarski_studio_%ld.html", (long)getpid());
-    snprintf(badge_path, sizeof(badge_path), "/tmp/tarski_studio_%ld.badge.svg", (long)getpid());
-
-    const char *argv[24];
-    size_t argc = 0u;
-    argv[argc++] = exe_path;
-    argv[argc++] = "audit";
-    argv[argc++] = audit_repo;
-    argv[argc++] = "--target";
-    argv[argc++] = target;
-    argv[argc++] = "--jobs";
-    argv[argc++] = "4";
-    argv[argc++] = "--receipt";
-    argv[argc++] = receipt_path;
-    argv[argc++] = "--ladder";
-    argv[argc++] = ladder_path;
-    argv[argc++] = "--html";
-    argv[argc++] = html_path;
-    argv[argc++] = "--badge";
-    argv[argc++] = badge_path;
-    if (skip_build) argv[argc++] = "--skip-build";
-    if (fast_mode) argv[argc++] = "--fast";
-    if (spec[0] != '\0') {
-        argv[argc++] = "--spec";
-        argv[argc++] = spec;
-    }
-    argv[argc] = NULL;
+    char job_id[64];
+    snprintf(job_id, sizeof(job_id), "job_%llu", (unsigned long long)monotonic_ms());
+    write_studio_status(job_id, "running", 1u, "Preparing / Cloning Repository",
+                        "Queued audit worker", 0u, "", false, false);
 
     pid_t pid = fork();
     if (pid < 0) {
@@ -518,44 +787,35 @@ static void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *r
         return;
     }
     if (pid == 0) {
-        char *const *mut_argv = (char *const *)(uintptr_t)argv;
-        execv(exe_path, mut_argv);
-        _exit(127);
+        run_async_audit_worker(job_id, exe_path, repo, target, spec, skip_build, fast_mode);
+        _exit(0);
     }
 
-    int wstatus = 0;
-    while (waitpid(pid, &wstatus, 0) < 0) {
-        if (errno != EINTR) break;
-    }
-    int exit_code = WIFEXITED(wstatus) ? WEXITSTATUS(wstatus) : -1;
+    char out[256];
+    snprintf(out, sizeof(out), "{\"job_id\":\"%s\",\"status\":\"running\"}\n", job_id);
+    set_json_resp(res, 202, "Accepted", out);
+}
 
-    size_t rlen = 0u;
-    char *rjson = read_file_all(receipt_path, &rlen);
-    bool has_html = (access(html_path, R_OK) == 0);
-
-    if (!rjson) {
-        char err[160];
-        snprintf(err, sizeof(err), "{\"error\":\"audit failed to produce receipt\",\"exit_code\":%d}\n", exit_code);
-        set_json_resp(res, 500, "Internal Server Error", err);
+static void handle_api_status(TarskiHttpResponse *res) {
+    size_t len = 0u;
+    char *json = read_file_all(TARSKI_STUDIO_STATUS_PATH, &len);
+    if (!json) {
+        bool has_html = (access(TARSKI_STUDIO_HTML_PATH, R_OK) == 0);
+        bool has_rec = (access(TARSKI_STUDIO_RECEIPT_PATH, R_OK) == 0);
+        char idle[256];
+        snprintf(idle, sizeof(idle),
+                 "{\"state\":\"idle\",\"stage\":0,\"total_stages\":5,\"stage_label\":\"Idle\","
+                 "\"detail\":\"\",\"elapsed_ms\":0,\"verdict\":\"\",\"has_html\":%s,\"has_receipt\":%s}\n",
+                 has_html ? "true" : "false", has_rec ? "true" : "false");
+        set_json_resp(res, 200, "OK", idle);
         return;
     }
-
-    size_t out_cap = rlen + 256u;
-    char *out = (char *)malloc(out_cap);
-    if (!out) {
-        free(rjson);
-        set_json_resp(res, 500, "Internal Server Error", "{\"error\":\"oom\"}\n");
-        return;
-    }
-    int n = snprintf(out, out_cap,
-                     "{\"exit_code\":%d,\"has_html\":%s,\"receipt\":%s}\n",
-                     exit_code, has_html ? "true" : "false", rjson);
-    free(rjson);
     res->status_code = 200;
     res->status_text = "OK";
     res->content_type = "application/json; charset=utf-8";
-    res->body = out;
-    res->body_len = (n > 0) ? (size_t)n : 0u;
+    res->no_cache = true;
+    res->body = json;
+    res->body_len = len;
 }
 
 void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
@@ -573,18 +833,21 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
         res->status_code = 200;
         res->status_text = "OK";
         res->content_type = "text/html; charset=utf-8";
+        res->no_cache = true;
         res->body = build_studio_html(&res->body_len);
         return;
     }
     if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/api/health") == 0) {
-        set_json_resp(res, 200, "OK", "{\"status\":\"ok\",\"version\":\"1.1.0\",\"service\":\"tarski-studio\"}\n");
+        set_json_resp(res, 200, "OK", "{\"status\":\"ok\",\"version\":\"1.3.0\",\"service\":\"tarski-studio\"}\n");
+        return;
+    }
+    if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/api/status") == 0) {
+        handle_api_status(res);
         return;
     }
     if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/api/last-report") == 0) {
-        char html_path[256];
-        snprintf(html_path, sizeof(html_path), "/tmp/tarski_studio_%ld.html", (long)getpid());
         size_t hlen = 0u;
-        char *html = read_file_all(html_path, &hlen);
+        char *html = read_file_all(TARSKI_STUDIO_HTML_PATH, &hlen);
         if (!html) {
             set_json_resp(res, 404, "Not Found", "{\"error\":\"no audit report generated yet\"}\n");
             return;
@@ -592,8 +855,25 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
         res->status_code = 200;
         res->status_text = "OK";
         res->content_type = "text/html; charset=utf-8";
+        res->no_cache = true;
         res->body = html;
         res->body_len = hlen;
+        return;
+    }
+    if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/api/last-receipt") == 0) {
+        size_t rlen = 0u;
+        char *json = read_file_all(TARSKI_STUDIO_RECEIPT_PATH, &rlen);
+        if (!json) {
+            set_json_resp(res, 404, "Not Found", "{\"error\":\"no receipt generated yet\"}\n");
+            return;
+        }
+        res->status_code = 200;
+        res->status_text = "OK";
+        res->content_type = "application/json; charset=utf-8";
+        res->extra_headers = "Content-Disposition: attachment; filename=\"tarski.receipt.json\"\r\n";
+        res->no_cache = true;
+        res->body = json;
+        res->body_len = rlen;
         return;
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/verify") == 0) {
@@ -658,6 +938,7 @@ int tarski_http_serve(const char *host, uint16_t port) {
 
     signal(SIGINT, handle_sigint);
     signal(SIGTERM, handle_sigint);
+    signal(SIGCHLD, SIG_IGN);
 
     const size_t max_buf = 262143u;
     char *req_buf = (char *)malloc(max_buf + 1u);
@@ -667,11 +948,12 @@ int tarski_http_serve(const char *host, uint16_t port) {
     }
 
     printf("============================================================\n");
-    printf("TARSKI v1.1.0 VERIFICATION STUDIO\n");
+    printf("TARSKI v1.3.0 VERIFICATION STUDIO\n");
     printf("============================================================\n");
     printf("  Listening : http://%s:%u/\n", bind_host, (unsigned int)port);
-    printf("  Endpoints : GET /, GET /api/health, POST /api/audit,\n");
-    printf("              POST /api/verify, POST /api/explain\n");
+    printf("  Endpoints : GET /, GET /api/health, GET /api/status,\n");
+    printf("              GET /api/last-report, GET /api/last-receipt,\n");
+    printf("              POST /api/audit, POST /api/verify, POST /api/explain\n");
     printf("  Press Ctrl+C to stop.\n");
     printf("============================================================\n");
     fflush(stdout);
@@ -719,19 +1001,9 @@ int tarski_http_serve(const char *host, uint16_t port) {
                 set_json_resp(&resp, 400, "Bad Request", "{\"error\":\"malformed http request\"}\n");
             }
 
-            char hdr[512];
-            int hlen = snprintf(hdr, sizeof(hdr),
-                "HTTP/1.1 %d %s\r\n"
-                "Content-Type: %s\r\n"
-                "Content-Length: %zu\r\n"
-                "Access-Control-Allow-Origin: *\r\n"
-                "Access-Control-Allow-Headers: Content-Type\r\n"
-                "Connection: close\r\n\r\n",
-                resp.status_code,
-                resp.status_text ? resp.status_text : "OK",
-                resp.content_type ? resp.content_type : "text/plain",
-                resp.body_len);
-            if (hlen > 0) write_all(cfd, hdr, (size_t)hlen);
+            char hdr[1024];
+            size_t hlen = tarski_http_format_headers(&resp, hdr, sizeof(hdr));
+            if (hlen > 0u) write_all(cfd, hdr, hlen);
             if (resp.body && resp.body_len > 0u) write_all(cfd, resp.body, resp.body_len);
             free(resp.body);
         }

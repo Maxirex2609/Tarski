@@ -92,15 +92,15 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "--crimson:#E11D2E;--emerald:#22C55E;--amber:#F59E0B;--code-bg:#252320;--shadow:0 1px 3px rgba(0,0,0,0.4);}\n"
         "*{box-sizing:border-box;margin:0;padding:0;}\n"
         "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;}\n"
-        "header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;}\n"
+        "header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;gap:12px;flex-wrap:wrap;}\n"
         ".brand{display:flex;align-items:center;gap:14px;}\n"
         ".brand-sub{font-size:12px;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase;}\n"
-        ".hdr-right{display:flex;align-items:center;gap:12px;}\n"
+        ".hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}\n"
         ".pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;}\n"
         ".pill.ok{background:rgba(21,128,61,0.12);color:var(--emerald);}\n"
         ".pill.warn{background:rgba(180,83,9,0.13);color:var(--amber);}\n"
         ".pill.bad{background:rgba(200,8,21,0.12);color:var(--crimson);}\n"
-        ".btn{background:transparent;color:var(--ink);border:1px solid var(--border);padding:7px 13px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;}\n"
+        ".btn{background:transparent;color:var(--ink);border:1px solid var(--border);padding:7px 13px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;}\n"
         ".btn:hover{border-color:var(--muted);}\n", fp);
 
     fputs(
@@ -154,7 +154,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ".hidden{display:none;}\n"
         "</style>\n</head>\n<body>\n", fp);
 
-    /* 2. Header with Pure-Vector Geometric TARSKI Wordmark */
+    /* 2. Header with Pure-Vector Geometric TARSKI Wordmark + Download Receipt Button */
     fputs(
         "<header>\n  <div class=\"brand\">\n"
         "    <svg width=\"146\" height=\"24\" viewBox=\"0 0 146 24\" aria-label=\"TARSKI\" fill=\"#C80815\">\n"
@@ -165,7 +165,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "      <path d=\"M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z\"/>\n"
         "      <path d=\"M136 2 H139.2 V22 H136 Z\"/>\n"
         "    </svg>\n"
-        "    <span class=\"brand-sub\">Formal Verification Audit &middot; v1.1.0</span>\n  </div>\n"
+        "    <span class=\"brand-sub\">Formal Verification Audit &middot; v1.3.0</span>\n  </div>\n"
         "  <div class=\"hdr-right\">\n"
         "    <span class=\"pill ", fp);
     fputs(vcls, fp);
@@ -173,6 +173,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     write_html_escaped(fp, vstr);
     fputs(
         "</span>\n"
+        "    <a class=\"btn\" href=\"/api/last-receipt\" download=\"tarski.receipt.json\">Download Receipt (.json)</a>\n"
         "    <button class=\"btn\" onclick=\"toggleTheme()\">Toggle Theme</button>\n"
         "  </div>\n</header>\n<main>\n", fp);
 

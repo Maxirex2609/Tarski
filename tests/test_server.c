@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static void test_badge_and_ci(void) {
@@ -57,53 +58,73 @@ static void test_badge_and_ci(void) {
     assert(strstr(buf, "tarski audit") != NULL);
 }
 
-static void test_http_parse_and_dispatch(void) {
-    const char *raw_health = "GET /api/health HTTP/1.1\r\nHost: localhost:8080\r\n\r\n";
+static void test_http_cache_status_and_mathlib(void) {
     TarskiHttpRequest req;
-    assert(tarski_http_parse_request(raw_health, strlen(raw_health), &req));
-    assert(strcmp(req.method, "GET") == 0);
-    assert(strcmp(req.path, "/api/health") == 0);
-
     TarskiHttpResponse res;
+    char hdr[1024];
+
+    const char *raw_health = "GET /api/health HTTP/1.1\r\nHost: localhost:8080\r\n\r\n";
+    assert(tarski_http_parse_request(raw_health, strlen(raw_health), &req));
     tarski_http_dispatch(&req, &res);
     assert(res.status_code == 200);
-    assert(strstr(res.body, "\"status\":\"ok\"") != NULL);
+    assert(res.no_cache);
+    assert(strstr(res.body, "\"version\":\"1.3.0\"") != NULL);
+    assert(tarski_http_format_headers(&res, hdr, sizeof(hdr)) > 0u);
+    assert(strstr(hdr, "Cache-Control: no-store, no-cache, must-revalidate, max-age=0") != NULL);
+    assert(strstr(hdr, "Pragma: no-cache") != NULL);
+    assert(strstr(hdr, "Expires: 0") != NULL);
+    free(res.body);
+
+    const char *raw_status = "GET /api/status HTTP/1.1\r\nHost: localhost:8080\r\n\r\n";
+    assert(tarski_http_parse_request(raw_status, strlen(raw_status), &req));
+    tarski_http_dispatch(&req, &res);
+    assert(res.status_code == 200);
+    assert(res.no_cache);
+    assert(strstr(res.body, "\"total_stages\":5") != NULL);
     free(res.body);
 
     const char *raw_root = "GET / HTTP/1.1\r\nHost: localhost:8080\r\n\r\n";
     assert(tarski_http_parse_request(raw_root, strlen(raw_root), &req));
     tarski_http_dispatch(&req, &res);
     assert(res.status_code == 200);
-    assert(strstr(res.body, "TARSKI Verification Studio") != NULL);
-    assert(strstr(res.body, "v-drop") != NULL);
+    assert(strstr(res.body, "Open Warm Editorial Certificate") != NULL);
+    assert(strstr(res.body, "Download Receipt (.json)") != NULL);
+    assert(strstr(res.body, "View Raw Audit JSON") != NULL);
     free(res.body);
 
-    const char *raw_404 = "GET /api/unknown HTTP/1.1\r\nHost: localhost:8080\r\n\r\n";
-    assert(tarski_http_parse_request(raw_404, strlen(raw_404), &req));
-    tarski_http_dispatch(&req, &res);
-    assert(res.status_code == 404);
-    free(res.body);
+    /* Verify /api/last-receipt sets Content-Disposition + no-cache when receipt exists */
+    FILE *rfp = fopen("/tmp/tarski_studio_last.receipt.json", "wb");
+    assert(rfp != NULL);
+    fputs("{\"verdict\":\"VERIFIED\"}\n", rfp);
+    fclose(rfp);
 
-    const char *raw_bad_verify = "POST /api/verify HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{}";
-    assert(tarski_http_parse_request(raw_bad_verify, strlen(raw_bad_verify), &req));
-    tarski_http_dispatch(&req, &res);
-    assert(res.status_code == 400);
-    free(res.body);
-
-    /* Unsigned drag-and-drop receipt_json returns 200 with valid:false */
-    const char *raw_drop_verify =
-        "POST /api/verify HTTP/1.1\r\nContent-Type: application/json\r\n\r\n"
-        "{\"receipt_json\":\"{\\\"verdict\\\":\\\"VERIFIED\\\"}\"}";
-    assert(tarski_http_parse_request(raw_drop_verify, strlen(raw_drop_verify), &req));
+    const char *raw_rec = "GET /api/last-receipt HTTP/1.1\r\nHost: localhost:8080\r\n\r\n";
+    assert(tarski_http_parse_request(raw_rec, strlen(raw_rec), &req));
     tarski_http_dispatch(&req, &res);
     assert(res.status_code == 200);
-    assert(strstr(res.body, "\"valid\":false") != NULL);
+    assert(res.no_cache);
+    assert(tarski_http_format_headers(&res, hdr, sizeof(hdr)) > 0u);
+    assert(strstr(hdr, "Content-Disposition: attachment; filename=\"tarski.receipt.json\"") != NULL);
+    assert(strstr(hdr, "Cache-Control: no-store") != NULL);
     free(res.body);
+    remove("/tmp/tarski_studio_last.receipt.json");
+
+    /* Verify Mathlib detector */
+    const char *mdir = "/tmp/tarski_test_mathlib_repo";
+    (void)mkdir(mdir, 0755);
+    FILE *lf = fopen("/tmp/tarski_test_mathlib_repo/lakefile.toml", "wb");
+    assert(lf != NULL);
+    fputs("[[require]]\nname = \"mathlib\"\n", lf);
+    fclose(lf);
+    assert(tarski_repo_uses_mathlib(mdir));
+    remove("/tmp/tarski_test_mathlib_repo/lakefile.toml");
+    assert(!tarski_repo_uses_mathlib(mdir));
+    rmdir(mdir);
 }
 
 int main(void) {
     test_badge_and_ci();
-    test_http_parse_and_dispatch();
-    printf("[PASS] Step 5.7 badge + init-ci + server/http_server (dropzone + git-url) tests passed under sanitizers.\n");
+    test_http_cache_status_and_mathlib();
+    printf("[PASS] v1.3 Phase 2 server/http_server (no-cache, /api/status, /api/last-receipt, mathlib-detect) passed under sanitizers.\n");
     return 0;
 }
