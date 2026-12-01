@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static void write_html_escaped(FILE *fp, const char *s) {
     if (!s) return;
@@ -61,6 +62,33 @@ static void write_hash_pill(FILE *fp, const char *label, const char *hex) {
     fputs("</span><span class=\"hp-v\">", fp);
     write_html_escaped(fp, short_hex);
     fputs("</span></button>", fp);
+}
+
+static void write_embedded_receipt_script(FILE *fp, const TarskiReceiptInput *in) {
+    if (!fp || !in) return;
+    char tmp_path[128];
+    snprintf(tmp_path, sizeof(tmp_path), "/tmp/tarski_embed_rec_%ld.json", (long)getpid());
+    if (!tarski_receipt_write_json(in, tmp_path)) return;
+    FILE *rf = fopen(tmp_path, "rb");
+    if (!rf) {
+        (void)unlink(tmp_path);
+        return;
+    }
+    fputs("<script id=\"tarski-receipt-json\" type=\"application/json\">\n", fp);
+    int prev = 0;
+    int ch;
+    while ((ch = fgetc(rf)) != EOF) {
+        if (prev == '<' && ch == '/') {
+            fputc('\\', fp);
+            fputc('/', fp);
+        } else {
+            fputc(ch, fp);
+        }
+        prev = ch;
+    }
+    fputs("\n</script>\n", fp);
+    fclose(rf);
+    (void)unlink(tmp_path);
 }
 
 bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path) {
@@ -172,7 +200,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     write_html_escaped(fp, vstr);
     fputs(
         "</span>\n"
-        "    <a class=\"btn\" href=\"/api/last-receipt\" download=\"tarski.receipt.json\">Download Receipt (.json)</a>\n"
+        "    <button class=\"btn\" type=\"button\" onclick=\"downloadReceipt()\">Download Receipt (.json)</button>\n"
         "    <button class=\"btn\" onclick=\"toggleTheme()\">Toggle Theme</button>\n"
         "  </div>\n</header>\n<main>\n", fp);
 
@@ -389,6 +417,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "  <div id=\"ins-ai\"></div>\n"
         "</aside>\n", fp);
 
+    write_embedded_receipt_script(fp, in);
     fputs("<script>\nconst DAG_DATA = {\n  nodes: [\n", fp);
     for (uint32_t i = 0u; i < in->audit->pruned_node_count; ++i) {
         uint32_t nid = in->audit->pruned_nodes[i];
@@ -416,6 +445,16 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     }
     fputs("  ]\n};\n", fp);
 
+    fputs(
+        "async function downloadReceipt(){"
+        "const el=document.getElementById('tarski-receipt-json');"
+        "let txt=el?el.textContent.trim():'';"
+        "if(!txt&&window.location.protocol!=='file:'){try{const r=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});if(r.ok)txt=await r.text();}catch(e){}}"
+        "if(!txt){alert('Receipt JSON unavailable.');return;}"
+        "const slug=(document.title||'tarski').replace(/^TARSKI\\s*[\\u2014-]\\s*/,'').replace(/[^A-Za-z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'tarski';"
+        "const b=new Blob([txt],{type:'application/json'});const u=URL.createObjectURL(b);"
+        "const a=document.createElement('a');a.href=u;a.download=slug+'.receipt.json';document.body.appendChild(a);a.click();a.remove();"
+        "setTimeout(()=>URL.revokeObjectURL(u),1500);}\n", fp);
     fputs(
         "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');if(dagReady)drawDag();}\n"
         "function copyHash(btn,val){navigator.clipboard&&navigator.clipboard.writeText(val);const v=btn.querySelector('.hp-v');const old=v.textContent;v.textContent='Copied';setTimeout(()=>v.textContent=old,900);}\n"

@@ -17,6 +17,7 @@
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define TARSKI_STUDIO_STATUS_PATH   "/tmp/tarski_studio_status.json"
@@ -818,6 +819,21 @@ static void handle_api_status(TarskiHttpResponse *res) {
     res->body_len = len;
 }
 
+static const char *pick_newest_file(const char *const *paths, size_t count) {
+    const char *best = NULL;
+    time_t best_mtime = 0;
+    for (size_t i = 0u; i < count; ++i) {
+        struct stat st;
+        if (paths[i] && stat(paths[i], &st) == 0 && S_ISREG(st.st_mode)) {
+            if (!best || st.st_mtime > best_mtime) {
+                best = paths[i];
+                best_mtime = st.st_mtime;
+            }
+        }
+    }
+    return best;
+}
+
 void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
     memset(res, 0, sizeof(*res));
     if (!req) {
@@ -845,11 +861,17 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
         handle_api_status(res);
         return;
     }
-    if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/api/last-report") == 0) {
+    if ((strcmp(req->method, "GET") == 0 || strcmp(req->method, "HEAD") == 0) && strcmp(req->path, "/api/last-report") == 0) {
+        static const char *const report_candidates[] = {
+            "./tarski_report.html",
+            TARSKI_STUDIO_HTML_PATH,
+            "/tmp/tarski_last_report.html"
+        };
+        const char *chosen = pick_newest_file(report_candidates, 3u);
         size_t hlen = 0u;
-        char *html = read_file_all(TARSKI_STUDIO_HTML_PATH, &hlen);
+        char *html = chosen ? read_file_all(chosen, &hlen) : NULL;
         if (!html) {
-            set_json_resp(res, 404, "Not Found", "{\"error\":\"no audit report generated yet\"}\n");
+            set_json_resp(res, 404, "Not Found", "{\"error\":\"no HTML report generated yet\"}\n");
             return;
         }
         res->status_code = 200;
@@ -860,16 +882,22 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
         res->body_len = hlen;
         return;
     }
-    if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/api/last-receipt") == 0) {
+    if ((strcmp(req->method, "GET") == 0 || strcmp(req->method, "HEAD") == 0) && strcmp(req->path, "/api/last-receipt") == 0) {
+        static const char *const receipt_candidates[] = {
+            "./tarski.receipt.json",
+            TARSKI_STUDIO_RECEIPT_PATH,
+            "/tmp/tarski_last_receipt.json"
+        };
+        const char *chosen = pick_newest_file(receipt_candidates, 3u);
         size_t rlen = 0u;
-        char *json = read_file_all(TARSKI_STUDIO_RECEIPT_PATH, &rlen);
+        char *json = chosen ? read_file_all(chosen, &rlen) : NULL;
         if (!json) {
             set_json_resp(res, 404, "Not Found", "{\"error\":\"no receipt generated yet\"}\n");
             return;
         }
         res->status_code = 200;
         res->status_text = "OK";
-        res->content_type = "application/json; charset=utf-8";
+        res->content_type = "application/json";
         res->extra_headers = "Content-Disposition: attachment; filename=\"tarski.receipt.json\"\r\n";
         res->no_cache = true;
         res->body = json;
