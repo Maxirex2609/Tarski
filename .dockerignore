@@ -1,0 +1,13 @@
+.git
+.vscode
+build/
+tarski
+tarski-studio.exe
+*.o
+*.ndjson
+*.receipt.json
+*.ladder.json
+*.explain.json
+*.html
+*.svg
+__pycache__/

@@ -1,0 +1,24 @@
+services:
+  tarski-studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tarski:1.3.0
+    container_name: tarski-studio
+    ports:
+      - "8080:8080"
+    volumes:
+      - "${TARSKI_WORKSPACE:-./}:/workspace"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - TARSKI_GEMINI_MODEL=${TARSKI_GEMINI_MODEL:-gemini-4-hydrogen}
+      - TARSKI_LLM_BASE_URL=${TARSKI_LLM_BASE_URL:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/status"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
