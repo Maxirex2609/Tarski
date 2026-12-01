@@ -1,0 +1,94 @@
+{
+  "suite": "TARSKI v1.3.0 Hall of Fame & Adversarial Suite",
+  "targets": [
+    {
+      "id": 1,
+      "name": "Erdos #1139",
+      "category": "research",
+      "repo": "~/erdos-lean-proofs",
+      "remote": "https://github.com/erdosproblems/erdos-lean-proofs.git",
+      "target": "Erdos1139.erdos_1139",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 2,
+      "name": "Erdos #881 (k=2)",
+      "category": "research",
+      "repo": "~/erdos-lean-proofs",
+      "remote": "https://github.com/erdosproblems/erdos-lean-proofs.git",
+      "target": "erdos_881_two",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 3,
+      "name": "Polynomial Freiman-Ruzsa (PFR)",
+      "category": "hall_of_fame",
+      "repo": "/tmp/tarski_hof_repos/pfr",
+      "remote": "https://github.com/teorth/pfr.git",
+      "target": "PFR_conjecture",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 4,
+      "name": "Prime Number Theorem+ (PNT+)",
+      "category": "hall_of_fame",
+      "repo": "/tmp/tarski_hof_repos/PrimeNumberTheoremAnd",
+      "remote": "https://github.com/AlexKontorovich/PrimeNumberTheoremAnd.git",
+      "target": "WeakPNT",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 5,
+      "name": "Dirichlet's Theorem (Primes in AP)",
+      "category": "mathlib",
+      "repo": "/tmp/tarski_hof_repos/mathlib4",
+      "remote": "https://github.com/leanprover-community/mathlib4.git",
+      "target": "Nat.forall_exists_prime_gt_and_eq_mod",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 6,
+      "name": "Quadratic Reciprocity",
+      "category": "mathlib",
+      "repo": "/tmp/tarski_hof_repos/mathlib4",
+      "remote": "https://github.com/leanprover-community/mathlib4.git",
+      "target": "legendreSym.quadratic_reciprocity",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 7,
+      "name": "Fundamental Theorem of Algebra",
+      "category": "mathlib",
+      "repo": "/tmp/tarski_hof_repos/mathlib4",
+      "remote": "https://github.com/leanprover-community/mathlib4.git",
+      "target": "Complex.isAlgClosed",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 8,
+      "name": "Sylow's First Theorem",
+      "category": "mathlib",
+      "repo": "/tmp/tarski_hof_repos/mathlib4",
+      "remote": "https://github.com/leanprover-community/mathlib4.git",
+      "target": "Sylow.exists_subgroup_card_pow_prime",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 9,
+      "name": "Uncountability of R (Cantor)",
+      "category": "mathlib",
+      "repo": "/tmp/tarski_hof_repos/mathlib4",
+      "remote": "https://github.com/leanprover-community/mathlib4.git",
+      "target": "Cardinal.not_countable_real",
+      "expected_verdict": "VERIFIED"
+    },
+    {
+      "id": 10,
+      "name": "Adversarial: sorry + Tampered Receipt",
+      "category": "adversarial",
+      "repo": "~/tarski_stress",
+      "target": "TarskiStress.bad_stub",
+      "expected_verdict": "REJECTED"
+    }
+  ]
+}
