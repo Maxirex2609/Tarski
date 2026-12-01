@@ -10,6 +10,7 @@
 #include "decompiler/sig_extract.h"
 #include "gauntlet/runner.h"
 #include "ledger/badge.h"
+#include "ledger/batch.h"
 #include "ledger/html_report.h"
 #include "ledger/receipt.h"
 #include "preflight/fuzzer.h"
@@ -35,6 +36,7 @@ static void print_usage(const char *prog) {
         "TARSKI v1.3.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
+        "  %s batch --repo <path> --targets-file <file> --out-dir <dir> [--fast] [--jobs N] [--skip-build]\n"
         "  %s explain <tarski.ladder.json> [--out <path>] [--provider <gemini|anthropic|openai>] [--model <id>] [--base-url <url>] [--semantic-audit] [--cmd <cmd>] [--skeleton]\n"
         "  %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>] [--desc <text>]\n"
         "  %s keygen [--dir <path>]\n"
@@ -59,7 +61,7 @@ static void print_usage(const char *prog) {
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
         "  --badge <path>      SVG verification badge output path (default: tarski_badge.svg)\n"
         "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n",
-        prog, prog, prog, prog, prog, prog, prog, prog);
+        prog, prog, prog, prog, prog, prog, prog, prog, prog);
 }
 
 static void default_key_dir(char *out, size_t cap) {
@@ -103,6 +105,100 @@ static int run_serve_cli(int argc, char **argv) {
         }
     }
     return tarski_http_serve(host, port);
+}
+
+static int run_batch_cli(int argc, char **argv) {
+    const char *repo_path = NULL;
+    const char *targets_file = NULL;
+    const char *out_dir = "tarski_batch_out";
+    const char *spec_path = NULL;
+    const char *kernels_csv = NULL;
+    char key_dir_buf[1024];
+    default_key_dir(key_dir_buf, sizeof(key_dir_buf));
+    const char *key_dir = key_dir_buf;
+    uint32_t max_jobs = 4u;
+    uint32_t timeout_ms = 120000u;
+    bool fast_mode = false;
+    bool skip_build = false;
+    bool show_internals = false;
+
+    for (int i = 2; i < argc; ++i) {
+        if (strcmp(argv[i], "--repo") == 0 && i + 1 < argc) {
+            repo_path = argv[++i];
+        } else if (strcmp(argv[i], "--targets-file") == 0 && i + 1 < argc) {
+            targets_file = argv[++i];
+        } else if (strcmp(argv[i], "--out-dir") == 0 && i + 1 < argc) {
+            out_dir = argv[++i];
+        } else if (strcmp(argv[i], "--spec") == 0 && i + 1 < argc) {
+            spec_path = argv[++i];
+        } else if (strcmp(argv[i], "--key") == 0 && i + 1 < argc) {
+            key_dir = argv[++i];
+        } else if (strcmp(argv[i], "--kernels") == 0 && i + 1 < argc) {
+            kernels_csv = argv[++i];
+        } else if (strcmp(argv[i], "--jobs") == 0 && i + 1 < argc) {
+            unsigned long v = strtoul(argv[++i], NULL, 10);
+            max_jobs = (v > 0ul && v <= TARSKI_MAX_KERNELS) ? (uint32_t)v : 4u;
+        } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
+            unsigned long v = strtoul(argv[++i], NULL, 10);
+            timeout_ms = (v > 0ul && v <= UINT32_MAX) ? (uint32_t)v : 120000u;
+        } else if (strcmp(argv[i], "--fast") == 0) {
+            fast_mode = true;
+        } else if (strcmp(argv[i], "--skip-build") == 0) {
+            skip_build = true;
+        } else if (strcmp(argv[i], "--show-internals") == 0) {
+            show_internals = true;
+        } else if (argv[i][0] != '-' && !repo_path) {
+            repo_path = argv[i];
+        } else {
+            fprintf(stderr, "error: unknown or incomplete batch option '%s'\n", argv[i]);
+            return 1;
+        }
+    }
+
+    if (!repo_path || !targets_file) {
+        fprintf(stderr, "error: --repo <path> and --targets-file <file> are required for batch mode\n");
+        return 1;
+    }
+
+    TarskiBatchConfig bcfg;
+    memset(&bcfg, 0, sizeof(bcfg));
+    bcfg.repo_path = repo_path;
+    bcfg.targets_file = targets_file;
+    bcfg.out_dir = out_dir;
+    bcfg.spec_path = spec_path;
+    bcfg.key_dir = key_dir;
+    bcfg.kernels_csv = kernels_csv;
+    bcfg.max_jobs = max_jobs;
+    bcfg.timeout_ms = timeout_ms;
+    bcfg.fast_mode = fast_mode;
+    bcfg.skip_build = skip_build;
+    bcfg.show_internals = show_internals;
+
+    TarskiBatchSummary sum;
+    int rc = tarski_batch_run(&bcfg, &sum);
+
+    printf("============================================================\n");
+    printf("TARSKI v1.3.0 BATCH AUDIT SUMMARY\n");
+    printf("============================================================\n");
+    printf("  %-18s: %u total (%u verified, %u rejected, %u errors)\n",
+           "Results", sum.count, sum.verified_count, sum.rejected_count, sum.error_count);
+    printf("  %-18s: %llu ms\n", "Total Wall Time", (unsigned long long)sum.total_wall_ms);
+    printf("  %-18s: %s/batch_summary.json\n", "JSON Summary", out_dir);
+    printf("  %-18s: %s/batch_summary.md\n", "Markdown Summary", out_dir);
+    for (uint32_t i = 0u; i < sum.count; ++i) {
+        const TarskiBatchEntryResult *e = &sum.entries[i];
+        printf("    - %-36s %-10s (%u/%u kernels, cone -%.2f%%, %llu ms)\n",
+               e->target,
+               e->verdict,
+               e->kernels_passed,
+               e->kernels_total,
+               e->cone_reduction_pct,
+               (unsigned long long)e->wall_ms);
+    }
+    printf("============================================================\n");
+
+    tarski_batch_summary_destroy(&sum);
+    return rc;
 }
 
 static int run_init_ci_cli(int argc, char **argv) {
@@ -442,6 +538,7 @@ int main(int argc, char **argv) {
         return (argc < 2) ? 1 : 0;
     }
 
+    if (strcmp(argv[1], "batch") == 0)     return run_batch_cli(argc, argv);
     if (strcmp(argv[1], "serve") == 0)     return run_serve_cli(argc, argv);
     if (strcmp(argv[1], "init-ci") == 0)   return run_init_ci_cli(argc, argv);
     if (strcmp(argv[1], "explain") == 0)   return run_explain_cli(argc, argv);
@@ -451,7 +548,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[1], "preflight") == 0) return run_preflight_cli(argc, argv);
 
     if (strcmp(argv[1], "audit") != 0 || argc < 3) {
-        fprintf(stderr, "error: expected `audit`, `explain`, `pin-spec`, `keygen`, `verify`, `preflight`, `serve`, or `init-ci`\n\n");
+        fprintf(stderr, "error: expected `audit`, `batch`, `explain`, `pin-spec`, `keygen`, `verify`, `preflight`, `serve`, or `init-ci`\n\n");
         print_usage(argv[0]);
         return 1;
     }

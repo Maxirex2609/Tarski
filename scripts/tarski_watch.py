@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Left-to-Solve / local Lean 4 theorem watcher bridge for `tarski batch`."""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+THEOREM_RE = re.compile(r"^\s*(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_']*)\b")
+NS_RE = re.compile(r"^\s*namespace\s+([A-Za-z_][A-Za-z0-9_.']*)\b")
+END_RE = re.compile(r"^\s*end\s+([A-Za-z_][A-Za-z0-9_.']*)\b")
+
+
+def fetch_solved_from_api(api_url: str, timeout_s: int = 15) -> list[dict]:
+    req = urllib.request.Request(
+        api_url,
+        headers={"User-Agent": "tarski-watch/1.3.0", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+    data = json.loads(raw)
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("problems", "solved", "items", "data", "results"):
+            if isinstance(data.get(key), list):
+                return data[key]
+    return []
+
+
+def scan_local_repo_targets(repo_path: Path) -> list[tuple[str, str]]:
+    targets: list[tuple[str, str]] = []
+    for lean_file in sorted(repo_path.rglob("*.lean")):
+        parts = lean_file.parts
+        if ".lake" in parts or "lakefile.lean" == lean_file.name:
+            continue
+        rel = lean_file.relative_to(repo_path).with_suffix("")
+        module_name = ".".join(rel.parts)
+        ns_stack: list[str] = []
+        try:
+            lines = lean_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            m_ns = NS_RE.match(line)
+            if m_ns:
+                ns_stack.append(m_ns.group(1))
+                continue
+            m_end = END_RE.match(line)
+            if m_end and ns_stack and ns_stack[-1] == m_end.group(1):
+                ns_stack.pop()
+                continue
+            m_thm = THEOREM_RE.match(line)
+            if m_thm:
+                name = m_thm.group(1)
+                full_name = ".".join(ns_stack + [name]) if ns_stack else name
+                targets.append((module_name, full_name))
+    return targets
+
+
+def extract_api_targets(entries: list[dict]) -> list[tuple[str, str]]:
+    targets: list[tuple[str, str]] = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        target = (
+            item.get("target")
+            or item.get("theorem")
+            or item.get("lean_name")
+            or item.get("declaration")
+        )
+        module = item.get("module") or ""
+        if isinstance(target, str) and target.strip():
+            targets.append((str(module).strip(), target.strip()))
+    return targets
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Fetch solved theorems from Left-to-Solve or scan a local Lean 4 repo and run `tarski batch`."
+    )
+    parser.add_argument("--repo", required=True, help="Path to local Lean 4 repository to audit")
+    parser.add_argument("--api-url", default="https://lefttosolve.com/api/solved", help="Left-to-Solve solved API URL")
+    parser.add_argument("--local-only", action="store_true", help="Scan --repo .lean files directly without HTTP fetch")
+    parser.add_argument("--out-dir", default="/tmp/tarski_watch_out", help="Output directory for receipts and summaries")
+    parser.add_argument("--tarski-bin", default="./tarski", help="Path to tarski binary")
+    parser.add_argument("--jobs", type=int, default=4, help="Max parallel kernel jobs")
+    parser.add_argument("--fast", action="store_true", help="Pass --fast to tarski batch")
+    parser.add_argument("--skip-build", action="store_true", help="Pass --skip-build to tarski batch")
+    parser.add_argument("--limit", type=int, default=0, help="Optional cap on number of targets")
+    args = parser.parse_args()
+
+    repo_path = Path(args.repo).expanduser().resolve()
+    out_dir = Path(args.out_dir).expanduser().resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    targets: list[tuple[str, str]] = []
+    if not args.local_only:
+        try:
+            api_entries = fetch_solved_from_api(args.api_url)
+            targets = extract_api_targets(api_entries)
+            print(f"[watch] Fetched {len(targets)} target(s) from {args.api_url}")
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            print(f"[watch] API fetch unavailable ({exc}); falling back to local scan of {repo_path}")
+
+    if not targets:
+        targets = scan_local_repo_targets(repo_path)
+        print(f"[watch] Discovered {len(targets)} theorem(s) in {repo_path}")
+
+    if args.limit > 0:
+        targets = targets[: args.limit]
+
+    if not targets:
+        print("[watch] No targets found.", file=sys.stderr)
+        return 1
+
+    targets_file = out_dir / "targets.txt"
+    with targets_file.open("w", encoding="utf-8") as f:
+        f.write("# Generated by scripts/tarski_watch.py\n")
+        for mod, tgt in targets:
+            if mod:
+                f.write(f"{mod} | {tgt}\n")
+            else:
+                f.write(f"{tgt}\n")
+
+    cmd = [
+        args.tarski_bin,
+        "batch",
+        "--repo",
+        str(repo_path),
+        "--targets-file",
+        str(targets_file),
+        "--out-dir",
+        str(out_dir),
+        "--jobs",
+        str(args.jobs),
+    ]
+    if args.fast:
+        cmd.append("--fast")
+    if args.skip_build:
+        cmd.append("--skip-build")
+
+    print(f"[watch] Running: {' '.join(cmd)}")
+    proc = subprocess.run(cmd, check=False)
+
+    summary_path = out_dir / "batch_summary.json"
+    if not summary_path.exists():
+        print(f"[watch] Missing {summary_path} (exit={proc.returncode})", file=sys.stderr)
+        return proc.returncode or 1
+
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    print("\n=== TARSKI WATCH BREAKDOWN ===")
+    print(
+        f"VERIFIED: {summary.get('verified', 0)} | "
+        f"REJECTED: {summary.get('rejected', 0)} | "
+        f"ERROR: {summary.get('errors', 0)} | "
+        f"WALL: {summary.get('total_wall_ms', 0)} ms"
+    )
+    for item in summary.get("results", []):
+        print(
+            f"  [{item.get('verdict', 'ERROR'):10s}] {item.get('target')} "
+            f"(kernels {item.get('kernels_passed', 0)}/{item.get('kernels_total', 0)}, "
+            f"cone -{item.get('cone_reduction_pct', 0.0):.2f}%) -> {item.get('receipt_path')}"
+        )
+
+    return proc.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

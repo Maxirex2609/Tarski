@@ -1,6 +1,5 @@
-CC := gcc
-MINGW_CC := x86_64-w64-mingw32-gcc
-
+CC                  := gcc
+MINGW_CC            := x86_64-w64-mingw32-gcc
 CFLAGS_COMMON       := -std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -I.
 CFLAGS_DEBUG        := $(CFLAGS_COMMON) -g3 -O0 -DTARSKI_DEBUG
 CFLAGS_ASAN         := $(CFLAGS_COMMON) -g3 -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -DTARSKI_DEBUG
@@ -21,8 +20,9 @@ GAUNTLET_SRCS  := core/sha256.c gauntlet/runner.c
 REGISTRY_SRCS  := $(DAG_SRCS) registry/spec_registry.c
 PREFLIGHT_SRCS := preflight/fuzzer.c
 LEDGER_SRCS    := $(REGISTRY_SRCS) decompiler/attribution.c decompiler/sig_extract.c decompiler/ladder.c decompiler/explain.c gauntlet/runner.c ledger/receipt.c ledger/html_report.c ledger/badge.c
+BATCH_SRCS     := $(LEDGER_SRCS) decompiler/cone_slice.c ledger/batch.c
 SERVER_SRCS    := $(LEDGER_SRCS) server/http_server.c
-ALL_SRCS       := $(SERVER_SRCS) decompiler/cone_slice.c $(PREFLIGHT_SRCS) main.c
+ALL_SRCS       := $(SERVER_SRCS) decompiler/cone_slice.c ledger/batch.c $(PREFLIGHT_SRCS) main.c
 
 .PHONY: all debug asan release launcher clean
 
@@ -46,6 +46,7 @@ debug: $(BUILD_DIR)
 	$(CC) $(CFLAGS_DEBUG) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_DEBUG) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
 	$(CC) $(CFLAGS_DEBUG) $(SERVER_SRCS) tests/test_server.c -o $(BUILD_DIR)/test_server
+	$(CC) $(CFLAGS_DEBUG) $(BATCH_SRCS) tests/test_batch.c -o $(BUILD_DIR)/test_batch
 	$(CC) $(CFLAGS_DEBUG) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
@@ -61,6 +62,7 @@ debug: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
 	./$(BUILD_DIR)/test_server
+	./$(BUILD_DIR)/test_batch
 
 asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
@@ -77,6 +79,7 @@ asan: $(BUILD_DIR)
 	$(CC) $(CFLAGS_ASAN) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_ASAN) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
 	$(CC) $(CFLAGS_ASAN) $(SERVER_SRCS) tests/test_server.c -o $(BUILD_DIR)/test_server
+	$(CC) $(CFLAGS_ASAN) $(BATCH_SRCS) tests/test_batch.c -o $(BUILD_DIR)/test_batch
 	$(CC) $(CFLAGS_ASAN) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
@@ -92,6 +95,7 @@ asan: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
 	./$(BUILD_DIR)/test_server
+	./$(BUILD_DIR)/test_batch
 
 release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_TEST_RELEASE) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
@@ -108,6 +112,7 @@ release: $(BUILD_DIR)
 	$(CC) $(CFLAGS_TEST_RELEASE) $(PREFLIGHT_SRCS) tests/test_preflight.c -o $(BUILD_DIR)/test_preflight
 	$(CC) $(CFLAGS_TEST_RELEASE) $(LEDGER_SRCS) tests/test_ledger.c -o $(BUILD_DIR)/test_ledger
 	$(CC) $(CFLAGS_TEST_RELEASE) $(SERVER_SRCS) tests/test_server.c -o $(BUILD_DIR)/test_server
+	$(CC) $(CFLAGS_TEST_RELEASE) $(BATCH_SRCS) tests/test_batch.c -o $(BUILD_DIR)/test_batch
 	$(CC) $(CFLAGS_RELEASE) $(ALL_SRCS) -o tarski
 	./$(BUILD_DIR)/test_core
 	./$(BUILD_DIR)/test_ndjson
@@ -123,6 +128,7 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_preflight
 	./$(BUILD_DIR)/test_ledger
 	./$(BUILD_DIR)/test_server
+	./$(BUILD_DIR)/test_batch
 
 launcher:
 	$(MINGW_CC) -std=c17 -Wall -Wextra -Werror -O2 -mwindows -o tarski-studio.exe launcher/tarski_studio_win.c -lws2_32 -lshell32
