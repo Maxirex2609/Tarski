@@ -32,10 +32,10 @@ static uint64_t now_ms(void) {
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v1.1.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
+        "TARSKI v1.3.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
-        "  %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>] [--model <name>] [--skeleton]\n"
+        "  %s explain <tarski.ladder.json> [--out <path>] [--provider <gemini|anthropic|openai>] [--model <id>] [--base-url <url>] [--semantic-audit] [--cmd <cmd>] [--skeleton]\n"
         "  %s pin-spec <repo_path> --target <TheoremName> [--out <registry.json>] [--desc <text>]\n"
         "  %s keygen [--dir <path>]\n"
         "  %s verify <tarski.receipt.json>\n"
@@ -128,23 +128,31 @@ static int run_init_ci_cli(int argc, char **argv) {
 
 static int run_explain_cli(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "error: usage: %s explain <tarski.ladder.json> [--out <tarski.explain.json>] [--cmd <adapter_cmd>] [--model <name>] [--skeleton]\n", argv[0]);
+        fprintf(stderr, "error: usage: %s explain <tarski.ladder.json> [--out <path>] [--provider <gemini|anthropic|openai>] [--model <id>] [--base-url <url>] [--semantic-audit] [--cmd <cmd>] [--skeleton]\n", argv[0]);
         return 1;
     }
     const char *ladder_path = argv[2];
     const char *out_path = "tarski.explain.json";
+    const char *provider = "gemini";
     const char *ext_cmd = getenv("TARSKI_EXPLAIN_CMD");
-    const char *api_key = getenv("GEMINI_API_KEY");
-    const char *model = "gemini-2.5-flash";
+    const char *model = NULL;
+    const char *base_url = getenv("TARSKI_LLM_BASE_URL");
+    bool semantic_audit = false;
     bool skeleton = false;
 
     for (int i = 3; i < argc; ++i) {
         if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
             out_path = argv[++i];
+        } else if (strcmp(argv[i], "--provider") == 0 && i + 1 < argc) {
+            provider = argv[++i];
         } else if (strcmp(argv[i], "--cmd") == 0 && i + 1 < argc) {
             ext_cmd = argv[++i];
         } else if (strcmp(argv[i], "--model") == 0 && i + 1 < argc) {
             model = argv[++i];
+        } else if (strcmp(argv[i], "--base-url") == 0 && i + 1 < argc) {
+            base_url = argv[++i];
+        } else if (strcmp(argv[i], "--semantic-audit") == 0) {
+            semantic_audit = true;
         } else if (strcmp(argv[i], "--skeleton") == 0) {
             skeleton = true;
         } else {
@@ -155,9 +163,11 @@ static int run_explain_cli(int argc, char **argv) {
 
     TarskiExplainConfig ecfg;
     memset(&ecfg, 0, sizeof(ecfg));
+    ecfg.provider = provider;
     ecfg.external_cmd = ext_cmd;
-    ecfg.gemini_api_key = api_key;
     ecfg.model = model;
+    ecfg.base_url = base_url;
+    ecfg.semantic_audit = semantic_audit;
     ecfg.skeleton_only = skeleton;
 
     if (!tarski_explain_generate_ex(ladder_path, out_path, &ecfg)) {
@@ -165,23 +175,14 @@ static int run_explain_cli(int argc, char **argv) {
         return 1;
     }
 
-    char gen_label[160];
-    if (skeleton) {
-        snprintf(gen_label, sizeof(gen_label), "tarski-skeleton-v1.1 (forced --skeleton)");
-    } else if (ext_cmd && ext_cmd[0]) {
-        snprintf(gen_label, sizeof(gen_label), "%s", ext_cmd);
-    } else if (api_key && api_key[0]) {
-        snprintf(gen_label, sizeof(gen_label), "gemini:%s", model);
-    } else {
-        snprintf(gen_label, sizeof(gen_label), "tarski-skeleton-v1.1 (set GEMINI_API_KEY for live LLM)");
-    }
-
+    const char *eff_model = (model && model[0]) ? model : TARSKI_DEFAULT_GEMINI_MODEL;
     printf("============================================================\n");
-    printf("TARSKI PROOF EXPLAINER (NON-VERIFIED LAYER)\n");
+    printf("TARSKI v1.3.0 PROOF EXPLAINER (NON-VERIFIED LAYER)\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Input Ladder", ladder_path);
     printf("  %-18s: %s\n", "Output JSON", out_path);
-    printf("  %-18s: %s\n", "Generator", gen_label);
+    printf("  %-18s: %s (%s)\n", "Provider", skeleton ? "skeleton" : provider, skeleton ? "tarski-skeleton-v1.3" : eff_model);
+    printf("  %-18s: %s\n", "Semantic Audit", semantic_audit ? "ENABLED" : "OFF");
     printf("  %-18s: %s\n", "Trust Tag", TARSKI_EXPLAIN_TRUST_TAG);
     printf("  %-18s: %s\n", "Receipt Signed", "NO (strictly excluded from Ed25519 signature)");
     printf("============================================================\n");
@@ -663,7 +664,7 @@ int main(int argc, char **argv) {
     tarski_env_destroy(&env);
     uint64_t t_c17_total_ms = now_ms() - t_c17_start;
 
-    /* Phase C: Parallel multi-kernel gauntlet (con-ron, nanoda & con-leche verify the compact target cone) */
+    /* Phase C: Parallel multi-kernel gauntlet */
     gcfg.cone_ndjson_path = has_cone ? cone_path : NULL;
     tarski_gauntlet_run_kernels(&gcfg, &gauntlet);
     if (has_cone) {
@@ -732,7 +733,7 @@ int main(int argc, char **argv) {
     const char *target_sig = audit.target_found ? tarski_sig_get(&sigs, audit.target_node) : NULL;
 
     printf("============================================================\n");
-    printf("TARSKI v1.1.0 AUDIT SUMMARY\n");
+    printf("TARSKI v1.3.0 AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);

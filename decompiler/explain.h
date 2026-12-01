@@ -5,7 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define TARSKI_EXPLAIN_TRUST_TAG "UNVERIFIED_AI_EXPLANATION"
+#define TARSKI_EXPLAIN_TRUST_TAG     "UNVERIFIED_AI_EXPLANATION"
+#define TARSKI_DEFAULT_GEMINI_MODEL  "gemini-4-hydrogen"
 
 typedef struct TarskiExplainEntry {
     uint32_t step;
@@ -19,22 +20,37 @@ typedef struct TarskiExplainSet {
     char trust_tag[64];
     char generator[128];
     char target_theorem[256];
+    char *executive_overview; /* Optional 3-paragraph proof strategy sketch (unverified) */
+    char *semantic_audit;     /* Optional --semantic-audit vacuity/circularity check (unverified) */
     TarskiExplainEntry *entries;
     uint32_t count;
     uint32_t cap;
 } TarskiExplainSet;
 
 typedef struct TarskiExplainConfig {
+    const char *provider;       /* "gemini" (default), "anthropic", or "openai" */
     const char *external_cmd;   /* Custom adapter command (--cmd / TARSKI_EXPLAIN_CMD) */
-    const char *gemini_api_key; /* Optional GEMINI_API_KEY for live Gemini REST via curl */
-    const char *model;          /* Optional model name (default: "gemini-2.5-flash") */
+    const char *api_key;        /* Provider API key (overrides env lookup if non-NULL) */
+    const char *gemini_api_key; /* Legacy alias for Gemini API key */
+    const char *model;          /* Optional model name (default: gemini-4-hydrogen) */
+    const char *base_url;       /* Optional custom base URL (--base-url / TARSKI_LLM_BASE_URL) */
+    bool semantic_audit;        /* Request vacuity/circularity/intent-mismatch audit */
     bool skeleton_only;         /* Force offline structural skeleton (--skeleton) */
 } TarskiExplainConfig;
 
 void tarski_explain_init(TarskiExplainSet *set);
 void tarski_explain_destroy(TarskiExplainSet *set);
 
-/* Full configurable explanation generator (Gemini REST / external adapter / offline skeleton).
+/* Resolves endpoint URL for provider ("gemini" | "anthropic" | "openai"). */
+bool tarski_explain_build_endpoint_url(
+    const char *provider,
+    const char *model,
+    const char *base_url,
+    char *out_url,
+    size_t cap
+);
+
+/* Full configurable explanation generator (Gemini / Anthropic / OpenAI / external cmd / skeleton).
  * Always stamps `trust_tag: "UNVERIFIED_AI_EXPLANATION"` and `verified_by_kernel: false`. */
 bool tarski_explain_generate_ex(
     const char *ladder_json_path,
@@ -49,7 +65,17 @@ bool tarski_explain_generate_file(
     const char *external_cmd
 );
 
-/* Parses a raw Gemini generateContent REST JSON response into a TarskiExplainSet. */
+/* Parses raw provider REST JSON response into a TarskiExplainSet. */
+bool tarski_explain_parse_provider_response(
+    const char *provider,
+    const char *resp_json,
+    size_t resp_len,
+    const char *model_name,
+    const char *fallback_target,
+    TarskiExplainSet *out
+);
+
+/* Legacy wrapper for Gemini generateContent REST responses. */
 bool tarski_explain_parse_gemini_response(
     const char *resp_json,
     size_t resp_len,

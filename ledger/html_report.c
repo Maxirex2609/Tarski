@@ -78,7 +78,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ? tarski_sig_get(in->sigs, in->audit->target_node)
         : NULL;
 
-    /* 1. Document Head & Warm Editorial Styles */
     fputs(
         "<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n"
         "<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
@@ -145,8 +144,9 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ".inspector.open{right:0;}\n"
         ".ins-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}\n"
         ".ins-hdr h3{font-family:Georgia,serif;font-size:17px;word-break:break-word;}\n"
-        ".ai-box{border:1px solid var(--amber);background:rgba(180,83,9,0.06);border-radius:7px;padding:12px 14px;margin-top:12px;}\n"
+        ".ai-box{border:1px solid var(--amber);background:rgba(180,83,9,0.06);border-radius:7px;padding:14px 16px;margin:12px 0;}\n"
         ".ai-tag{font-size:10.5px;font-weight:700;letter-spacing:0.06em;color:var(--amber);text-transform:uppercase;margin-bottom:6px;}\n"
+        ".ai-prose{font-family:Georgia,'Times New Roman',serif;font-size:14.5px;line-height:1.65;white-space:pre-line;}\n"
         ".step-card{border:1px solid var(--border);border-radius:8px;padding:15px 18px;margin-bottom:12px;background:var(--bg);}\n"
         ".step-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;}\n"
         ".tier-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;padding:2px 8px;border-radius:4px;background:var(--surface);border:1px solid var(--border);color:var(--muted);}\n"
@@ -154,7 +154,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ".hidden{display:none;}\n"
         "</style>\n</head>\n<body>\n", fp);
 
-    /* 2. Header with Pure-Vector Geometric TARSKI Wordmark + Download Receipt Button */
     fputs(
         "<header>\n  <div class=\"brand\">\n"
         "    <svg width=\"146\" height=\"24\" viewBox=\"0 0 146 24\" aria-label=\"TARSKI\" fill=\"#C80815\">\n"
@@ -177,7 +176,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "    <button class=\"btn\" onclick=\"toggleTheme()\">Toggle Theme</button>\n"
         "  </div>\n</header>\n<main>\n", fp);
 
-    /* 3. Hero Card */
     fputs("<section class=\"hero\">\n  <div class=\"hero-kicker\">Audited Target Theorem</div>\n  <h1>", fp);
     write_html_escaped(fp, target);
     fputs("</h1>\n  <div class=\"sig-box\">", fp);
@@ -196,7 +194,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
             in->signing_seed ? "SIGNED" : "UNSIGNED");
     fputs("\n  </div>\n</section>\n", fp);
 
-    /* 4. KPI Strip */
     uint32_t kp = in->gauntlet ? in->gauntlet->kernels_passed : 0u;
     uint32_t kf = in->gauntlet ? in->gauntlet->kernels_failed : 0u;
     uint64_t wall = in->gauntlet ? in->gauntlet->wall_ms : 0u;
@@ -227,7 +224,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     }
     fputs("</section>\n", fp);
 
-    /* 5. Tabs */
     fputs(
         "<div class=\"tabs\">\n"
         "  <button class=\"tab active\" onclick=\"showTab('consensus',this)\">Kernel Consensus &amp; Axioms</button>\n"
@@ -236,7 +232,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "  <button class=\"tab\" onclick=\"showTab('attribution',this)\">Human Attribution</button>\n"
         "</div>\n", fp);
 
-    /* Tab 1: Consensus & Axioms */
     fputs("<section id=\"tab-consensus\">\n  <div class=\"card\">\n    <h2>Multi-Kernel Verification Matrix</h2>\n", fp);
     fputs("    <table><thead><tr><th>Kernel</th><th>Status</th><th>Duration</th><th>Peak RSS</th></tr></thead><tbody>\n", fp);
     if (in->gauntlet && in->gauntlet->kernel_count > 0u) {
@@ -280,7 +275,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     }
     fputs("</div>\n  </div>\n</section>\n", fp);
 
-    /* Tab 2: Interactive Proof DAG */
     fputs(
         "<section id=\"tab-dag\" class=\"hidden\">\n  <div class=\"card\">\n"
         "    <h2>Interactive Proof DAG (Sugiyama Layer Layout)</h2>\n"
@@ -292,8 +286,25 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "    <p style=\"font-size:12px;color:var(--muted);margin-top:8px\">Click any node to open the Declaration Inspector. Scroll to zoom; drag to pan.</p>\n"
         "  </div>\n</section>\n", fp);
 
-    /* Tab 3: First-Principles Ladder */
+    /* Tab 3: First-Principles Ladder + Executive Proof Overview */
     fputs("<section id=\"tab-ladder\" class=\"hidden\">\n  <div class=\"card\">\n    <h2>First-Principles Proof Ladder</h2>\n", fp);
+    if (in->explain && in->explain->executive_overview && in->explain->executive_overview[0] != '\0') {
+        fputs("    <div class=\"ai-box\"><div class=\"ai-tag\">Executive Proof Overview &middot; ", fp);
+        write_html_escaped(fp, TARSKI_EXPLAIN_TRUST_TAG);
+        fputs(" (Not Kernel-Verified)</div><div class=\"ai-prose\">", fp);
+        write_html_escaped(fp, in->explain->executive_overview);
+        fputs("</div></div>\n", fp);
+    }
+    if (in->explain && in->explain->semantic_audit && in->explain->semantic_audit[0] != '\0') {
+        fputs("    <div class=\"ai-box\"><div class=\"ai-tag\">Semantic Statement Audit &middot; ", fp);
+        write_html_escaped(fp, TARSKI_EXPLAIN_TRUST_TAG);
+        fputs("</div><div class=\"ai-prose\">", fp);
+        write_html_escaped(fp, in->explain->semantic_audit);
+        fputs("</div></div>\n", fp);
+    }
+    if (!in->explain) {
+        fputs("    <p style=\"font-size:13px;color:var(--muted);margin-bottom:14px\">No plain-English explanation attached yet. Run <code>tarski explain tarski.ladder.json</code> with a configured API key to generate an executive overview and step intuition.</p>\n", fp);
+    }
     if (in->ladder && in->ladder->step_count > 0u) {
         for (uint32_t i = 0u; i < in->ladder->step_count; ++i) {
             const TarskiLadderStep *st = &in->ladder->steps[i];
@@ -314,7 +325,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
             if (ex) {
                 fputs("      <div class=\"ai-box\"><div class=\"ai-tag\">", fp);
                 write_html_escaped(fp, TARSKI_EXPLAIN_TRUST_TAG);
-                fputs(" (Not Kernel-Verified)</div><p style=\"font-size:13px;margin-bottom:6px\">", fp);
+                fputs(" (Not Kernel-Verified)</div><p style=\"font-size:13.5px;margin-bottom:6px;font-family:Georgia,serif\">", fp);
                 write_html_escaped(fp, ex->level_1_first_principles);
                 fputs("</p><p style=\"font-size:12px;color:var(--muted)\">", fp);
                 write_html_escaped(fp, ex->level_2_conceptual);
@@ -327,7 +338,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     }
     fputs("  </div>\n</section>\n", fp);
 
-    /* Tab 4: Human Attribution */
     fputs("<section id=\"tab-attribution\" class=\"hidden\">\n", fp);
     if (in->attribution && in->attribution->computed) {
         const TarskiAttribution *at = in->attribution;
@@ -371,7 +381,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     }
     fputs("</section>\n</main>\n", fp);
 
-    /* Slide-over Node Inspector */
     fputs(
         "<aside id=\"inspector\" class=\"inspector\">\n"
         "  <div class=\"ins-hdr\"><h3 id=\"ins-name\">Node</h3><button class=\"btn\" onclick=\"closeInspector()\">Close</button></div>\n"
@@ -380,7 +389,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "  <div id=\"ins-ai\"></div>\n"
         "</aside>\n", fp);
 
-    /* Embedded DAG JSON */
     fputs("<script>\nconst DAG_DATA = {\n  nodes: [\n", fp);
     for (uint32_t i = 0u; i < in->audit->pruned_node_count; ++i) {
         uint32_t nid = in->audit->pruned_nodes[i];
@@ -408,7 +416,6 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     }
     fputs("  ]\n};\n", fp);
 
-    /* Interactive JS: Theme, Tabs, Copy Hash, Sugiyama Layout + Canvas Renderer + Inspector */
     fputs(
         "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');if(dagReady)drawDag();}\n"
         "function copyHash(btn,val){navigator.clipboard&&navigator.clipboard.writeText(val);const v=btn.querySelector('.hp-v');const old=v.textContent;v.textContent='Copied';setTimeout(()=>v.textContent=old,900);}\n"

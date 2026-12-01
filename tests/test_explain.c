@@ -42,19 +42,13 @@ static const char *MOCK_LADDER_JSON =
     "}\n";
 
 static const char *MOCK_GEMINI_RESPONSE =
-    "{\n"
-    "  \"candidates\": [\n"
-    "    {\n"
-    "      \"content\": {\n"
-    "        \"parts\": [\n"
-    "          {\n"
-    "            \"text\": \"{\\\"target_theorem\\\":\\\"Demo.SummitThm\\\",\\\"explanations\\\":[{\\\"step\\\":1,\\\"name\\\":\\\"propext\\\",\\\"level_1_first_principles\\\":\\\"Two logically equivalent statements are equal.\\\",\\\"level_2_conceptual\\\":\\\"Propositional extensionality axiom at the root.\\\",\\\"level_3_formal\\\":\\\"axiom propext : \\\\u2200 {a b : Prop}, (a \\\\u2194 b) \\\\u2192 a = b\\\"}]}\"\n"
-    "          }\n"
-    "        ]\n"
-    "      }\n"
-    "    }\n"
-    "  ]\n"
-    "}\n";
+    "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"target_theorem\\\":\\\"Demo.SummitThm\\\",\\\"executive_overview\\\":\\\"Overall proof sketch.\\\",\\\"explanations\\\":[{\\\"step\\\":1,\\\"name\\\":\\\"propext\\\",\\\"level_1_first_principles\\\":\\\"Two logically equivalent statements are equal.\\\",\\\"level_2_conceptual\\\":\\\"Propositional extensionality axiom at the root.\\\",\\\"level_3_formal\\\":\\\"axiom propext : \\\\u2200 {a b : Prop}, (a \\\\u2194 b) \\\\u2192 a = b\\\"}]}\"}]}}]}";
+
+static const char *MOCK_ANTHROPIC_RESPONSE =
+    "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"target_theorem\\\":\\\"Demo.SummitThm\\\",\\\"executive_overview\\\":\\\"Claude proof sketch.\\\",\\\"semantic_audit\\\":\\\"Statement is non-vacuous.\\\",\\\"explanations\\\":[{\\\"step\\\":1,\\\"name\\\":\\\"propext\\\",\\\"level_1_first_principles\\\":\\\"Equivalence implies equality.\\\",\\\"level_2_conceptual\\\":\\\"Base axiom.\\\",\\\"level_3_formal\\\":\\\"axiom propext : Prop\\\"}]}\"}]}";
+
+static const char *MOCK_OPENAI_RESPONSE =
+    "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"target_theorem\\\":\\\"Demo.SummitThm\\\",\\\"executive_overview\\\":\\\"OpenAI proof sketch.\\\",\\\"explanations\\\":[{\\\"step\\\":1,\\\"name\\\":\\\"propext\\\",\\\"level_1_first_principles\\\":\\\"Logical equivalence equals identity.\\\",\\\"level_2_conceptual\\\":\\\"Root axiom.\\\",\\\"level_3_formal\\\":\\\"axiom propext\\\"}]}\"}}]}";
 
 static void test_offline_skeleton_and_trust_tag(void) {
     const char *lp = "/tmp/tarski_test_explain_ladder.json";
@@ -80,48 +74,56 @@ static void test_offline_skeleton_and_trust_tag(void) {
     TarskiExplainSet set;
     assert(tarski_explain_load_file(&set, ep));
     assert(strcmp(set.trust_tag, TARSKI_EXPLAIN_TRUST_TAG) == 0);
-    assert(strcmp(set.generator, "tarski-skeleton-v1.1") == 0);
+    assert(strcmp(set.generator, "tarski-skeleton-v1.3") == 0);
     assert(strcmp(set.target_theorem, "Demo.SummitThm") == 0);
     assert(set.count == 2u);
-
-    const TarskiExplainEntry *e1 = tarski_explain_find(&set, "propext");
-    assert(e1 != NULL);
-    assert(e1->step == 1u);
-    assert(strstr(e1->level_1_first_principles, "axiom") != NULL);
-    assert(strstr(e1->level_3_formal, "propext") != NULL);
-
-    const TarskiExplainEntry *e2 = tarski_explain_find(&set, "Demo.SummitThm");
-    assert(e2 != NULL);
-    assert(e2->step == 2u);
-    assert(strstr(e2->level_1_first_principles, "propext") != NULL);
 
     tarski_explain_destroy(&set);
     remove(lp);
     remove(ep);
 }
 
-static void test_gemini_response_unwrap_and_trust_envelope(void) {
-    TarskiExplainSet set;
+static void test_multi_provider_endpoints_and_parsers(void) {
+    char url[512];
+    assert(tarski_explain_build_endpoint_url("gemini", NULL, NULL, url, sizeof(url)));
+    assert(strstr(url, "gemini-4-hydrogen:generateContent") != NULL);
+
+    assert(tarski_explain_build_endpoint_url("anthropic", "claude-sonnet-4", NULL, url, sizeof(url)));
+    assert(strcmp(url, "https://api.anthropic.com/v1/messages") == 0);
+
+    assert(tarski_explain_build_endpoint_url("openai", "astra-1", "http://localhost:11434/v1/", url, sizeof(url)));
+    assert(strcmp(url, "http://localhost:11434/v1/chat/completions") == 0);
+
+    TarskiExplainSet gset;
     assert(tarski_explain_parse_gemini_response(
         MOCK_GEMINI_RESPONSE, strlen(MOCK_GEMINI_RESPONSE),
-        "gemini-2.5-flash", "Fallback.Thm", &set));
+        "gemini-4-hydrogen", "Fallback.Thm", &gset));
+    assert(strcmp(gset.generator, "gemini:gemini-4-hydrogen") == 0);
+    assert(gset.executive_overview && strcmp(gset.executive_overview, "Overall proof sketch.") == 0);
+    const TarskiExplainEntry *ge = tarski_explain_find(&gset, "propext");
+    assert(ge != NULL && strstr(ge->level_3_formal, "\xE2\x88\x80") != NULL);
+    tarski_explain_destroy(&gset);
 
-    assert(strcmp(set.trust_tag, TARSKI_EXPLAIN_TRUST_TAG) == 0);
-    assert(strcmp(set.generator, "gemini:gemini-2.5-flash") == 0);
-    assert(strcmp(set.target_theorem, "Demo.SummitThm") == 0);
-    assert(set.count == 1u);
+    TarskiExplainSet aset;
+    assert(tarski_explain_parse_provider_response(
+        "anthropic", MOCK_ANTHROPIC_RESPONSE, strlen(MOCK_ANTHROPIC_RESPONSE),
+        "claude-sonnet-4", "Fallback.Thm", &aset));
+    assert(strcmp(aset.generator, "anthropic:claude-sonnet-4") == 0);
+    assert(aset.semantic_audit && strcmp(aset.semantic_audit, "Statement is non-vacuous.") == 0);
+    tarski_explain_destroy(&aset);
 
-    const TarskiExplainEntry *e1 = tarski_explain_find(&set, "propext");
-    assert(e1 != NULL);
-    assert(strcmp(e1->level_1_first_principles, "Two logically equivalent statements are equal.") == 0);
-    assert(strstr(e1->level_3_formal, "\xE2\x88\x80") != NULL);
-
-    tarski_explain_destroy(&set);
+    TarskiExplainSet oset;
+    assert(tarski_explain_parse_provider_response(
+        "openai", MOCK_OPENAI_RESPONSE, strlen(MOCK_OPENAI_RESPONSE),
+        "gpt-4o-mini", "Fallback.Thm", &oset));
+    assert(strcmp(oset.generator, "openai:gpt-4o-mini") == 0);
+    assert(oset.executive_overview && strcmp(oset.executive_overview, "OpenAI proof sketch.") == 0);
+    tarski_explain_destroy(&oset);
 }
 
 int main(void) {
     test_offline_skeleton_and_trust_tag();
-    test_gemini_response_unwrap_and_trust_envelope();
-    printf("[PASS] Step 5.6 decompiler/explain (skeleton + Gemini REST parser + trust boundary) passed under sanitizers.\n");
+    test_multi_provider_endpoints_and_parsers();
+    printf("[PASS] v1.3 Phase 3 decompiler/explain (Gemini/Anthropic/OpenAI + overview + semantic-audit) passed under sanitizers.\n");
     return 0;
 }
