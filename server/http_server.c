@@ -721,12 +721,14 @@ static void handle_api_explain_models(TarskiHttpResponse *res) {
         "{\"default\":\"%s\",\"available\":["
         "{\"id\":\"gemini-4-carbon\",\"provider\":\"gemini\",\"label\":\"Gemini 4 Carbon\",\"configured\":%s},"
         "{\"id\":\"gemini-4-neon\",\"provider\":\"gemini\",\"label\":\"Gemini 4 Neon\",\"configured\":%s},"
+        "{\"id\":\"gemini-4-hydrogen\",\"provider\":\"gemini\",\"label\":\"Gemini 4 Hydrogen\",\"configured\":%s},"
         "{\"id\":\"gpt-6.2-sol\",\"provider\":\"openai\",\"label\":\"GPT-6.2 Sol\",\"configured\":%s},"
         "{\"id\":\"gpt-6.2-astra\",\"provider\":\"openai\",\"label\":\"GPT-6.2 Astra\",\"configured\":%s},"
         "{\"id\":\"claude-sonnet-5-5\",\"provider\":\"anthropic\",\"label\":\"Claude Sonnet 5.5\",\"configured\":%s},"
         "{\"id\":\"offline-skeleton\",\"provider\":\"skeleton\",\"label\":\"Deterministic Offline Mode\",\"configured\":true}"
         "]}\n",
         def_model,
+        has_gem ? "true" : "false",
         has_gem ? "true" : "false",
         has_gem ? "true" : "false",
         has_oai ? "true" : "false",
