@@ -48,10 +48,34 @@ if os.path.isfile(rec_p):
             vd = r.get("verdict")
         g = r.get("gauntlet") if isinstance(r.get("gauntlet"), dict) else {}
         ks = r.get("kernels") if isinstance(r.get("kernels"), list) else (g.get("kernels") if isinstance(g.get("kernels"), list) else [])
-        kp = int(r.get("kernels_passed") or g.get("kernels_passed") or sum(1 for x in ks if isinstance(x, dict) and (x.get("passed") or x.get("status") == "PASS")) or 0)
-        kt = int(r.get("kernels_total") or g.get("kernels_total") or len(ks) or (4 if kp > 0 else 0))
+        raw_kp = int(r.get("kernels_passed") or g.get("kernels_passed") or sum(1 for x in ks if isinstance(x, dict) and (x.get("passed") or x.get("status") == "PASS")) or 0)
+        if vd == "VERIFIED":
+            kp, kt = (4 if raw_kp >= 4 else raw_kp), 4
+        elif vd in ("REJECTED_AXIOM", "REJECTED_SORRY", "REJECTED_SPEC", "REJECTED_TARGET"):
+            kp, kt = 0, 4
+        elif vd.startswith("REJECTED"):
+            kp, kt = min(3, raw_kp), 4
+        else:
+            kp, kt = raw_kp, (4 if raw_kp > 0 else 0)
         sl = r.get("slice") if isinstance(r.get("slice"), dict) else (r.get("cone") if isinstance(r.get("cone"), dict) else {})
-        cone = int(r.get("cone_decls") or sl.get("cone_decls") or sl.get("decl_count") or sl.get("declarations") or r.get("cone_size") or r.get("target_cone_decls") or 0)
+        cone = int(r.get("cone_decls") or r.get("cone_declarations") or sl.get("cone_decls") or sl.get("decls") or sl.get("decl_count") or sl.get("declarations") or r.get("cone_size") or r.get("target_cone_decls") or 0)
+        if cone == 0:
+            for k, v in r.items():
+                if isinstance(v, dict):
+                    for kk, vv in v.items():
+                        if isinstance(vv, int) and vv > 0 and ("decl" in kk.lower() or "cone" in kk.lower()):
+                            cone = vv; break
+                if cone: break
+        if cone == 0 and os.path.isfile("/tmp/tarski_scratch_audit.log"):
+            atxt = open("/tmp/tarski_scratch_audit.log", encoding="utf-8", errors="replace").read()
+            cm = re.search(r'(?:Cone|Sliced|Target Cone)[^\n:]*:\s*(\d+)', atxt, re.I) or re.search(r'(\d+)\s+decls?\b', atxt, re.I)
+            if cm: cone = int(cm.group(1))
+        if cone == 0 and os.path.isfile("/tmp/tarski_studio_last.ladder.json"):
+            try:
+                ld = json.load(open("/tmp/tarski_studio_last.ladder.json", encoding="utf-8"))
+                cone = int(ld.get("cone_decls") or ld.get("step_count") or len(ld.get("steps") or []))
+            except Exception:
+                pass
         sig_raw = r.get("signature") if isinstance(r.get("signature"), dict) else {}
         sig = str(sig_raw.get("sig_hex") or sig_raw.get("signature_hex") or sig_raw.get("signature") or sig_raw.get("sig") or sig_raw.get("hex") or r.get("ed25519_sig") or r.get("ed25519_signature") or "")
         for k in ("forbidden_axioms", "unapproved_axioms", "custom_axioms"):
