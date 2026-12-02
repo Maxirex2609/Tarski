@@ -429,7 +429,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".stat-v.ok{color:var(--emerald);}.stat-v.bad{color:var(--crimson);}\n"
     ".stat-k{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-top:2px;}\n"
     ".toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;}\n"
-    ".fpills{display:flex;gap:6px;flex-wrap:wrap;}\n"
+    ".fpills{display:flex;gap:8px;flex-wrap:wrap;}\n"
     ".fpill{padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;}\n"
     ".fpill.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}\n"
     "table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;}\n"
@@ -578,7 +578,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "      </div>\n"
     "      <div id=\"e-key-wrap\" class=\"hidden\" style=\"margin-bottom:14px\">\n"
     "        <label id=\"e-key-lbl\">Enter API Key (kept in browser memory only, never saved to disk)</label>\n"
-    "        <input id=\"e-apikey\" type=\"password\" autocomplete=\"off\" placeholder=\"Paste API key for this session only...\" style=\"max-width:460px;padding:9px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:ui-monospace,monospace;font-size:13px\">\n"
+    "        <input id=\"e-apikey\" type=\"password\" autocomplete=\"off\" placeholder=\"Paste your API key (sk-... / AIza...)\" style=\"width:100%;max-width:520px;box-sizing:border-box;padding:10px 14px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:ui-monospace,monospace;font-size:13px\">\n"
     "      </div>\n"
     "      <button id=\"e-run\" class=\"btn primary\" type=\"button\" onclick=\"runExplain()\">Generate Plain-English Explanation</button>\n"
     "    </form>\n"
@@ -606,7 +606,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "const dz=document.getElementById('v-drop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleFileSelect(e.dataTransfer.files);});\n"
     "let expMode='proof',expModel='offline-skeleton',expProvider='skeleton',expConfigured=true,expInited=false;\n"
     "function setExpMode(m){expMode=m;document.getElementById('em-proof').classList.toggle('active',m==='proof');document.getElementById('em-paste').classList.toggle('active',m==='paste');document.getElementById('exp-mode-proof').classList.toggle('hidden',m!=='proof');document.getElementById('exp-mode-paste').classList.toggle('hidden',m!=='paste');}\n"
-    "function pickExpModel(m,p,cfg,lbl,el){expModel=m;expProvider=p;expConfigured=!!cfg;document.querySelectorAll('#e-models .fpill').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');const kw=document.getElementById('e-key-wrap'),kl=document.getElementById('e-key-lbl');const needKey=(p!=='skeleton'&&!expConfigured);kw.classList.toggle('hidden',!needKey);if(needKey){kl.textContent='Enter '+lbl+' API Key (kept in browser memory only, never saved to disk)';}}\n"
+    "function pickExpModel(m,p,cfg,lbl,el){expModel=m;expProvider=p;expConfigured=!!cfg;document.querySelectorAll('#e-models .fpill').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');const kw=document.getElementById('e-key-wrap'),kl=document.getElementById('e-key-lbl');const needKey=(p!=='skeleton'&&!expConfigured);kw.classList.toggle('hidden',!needKey);if(needKey){const pn=p==='gemini'?'Gemini':(p==='openai'?'OpenAI':'Anthropic');kl.textContent='Enter '+pn+' API Key (kept in browser memory only, never saved to disk)';document.getElementById('e-apikey').placeholder='Paste your '+pn+' API key (sk-... / AIza...)';}}\n"
     "async function initExplainTab(){if(expInited)return;expInited=true;const sel=document.getElementById('e-proof');sel.innerHTML='<option value=\"auto\">Latest Audited Proof (tarski.ladder.json)</option>';try{const hr=await fetch('/api/hall-of-fame?t='+Date.now(),{cache:'no-store'});const hd=await hr.json();(hd.items||[]).forEach(x=>{const opt=document.createElement('option');opt.value='benchmarks/artifacts/hof/'+x.slug+'/tarski.ladder.json';opt.textContent='Hall of Fame #'+x.rank+': '+x.title+' ('+x.target+')';sel.appendChild(opt);});}catch(e){}try{const mr=await fetch('/api/explain/models?t='+Date.now(),{cache:'no-store'});const md=await mr.json();const box=document.getElementById('e-models');const av=md.available||[];box.innerHTML=av.map((m,i)=>{const act=(m.id===md.default)||(i===0&&!md.default);if(act){expModel=m.id;expProvider=m.provider;expConfigured=!!m.configured;}const dot=m.configured?'<span style=\"color:var(--emerald);margin-right:5px\">&#9679;</span>':'';return '<button type=\"button\" class=\"fpill '+(act?'active':'')+'\" onclick=\"pickExpModel(\\''+esc(m.id)+'\\',\\''+esc(m.provider)+'\\','+(m.configured?'true':'false')+',\\''+esc(m.label)+'\\',this)\">'+dot+esc(m.label)+'</button>';}).join('');}catch(e){}}\n",
 
     "function renderTierGroup(title,desc,rows,hi){if(!rows.length)return '';return '<div style=\"margin-bottom:18px\"><div style=\"display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px\"><h3 style=\"font-family:Georgia,serif;font-size:16px;color:'+(hi?'var(--crimson)':'var(--ink)')+'\">'+esc(title)+'</h3><span style=\"font-size:12px;color:var(--muted)\">'+esc(desc)+'</span></div>'+rows.map(e=>'<div style=\"border:1px solid '+(hi?'var(--crimson)':'var(--border)')+';border-radius:8px;padding:14px 16px;margin-bottom:10px;background:var(--bg)\"><div class=\"mono\" style=\"font-weight:700;font-size:12.5px;margin-bottom:6px\">'+esc(e.name||e.declaration||'Step')+'</div><p style=\"font-size:13.5px;margin-bottom:4px\">'+esc(e.level_1_first_principles||e.intuition||e.summary||'')+'</p>'+(e.level_2_conceptual?'<p style=\"font-size:12.5px;color:var(--muted)\">'+esc(e.level_2_conceptual)+'</p>':'')+'</div>').join('')+'</div>';}\n",
@@ -712,20 +712,24 @@ static void handle_api_explain_models(TarskiHttpResponse *res) {
     bool has_ant = (ant && ant[0] != '\0');
 
     const char *def_model = "offline-skeleton";
-    if (has_gem) def_model = "gemini-2.5-flash";
-    else if (has_oai) def_model = "gpt-4o";
-    else if (has_ant) def_model = "claude-sonnet-4";
+    if (has_gem) def_model = "gemini-4-carbon";
+    else if (has_oai) def_model = "gpt-6.2-sol";
+    else if (has_ant) def_model = "claude-sonnet-5-5";
 
     char buf[2048];
     snprintf(buf, sizeof(buf),
         "{\"default\":\"%s\",\"available\":["
-        "{\"id\":\"gemini-2.5-flash\",\"provider\":\"gemini\",\"label\":\"Gemini 2.5 Flash\",\"configured\":%s},"
-        "{\"id\":\"gpt-4o\",\"provider\":\"openai\",\"label\":\"GPT-4o\",\"configured\":%s},"
-        "{\"id\":\"claude-sonnet-4\",\"provider\":\"anthropic\",\"label\":\"Claude Sonnet 4\",\"configured\":%s},"
+        "{\"id\":\"gemini-4-carbon\",\"provider\":\"gemini\",\"label\":\"Gemini 4 Carbon\",\"configured\":%s},"
+        "{\"id\":\"gemini-4-neon\",\"provider\":\"gemini\",\"label\":\"Gemini 4 Neon\",\"configured\":%s},"
+        "{\"id\":\"gpt-6.2-sol\",\"provider\":\"openai\",\"label\":\"GPT-6.2 Sol\",\"configured\":%s},"
+        "{\"id\":\"gpt-6.2-astra\",\"provider\":\"openai\",\"label\":\"GPT-6.2 Astra\",\"configured\":%s},"
+        "{\"id\":\"claude-sonnet-5-5\",\"provider\":\"anthropic\",\"label\":\"Claude Sonnet 5.5\",\"configured\":%s},"
         "{\"id\":\"offline-skeleton\",\"provider\":\"skeleton\",\"label\":\"Deterministic Offline Mode\",\"configured\":true}"
         "]}\n",
         def_model,
         has_gem ? "true" : "false",
+        has_gem ? "true" : "false",
+        has_oai ? "true" : "false",
         has_oai ? "true" : "false",
         has_ant ? "true" : "false");
     set_json_resp(res, 200, "OK", buf);
@@ -806,7 +810,7 @@ static void handle_api_explain(const TarskiHttpRequest *req, TarskiHttpResponse 
     char req_out[512] = {0};
     char title[256] = {0};
     char provider[64] = "gemini";
-    char model[128] = "gemini-2.5-flash";
+    char model[128] = "gemini-4-carbon";
     char api_key[256] = {0};
 
     (void)extract_json_str(req->body, req->body_len, "ladder_path", lpath, sizeof(lpath));

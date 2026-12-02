@@ -581,7 +581,7 @@ static bool run_llm_explain(
         argv[argc++] = "-H";
         argv[argc++] = auth_hdr;
         argv[argc++] = "-H";
-        argv[argc++] = "anthropic-version: 2023-06-01";
+        argv[argc++] = "anthropic-version: 2026-10-21";
     } else if (strcmp(prov, "openai") == 0) {
         snprintf(auth_hdr, sizeof(auth_hdr), "Authorization: Bearer %s", api_key);
         argv[argc++] = "-H";
