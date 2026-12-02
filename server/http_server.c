@@ -437,7 +437,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".nw{white-space:nowrap;}\n"
     ".sig-cp{cursor:pointer;border-bottom:1px dotted var(--muted);}\n"
     ".pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:12.5px;color:var(--muted);}\n"
-    ".pager-btns{display:flex;align-items:center;gap:8px;}\n"
+    ".pager-btns{display:flex;align-items:center;gap:8px;}\n",
     "th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}\n"
     "th{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);white-space:nowrap;}\n"
     ".mono{font-family:ui-monospace,monospace;font-size:12px;}\n"
@@ -599,7 +599,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "function showAuditErr(msg){const e=document.getElementById('a-err');e.textContent=msg;e.classList.remove('hidden');document.getElementById('a-prog').classList.add('hidden');}\n"
     "function clearAuditErr(){document.getElementById('a-err').classList.add('hidden');['a-repo','a-target','s-target','s-code'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.borderColor='';});}\n"
     "function startPolling(){const p=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');p.classList.remove('hidden');ban.classList.add('hidden');rw.classList.add('hidden');if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(pollStatus,450);}\n"
-    "async function runAudit(){clearAuditErr();let resp;if(auditMode==='snippet'){const tgt=document.getElementById('s-target'),cd=document.getElementById('s-code');if(!tgt.value.trim()||!cd.value.trim()){if(!tgt.value.trim())tgt.style.borderColor='#C80815';if(!cd.value.trim())cd.style.borderColor='#C80815';showAuditErr('Enter both a Target Theorem name and Lean 4 snippet code before running.');return;}resp=await postJson('/api/audit-snippet',{target:tgt.value.trim(),code:cd.value});}else{const rp=document.getElementById('a-repo'),tg=document.getElementById('a-target');const rv=rp.value.trim(),tv=tg.value.trim();const isPr=/^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/.test(rv);if(!rv||(!tv&&!isPr)){if(!rv)rp.style.borderColor='#C80815';if(!tv&&!isPr)tg.style.borderColor='#C80815';showAuditErr('Enter a GitHub URL / local repo path and a target theorem before running an audit.');return;}resp=await postJson('/api/audit',{repo_path:rv,target:tv,module:document.getElementById('a-mod').value.trim(),spec_path:document.getElementById('a-spec').value.trim(),skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked});}if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start audit.');return;}startPolling();}\n"
+    "async function runAudit(){clearAuditErr();let resp;if(auditMode==='snippet'){const tgt=document.getElementById('s-target'),cd=document.getElementById('s-code');if(!tgt.value.trim()||!cd.value.trim()){if(!tgt.value.trim())tgt.style.borderColor='#C80815';if(!cd.value.trim())cd.style.borderColor='#C80815';showAuditErr('Enter both a Target Theorem name and Lean 4 snippet code before running.');return;}resp=await postJson('/api/audit-snippet',{target:tgt.value.trim(),code:cd.value});}else{const rp=document.getElementById('a-repo'),tg=document.getElementById('a-target');const rv=rp.value.trim(),tv=tg.value.trim();const isPr=/^https:\\/\\/github\\.com\\/[^/]+\\/[^/]+\\/pull\\/\\d+/.test(rv);if(!rv||(!tv&&!isPr)){if(!rv)rp.style.borderColor='#C80815';if(!tv&&!isPr)tg.style.borderColor='#C80815';showAuditErr('Enter a GitHub URL / local repo path and a target theorem before running an audit.');return;}resp=await postJson('/api/audit',{repo_path:rv,target:tv,module:document.getElementById('a-mod').value.trim(),spec_path:document.getElementById('a-spec').value.trim(),skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked});}if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start audit.');return;}startPolling();}\n"
     "async function runAdversarial(){clearAuditErr();const resp=await postJson('/api/adversarial',{});if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start adversarial test.');return;}startPolling();}\n",
 
     "function rejectTitle(v){if(v==='REJECTED_AXIOM')return 'FORBIDDEN AXIOM DETECTED';if(v==='REJECTED_SORRY')return 'UNPROVEN SORRY DETECTED';if(v==='REJECTED_KERNEL')return 'KERNEL DISAGREEMENT / FAILURE';if(v==='REJECTED_TARGET')return 'TARGET THEOREM NOT FOUND';if(v==='REJECTED_SPEC')return 'SPEC HASH MISMATCH';return 'BUILD / VERIFICATION FAILED';}\n"
@@ -795,7 +795,7 @@ static bool write_synthetic_ladder_from_raw(const char *raw_text, const char *ti
     if (dcount == 0u) {
         RawDecl *d = &decls[dcount++];
         memset(d, 0, sizeof(*d));
-        snprintf(d->name, sizeof(d->name), "%s", tgt);
+        snprintf(d->name, sizeof(d->name), "%.*s", (int)(sizeof(d->name) - 1u), tgt);
         snprintf(d->kind, sizeof(d->kind), "theorem");
         d->tier = 3;
         size_t rlen = strlen(raw_text);
