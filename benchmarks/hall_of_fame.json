@@ -1,77 +1,31 @@
 {
-  "suite": "TARSKI Hall of Fame (10 Classical Theorems)",
+  "suite": "TARSKI Hall of Fame (25 Landmark Theorems)",
   "toolchain": "leanprover/lean4:v4.35.0",
-  "module": "HallOfFame",
   "targets": [
-    {
-      "rank": 1,
-      "slug": "infinitude_of_primes",
-      "title": "Infinitude of Primes",
-      "author": "Euclid (~300 BCE)",
-      "target": "Nat.exists_infinite_primes"
-    },
-    {
-      "rank": 2,
-      "slug": "irrational_sqrt_two",
-      "title": "Irrationality of √2",
-      "author": "Pythagoreans (~500 BCE)",
-      "target": "irrational_sqrt_two"
-    },
-    {
-      "rank": 3,
-      "slug": "fundamental_theorem_of_arithmetic",
-      "title": "Fundamental Theorem of Arithmetic",
-      "author": "Euclid / Gauss (1801)",
-      "target": "Nat.primeFactorsList_unique"
-    },
-    {
-      "rank": 4,
-      "slug": "fermats_little_theorem",
-      "title": "Fermat's Little Theorem",
-      "author": "Pierre de Fermat (1640)",
-      "target": "ZMod.pow_card_sub_one_eq_one"
-    },
-    {
-      "rank": 5,
-      "slug": "cantors_theorem",
-      "title": "Cantor's Theorem",
-      "author": "Georg Cantor (1891)",
-      "target": "Function.cantor_surjective"
-    },
-    {
-      "rank": 6,
-      "slug": "fundamental_theorem_of_algebra",
-      "title": "Fundamental Theorem of Algebra",
-      "author": "Carl Friedrich Gauss (1799)",
-      "target": "Complex.exists_root"
-    },
-    {
-      "rank": 7,
-      "slug": "pythagorean_theorem",
-      "title": "Pythagorean Theorem",
-      "author": "Pythagoras / Euclid",
-      "target": "EuclideanGeometry.dist_sq_eq_dist_sq_add_dist_sq_iff_angle_eq_pi_div_two"
-    },
-    {
-      "rank": 8,
-      "slug": "eulers_totient_theorem",
-      "title": "Euler's Totient Theorem",
-      "author": "Leonhard Euler (1763)",
-      "target": "Nat.ModEq.pow_totient"
-    },
-    {
-      "rank": 9,
-      "slug": "lagranges_theorem",
-      "title": "Lagrange's Theorem",
-      "author": "Joseph-Louis Lagrange (1771)",
-      "target": "Subgroup.card_subgroup_dvd_card"
-    },
-    {
-      "rank": 10,
-      "slug": "wilsons_theorem",
-      "title": "Wilson's Theorem",
-      "author": "Lagrange / Wilson (1771)",
-      "target": "ZMod.wilsons_lemma"
-    }
+    { "rank": 1,  "slug": "infinitude_of_primes",              "title": "Infinitude of Primes",                                  "author": "Euclid (~300 BCE)",                 "module": "Mathlib.Data.Nat.Prime.Infinite",                          "target": "Nat.exists_infinite_primes" },
+    { "rank": 2,  "slug": "irrational_sqrt_two",               "title": "Irrationality of √2",                                   "author": "Pythagoreans (~500 BCE)",           "module": "Mathlib.NumberTheory.Real.Irrational",                     "target": "irrational_sqrt_two" },
+    { "rank": 3,  "slug": "fundamental_theorem_of_arithmetic", "title": "Fundamental Theorem of Arithmetic",                     "author": "Euclid / Gauss (1801)",             "module": "Mathlib.Data.Nat.Factors",                                 "target": "Nat.primeFactorsList_unique" },
+    { "rank": 4,  "slug": "fermats_little_theorem",            "title": "Fermat's Little Theorem",                               "author": "Pierre de Fermat (1640)",           "module": "Mathlib.FieldTheory.Finite.Basic",                         "target": "ZMod.pow_card_sub_one_eq_one" },
+    { "rank": 5,  "slug": "cantors_theorem",                   "title": "Cantor's Theorem",                                      "author": "Georg Cantor (1891)",               "module": "Mathlib.Logic.Function.Basic",                             "target": "Function.cantor_surjective" },
+    { "rank": 6,  "slug": "fundamental_theorem_of_algebra",    "title": "Fundamental Theorem of Algebra",                        "author": "Carl Friedrich Gauss (1799)",       "module": "Mathlib.Analysis.Complex.Polynomial.Basic",                "target": "Complex.exists_root" },
+    { "rank": 7,  "slug": "pythagorean_theorem",               "title": "Pythagorean Theorem",                                   "author": "Pythagoras / Euclid",               "module": "Mathlib.Geometry.Euclidean.Angle.Unoriented.RightAngle",   "target": "EuclideanGeometry.dist_sq_eq_dist_sq_add_dist_sq_iff_angle_eq_pi_div_two" },
+    { "rank": 8,  "slug": "eulers_totient_theorem",            "title": "Euler's Totient Theorem",                               "author": "Leonhard Euler (1763)",             "module": "Mathlib.Data.Nat.Totient",                                 "target": "Nat.ModEq.pow_totient" },
+    { "rank": 9,  "slug": "lagranges_theorem",                 "title": "Lagrange's Theorem",                                    "author": "Joseph-Louis Lagrange (1771)",      "module": "Mathlib.GroupTheory.Coset.Card",                           "target": "Subgroup.card_subgroup_dvd_card" },
+    { "rank": 10, "slug": "wilsons_theorem",                   "title": "Wilson's Theorem",                                      "author": "Lagrange / Wilson (1771)",          "module": "Mathlib.NumberTheory.Wilson",                              "target": "ZMod.wilsons_lemma" },
+    { "rank": 11, "slug": "quadratic_reciprocity",             "title": "Quadratic Reciprocity",                                 "author": "Carl Friedrich Gauss (1801)",       "module": "Mathlib.NumberTheory.LegendreSymbol.JacobiSymbol",         "target": "jacobiSym.quadratic_reciprocity" },
+    { "rank": 12, "slug": "sylow_first_theorem",               "title": "First Sylow Theorem",                                   "author": "Ludwig Sylow (1872)",               "module": "Mathlib.GroupTheory.Sylow",                                "target": "Sylow.exists_subgroup_card_pow_prime" },
+    { "rank": 13, "slug": "cayley_hamilton",                   "title": "Cayley–Hamilton Theorem",                               "author": "Cayley / Hamilton (1858)",          "module": "Mathlib.LinearAlgebra.Matrix.Charpoly.Basic",              "target": "Matrix.aeval_self_charpoly" },
+    { "rank": 14, "slug": "basel_problem",                     "title": "Basel Problem (∑ 1/n² = π²/6)",                         "author": "Leonhard Euler (1734)",             "module": "Mathlib.NumberTheory.ZetaValues",                          "target": "hasSum_zeta_two" },
+    { "rank": 15, "slug": "liouville_theorem",                 "title": "Liouville's Theorem (Complex Analysis)",                "author": "Joseph Liouville (1847)",           "module": "Mathlib.Analysis.Complex.Liouville",                       "target": "Differentiable.apply_eq_apply_of_bounded" },
+    { "rank": 16, "slug": "hilbert_basis_theorem",             "title": "Hilbert's Basis Theorem",                               "author": "David Hilbert (1890)",              "module": "Mathlib.RingTheory.Polynomial.Basic",                      "target": "Polynomial.isNoetherianRing" },
+    { "rank": 17, "slug": "banach_fixed_point",                "title": "Banach Fixed-Point Theorem",                            "author": "Stefan Banach (1922)",              "module": "Mathlib.Topology.MetricSpace.Contracting",                 "target": "ContractingWith.exists_fixedPoint" },
+    { "rank": 18, "slug": "schroeder_bernstein",               "title": "Schröder–Bernstein Theorem",                            "author": "Schröder / Bernstein (1897)",       "module": "Mathlib.SetTheory.Cardinal.SchroederBernstein",            "target": "Function.Embedding.schroeder_bernstein" },
+    { "rank": 19, "slug": "zorns_lemma",                       "title": "Zorn's Lemma",                                          "author": "Max Zorn (1935)",                   "module": "Mathlib.Order.Zorn",                                       "target": "zorn_le" },
+    { "rank": 20, "slug": "heine_borel",                       "title": "Heine–Borel Theorem",                                   "author": "Heine / Borel (1895)",              "module": "Mathlib.Topology.MetricSpace.Bounded",                     "target": "Metric.isCompact_iff_isClosed_bounded" },
+    { "rank": 21, "slug": "fundamental_theorem_of_calculus",   "title": "Fundamental Theorem of Calculus",                       "author": "Newton / Leibniz",                  "module": "Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus", "target": "intervalIntegral.integral_eq_sub_of_hasDerivAt" },
+    { "rank": 22, "slug": "cauchy_schwarz",                    "title": "Cauchy–Schwarz Inequality",                             "author": "Cauchy / Schwarz",                  "module": "Mathlib.Analysis.InnerProductSpace.Basic",                 "target": "abs_real_inner_le_norm" },
+    { "rank": 23, "slug": "pigeonhole_principle",              "title": "Pigeonhole Principle (Finite)",                         "author": "Peter Gustav Lejeune Dirichlet",    "module": "Mathlib.Data.Fintype.Pigeonhole",                          "target": "Fintype.exists_ne_map_eq_of_card_lt" },
+    { "rank": 24, "slug": "chinese_remainder_theorem",         "title": "Chinese Remainder Theorem",                             "author": "Sunzi (~3rd c. CE)",                "module": "Mathlib.Data.Nat.ModEq",                                   "target": "Nat.chineseRemainder" },
+    { "rank": 25, "slug": "riemann_zeta_functional_equation",  "title": "Millennium Problem Infrastructure: Riemann Zeta",       "author": "Bernhard Riemann (1859)",           "module": "Mathlib.NumberTheory.LSeries.RiemannZeta",                 "target": "completedRiemannZeta_one_sub" }
   ]
 }

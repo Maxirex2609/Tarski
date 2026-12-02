@@ -462,7 +462,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "  <button class=\"btn ghost\" type=\"button\" onclick=\"toggleTheme()\">Toggle Theme</button>\n</header>\n"
     "<main>\n  <div class=\"tabs\">\n"
     "    <button id=\"tbtn-audit\" class=\"tab active\" type=\"button\" onclick=\"showTab('audit',this)\">Audit Studio</button>\n"
-    "    <button id=\"tbtn-hof\" class=\"tab\" type=\"button\" onclick=\"showTab('hof',this)\">Hall of Fame (10/10)</button>\n"
+    "    <button id=\"tbtn-hof\" class=\"tab\" type=\"button\" onclick=\"showTab('hof',this)\">Hall of Fame (25/25)</button>\n"
     "    <button id=\"tbtn-live\" class=\"tab\" type=\"button\" onclick=\"showTab('live',this)\">Live Left-to-Solve</button>\n"
     "    <button id=\"tbtn-verify\" class=\"tab\" type=\"button\" onclick=\"showTab('verify',this)\">Verify Receipt</button>\n"
     "    <button id=\"tbtn-explain\" class=\"tab\" type=\"button\" onclick=\"showTab('explain',this)\">Explain Ladder</button>\n"
@@ -513,7 +513,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "  </section>\n",
 
     "  <section id=\"tab-hof\" class=\"tab-panel card\">\n"
-    "    <h2>Hall of Fame &mdash; 10 Classical Theorems</h2>\n"
+    "    <h2>Hall of Fame &mdash; 25 Landmark Theorems</h2>\n"
     "    <div id=\"hof-stats\" class=\"stats\"></div>\n"
     "    <div style=\"overflow-x:auto\"><table><colgroup><col style=\"width:3%\"><col style=\"width:23%\"><col style=\"width:25%\"><col style=\"width:9%\"><col style=\"width:6%\"><col style=\"width:6%\"><col style=\"width:6%\"><col style=\"width:9%\"><col style=\"width:13%\"></colgroup><thead><tr><th>#</th><th>Theorem</th><th>Lean Identifier</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Wall</th><th>Ed25519</th><th>Actions</th></tr></thead><tbody id=\"hof-body\"><tr><td colspan=\"9\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
     "  </section>\n"
@@ -570,7 +570,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "function startPolling(){const p=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');p.classList.remove('hidden');ban.classList.add('hidden');rw.classList.add('hidden');if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(pollStatus,450);}\n"
     "async function runAudit(){if(auditMode==='snippet'){await postJson('/api/audit-snippet',{target:document.getElementById('s-target').value,code:document.getElementById('s-code').value});}else{await postJson('/api/audit',{repo_path:document.getElementById('a-repo').value,target:document.getElementById('a-target').value,module:document.getElementById('a-mod').value,spec_path:document.getElementById('a-spec').value,skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked});}startPolling();}\n"
     "async function runAdversarial(){await postJson('/api/adversarial',{});startPolling();}\n"
-    "async function pollStatus(){try{const r=await fetch('/api/status?t='+Date.now(),{cache:'no-store'});const s=await r.json();const pct=Math.min(100,Math.round(((s.stage||0)/(s.total_stages||5))*100));document.getElementById('a-stage').textContent='Stage '+(s.stage||0)+'/'+(s.total_stages||5)+': '+(s.label||'Running');document.getElementById('a-timer').textContent=((s.elapsed_ms||0)/1000).toFixed(1)+'s';document.getElementById('a-bar').style.width=(s.state==='done'?100:Math.max(8,pct))+'%';document.getElementById('a-detail').textContent=s.detail||'';if(s.state==='done'||s.state==='error'){clearInterval(pollTimer);pollTimer=null;const ok=s.verdict==='VERIFIED';document.getElementById('a-verdict').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(s.verdict||s.state.toUpperCase())+'</span> '+esc(s.detail||'');const certUrl='/api/last-report?t='+Date.now();document.getElementById('a-cert-btn').href=certUrl;document.getElementById('a-dl-btn').href='/api/last-receipt?t='+Date.now();document.getElementById('a-banner').classList.remove('hidden');if(s.has_html){window.open(certUrl,'_blank');}if(s.has_receipt){const rr=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});document.getElementById('a-out').textContent=await rr.text();document.getElementById('a-raw-wrap').classList.remove('hidden');}}}catch(e){}}\n",
+    "async function pollStatus(){try{const r=await fetch('/api/status?t='+Date.now(),{cache:'no-store'});const s=await r.json();const pct=Math.min(100,Math.round(((s.stage||0)/(s.total_stages||5))*100));document.getElementById('a-stage').textContent='Stage '+(s.stage||0)+'/'+(s.total_stages||5)+': '+(s.label||'Running');document.getElementById('a-timer').textContent=((s.elapsed_ms||0)/1000).toFixed(1)+'s';document.getElementById('a-bar').style.width=(s.state==='done'?100:Math.max(8,pct))+'%';document.getElementById('a-detail').textContent=s.detail||'';if(s.state==='done'||s.state==='error'){clearInterval(pollTimer);pollTimer=null;const ok=s.verdict==='VERIFIED';document.getElementById('a-verdict').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(s.verdict||s.state.toUpperCase())+'</span> '+esc(s.detail||'');const certBtn=document.getElementById('a-cert-btn'),dlBtn=document.getElementById('a-dl-btn');const failed=(s.state==='error'||s.verdict==='FAILED'||!s.has_html);certBtn.classList.toggle('hidden',failed);dlBtn.classList.toggle('hidden',failed||!s.has_receipt);const certUrl='/api/last-report?t='+Date.now();if(!failed){certBtn.href=certUrl;dlBtn.href='/api/last-receipt?t='+Date.now();window.open(certUrl,'_blank');}document.getElementById('a-banner').classList.remove('hidden');if(s.has_receipt){const rr=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});document.getElementById('a-out').textContent=await rr.text();document.getElementById('a-raw-wrap').classList.remove('hidden');}}}catch(e){}}\n",
 
     "async function verifyPayload(body){const d=await postJson('/api/verify',body);const ok=!!d.valid;document.getElementById('v-status').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+(ok?'VALID SIGNATURE':'INVALID')+'</span> '+esc(d.reason||d.error||'');document.getElementById('v-out').textContent=JSON.stringify(d,null,2);document.getElementById('v-raw-wrap').classList.remove('hidden');}\n"
     "function handleFileSelect(files){if(!files||!files.length)return;const fr=new FileReader();fr.onload=()=>verifyPayload({receipt_json:String(fr.result||'')});fr.readAsText(files[0]);}\n"
@@ -848,7 +848,7 @@ static void run_async_audit_worker(
     }
 }
 
-static void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
+static __attribute__((unused)) void handle_api_audit(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
     char repo[512], target[256], spec[512];
     spec[0] = '\0';
     if (!extract_json_str(req->body, req->body_len, "repo_path", repo, sizeof(repo)) || repo[0] == '\0' ||
@@ -1184,7 +1184,23 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
         return;
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/audit") == 0) {
-        handle_api_audit(req, res);
+        char repo[512] = {0}, target[256] = {0}, mod[256] = {0}, spec[512] = {0};
+        if (!extract_json_str(req->body, req->body_len, "repo_path", repo, sizeof(repo)) || repo[0] == '\0') {
+            set_json_resp(res, 400, "Bad Request", "{\"error\":\"repo_path is required\"}\n");
+            return;
+        }
+        (void)extract_json_str(req->body, req->body_len, "target", target, sizeof(target));
+        (void)extract_json_str(req->body, req->body_len, "module", mod, sizeof(mod));
+        (void)extract_json_str(req->body, req->body_len, "spec_path", spec, sizeof(spec));
+        bool skip_b = extract_json_bool(req->body, req->body_len, "skip_build", false);
+        bool fast_m = extract_json_bool(req->body, req->body_len, "fast", true);
+        char *argv[] = {
+            (char *)"bash", (char *)"scripts/tarski_auto_audit.sh", (char *)"repo",
+            repo, target, mod, spec,
+            (char *)(skip_b ? "1" : "0"), (char *)(fast_m ? "1" : "0"), NULL
+        };
+        spawn_bg_script(argv);
+        set_json_resp(res, 202, "Accepted", "{\"status\":\"started\"}\n");
         return;
     }
 

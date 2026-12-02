@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live Left-to-Solve full catalog sync & targeted auditor for TARSKI."""
+"""Live Left-to-Solve full catalog sync & resilient incremental batch auditor for TARSKI."""
 
 import argparse
 import datetime
@@ -13,6 +13,9 @@ import urllib.request
 from pathlib import Path
 
 LTS_API_URL = "https://lefttosolve.com/api/solved"
+THEOREM_RE = re.compile(r"^\s*theorem\s+([A-Za-z_][A-Za-z0-9_']*)\b")
+NS_RE = re.compile(r"^\s*namespace\s+([A-Za-z_][A-Za-z0-9_.']*)\b")
+END_RE = re.compile(r"^\s*end\s+([A-Za-z_][A-Za-z0-9_.']*)\b")
 
 
 def slugify(text: str) -> str:
@@ -24,8 +27,7 @@ def clean_title(text: str) -> str:
     if not text:
         return ""
     s = text.replace("\\$", "$").replace("\\_", "_").replace("\\&", "&")
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def resolve_lean4export(repo_path: Path) -> str:
@@ -87,7 +89,6 @@ def parse_receipt_meta(rec_path: Path) -> tuple[str, int, int, str]:
 
 
 def fetch_upstream_lts_full(api_url: str = LTS_API_URL) -> tuple[int, dict, list[dict]]:
-    """Fetch the complete upstream Left-to-Solve catalog (all non-step entries)."""
     req = urllib.request.Request(
         api_url,
         headers={"User-Agent": "tarski-watch/1.3.0", "Accept": "application/json"},
@@ -156,7 +157,43 @@ def save_feed(
         "items": merged,
     }
     feed_path.parent.mkdir(parents=True, exist_ok=True)
-    feed_path.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
+    tmp_path = feed_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
+    tmp_path.replace(feed_path)
+
+
+def discover_conjecture_targets(repo_path: Path) -> list[tuple[str, str, str]]:
+    """Return list of (module_name, full_theorem_name, human_title) from Conjectures/*.lean."""
+    conj_dir = repo_path / "Conjectures"
+    if not conj_dir.is_dir():
+        return []
+    found: list[tuple[str, str, str]] = []
+    for lean_file in sorted(conj_dir.glob("*.lean")):
+        mod = f"Conjectures.{lean_file.stem}"
+        ns: list[str] = []
+        thms: list[str] = []
+        try:
+            for line in lean_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                m = NS_RE.match(line)
+                if m:
+                    ns.append(m.group(1))
+                    continue
+                m = END_RE.match(line)
+                if m and ns and ns[-1] == m.group(1):
+                    ns.pop()
+                    continue
+                m = THEOREM_RE.match(line)
+                if m:
+                    nm = m.group(1)
+                    thms.append(".".join(ns + [nm]) if ns else nm)
+        except OSError:
+            continue
+        if thms:
+            # Pick the final main theorem in each conjecture module
+            target = thms[-1]
+            title = re.sub(r"([a-z])([A-Z])", r"\1 \2", lean_file.stem)
+            found.append((mod, target, title))
+    return found
 
 
 def audit_single(
@@ -170,7 +207,8 @@ def audit_single(
     source_url: str,
     slug: str,
     skip_build: bool = False,
-) -> dict:
+    timeout_s: int = 120,
+) -> dict | None:
     out_dir = art_base / slug
     out_dir.mkdir(parents=True, exist_ok=True)
     rec = out_dir / "tarski.receipt.json"
@@ -180,25 +218,36 @@ def audit_single(
     export_file = out_dir / ".tarski_export.ndjson"
 
     t0 = datetime.datetime.now(datetime.timezone.utc)
-    if not skip_build:
-        subprocess.run(["lake", "build", module_name], cwd=str(repo_path), check=True)
+    try:
+        if not skip_build:
+            subprocess.run(["lake", "build", module_name], cwd=str(repo_path), timeout=timeout_s,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
-    exp_bin = resolve_lean4export(repo_path)
-    with export_file.open("wb") as ef:
-        subprocess.run(["lake", "env", exp_bin, module_name], cwd=str(repo_path), stdout=ef, check=True)
+        exp_bin = resolve_lean4export(repo_path)
+        with export_file.open("wb") as ef:
+            subprocess.run(["lake", "env", exp_bin, module_name], cwd=str(repo_path),
+                           stdout=ef, stderr=subprocess.DEVNULL, timeout=timeout_s, check=True)
 
-    cmd = [
-        tarski_bin, "audit", str(repo_path),
-        "--module", module_name,
-        "--target", target,
-        "--export", str(export_file),
-        "--skip-build", "--fast", "--jobs", "4",
-        "--receipt", str(rec),
-        "--ladder", str(lad),
-        "--html", str(htm),
-        "--badge", str(bdg),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(
+            [
+                tarski_bin, "audit", str(repo_path),
+                "--module", module_name,
+                "--target", target,
+                "--export", str(export_file),
+                "--skip-build", "--fast", "--jobs", "4",
+                "--receipt", str(rec),
+                "--ladder", str(lad),
+                "--html", str(htm),
+                "--badge", str(bdg),
+            ],
+            capture_output=True, text=True, timeout=timeout_s, check=False,
+        )
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+        print(f"[watch] Skipped {module_name} ({target}): {exc}")
+        if export_file.exists():
+            export_file.unlink()
+        return None
+
     wall_ms = int((datetime.datetime.now(datetime.timezone.utc) - t0).total_seconds() * 1000)
     if export_file.exists():
         export_file.unlink()
@@ -218,6 +267,9 @@ def audit_single(
             if m:
                 k_pass = int(m.group(1))
                 k_tot = k_pass + int(m.group(2))
+
+    if verdict not in ("VERIFIED", "REJECTED_AXIOM", "REJECTED_KERNEL", "REJECTED_SPEC", "REJECTED_TARGET"):
+        return None
 
     return {
         "slug": slug,
@@ -265,16 +317,17 @@ def polish_existing_audited(existing: list[dict], art_base: Path) -> list[dict]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="TARSKI Live Left-to-Solve Full Catalog Tracker")
+    parser = argparse.ArgumentParser(description="TARSKI Live Left-to-Solve Full Catalog & Batch Auditor")
     parser.add_argument("--sync-left-to-solve", action="store_true", help="Sync full upstream catalog from Left to Solve")
-    parser.add_argument("--seed-verified", action="store_true", help="Refresh audited entries in benchmarks/live_feed.json")
-    parser.add_argument("--batch", type=int, default=0, help="Batch audit count")
-    parser.add_argument("--audit-repo", default="", help="Path to Lean 4 repo to audit")
-    parser.add_argument("--module", default="", help="Single Lean module to build and export")
+    parser.add_argument("--batch", type=int, default=0, help="Incrementally audit N real proofs from --batch-repo")
+    parser.add_argument("--batch-repo", default=str(Path.home() / "minc27-proof" / "lean"), help="Local Lean 4 repo with Mathlib cache")
+    parser.add_argument("--timeout", type=int, default=120, help="Per-proof timeout in seconds")
+    parser.add_argument("--audit-repo", default="", help="Path to Lean 4 repo for single audit")
+    parser.add_argument("--module", default="", help="Single Lean module")
     parser.add_argument("--target", default="", help="Fully qualified theorem name")
     parser.add_argument("--title", default="", help="Conjecture title")
-    parser.add_argument("--author", default="Community", help="Author attribution")
-    parser.add_argument("--source", default="https://lefttosolve.com", help="Source URL")
+    parser.add_argument("--author", default="Left to Solve Community", help="Author attribution")
+    parser.add_argument("--source", default="https://github.com/lefttosolve2/open-math-agents", help="Source URL")
     parser.add_argument("--skip-build", action="store_true", help="Skip lake build <module>")
     parser.add_argument("--tarski-bin", default="./tarski", help="Path to tarski binary")
     parser.add_argument("--feed-out", default="benchmarks/live_feed.json", help="Live feed JSON output path")
@@ -297,10 +350,46 @@ def main() -> int:
         try:
             upstream_count, by_outcome, queued = fetch_upstream_lts_full(LTS_API_URL)
             last_synced = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            print(f"[watch] Synced full Left to Solve catalog: {upstream_count} claimed solved, {len(queued)} queued rows loaded")
+            print(f"[watch] Synced full Left to Solve catalog: {upstream_count} claimed solved, {len(queued)} queued rows")
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            print(f"[watch] Offline/API unavailable ({exc}); keeping cached catalog ({len(queued)} rows)", file=sys.stderr)
+            print(f"[watch] Offline/API unavailable ({exc}); keeping cached catalog", file=sys.stderr)
         save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
+        return 0
+
+    if args.batch > 0:
+        repo_path = Path(args.batch_repo).expanduser().resolve()
+        candidates = discover_conjecture_targets(repo_path)
+        already_targets = {x.get("target") for x in audited}
+        already_mods = {x.get("module") for x in audited}
+        done_now = 0
+        for mod, tgt, title in candidates:
+            if done_now >= args.batch:
+                break
+            if tgt in already_targets or mod in already_mods:
+                continue
+            slug = slugify(f"{mod}_{tgt}")
+            print(f"[batch {done_now + 1}/{args.batch}] Auditing {title} ({mod} -> {tgt})...")
+            entry = audit_single(
+                tarski_bin=args.tarski_bin,
+                art_base=art_base,
+                repo_path=repo_path,
+                module_name=mod,
+                target=tgt,
+                title=title,
+                author="Left to Solve — Open Math Agents",
+                source_url="https://github.com/lefttosolve2/open-math-agents",
+                slug=slug,
+                skip_build=args.skip_build,
+                timeout_s=args.timeout,
+            )
+            if entry:
+                audited.append(entry)
+                already_targets.add(tgt)
+                already_mods.add(mod)
+                done_now += 1
+                save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
+                print(f"[batch {done_now}/{args.batch}] Saved -> {entry['verdict']} ({entry['kernels_passed']}/{entry['kernels_total']} kernels, {entry['wall_ms']} ms)")
+        print(f"[batch] Finished: +{done_now} newly audited (total audited: {len(audited)}) -> {feed_path}")
         return 0
 
     if args.audit_repo:
@@ -319,16 +408,14 @@ def main() -> int:
             source_url=args.source,
             slug=slug,
             skip_build=args.skip_build,
+            timeout_s=args.timeout,
         )
+        if not entry:
+            return 1
         audited = [x for x in audited if x.get("slug") != slug]
         audited.insert(0, entry)
         save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
         print(json.dumps(entry, indent=2))
-        return 0
-
-    if args.seed_verified or args.batch > 0:
-        save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
-        print(f"[watch] Updated {feed_path} ({len(audited)} audited, {len(queued)} queued)")
         return 0
 
     parser.print_help()
