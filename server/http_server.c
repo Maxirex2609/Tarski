@@ -546,17 +546,32 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <div id=\"v-status\" style=\"margin:14px 0\"></div>\n"
     "    <details id=\"v-raw-wrap\" class=\"hidden\"><summary>View Raw Verification JSON</summary><pre id=\"v-out\"></pre></details>\n"
     "  </section>\n"
+,
     "  <section id=\"tab-explain\" class=\"tab-panel card\">\n"
-    "    <h2>Proof Ladder Explainer (UNVERIFIED_AI_EXPLANATION)</h2>\n"
+    "    <div class=\"toolbar\"><h2 style=\"margin:0\">Human-Readable Proof Explainer</h2><span class=\"pill wait\">Intuition Layer &middot; Isolated from 4-Kernel Cryptographic Verdict</span></div>\n"
+    "    <p style=\"font-size:13.5px;color:var(--muted);margin-bottom:18px\">Tarski's C17 core strips low-level Lean boilerplate into a tiered Proof Ladder (T0 Axioms &rarr; T1 Library &rarr; T2 Key Lemmas &rarr; T3 Main Theorem), then translates the load-bearing steps into plain-English mathematical intuition.</p>\n"
     "    <form autocomplete=\"off\" onsubmit=\"return false\">\n"
-    "      <div class=\"grid\">\n"
-    "        <div><label>Proof Ladder JSON Path</label><input id=\"e-ladder\" type=\"text\" autocomplete=\"off\" placeholder=\"/path/to/tarski.ladder.json\"></div>\n"
-    "        <div><label>Output Explain JSON Path</label><input id=\"e-out\" type=\"text\" autocomplete=\"off\" placeholder=\"/path/to/tarski.explain.json\"></div>\n"
+    "      <div style=\"margin-bottom:14px\">\n"
+    "        <label>Select Verified Proof</label>\n"
+    "        <select id=\"e-proof\" style=\"width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-size:13px\"></select>\n"
     "      </div>\n"
-    "      <div class=\"checks\"><label><input id=\"e-skel\" type=\"checkbox\" checked> Offline skeleton mode (no external API call)</label></div>\n"
-    "      <button class=\"btn primary\" type=\"button\" onclick=\"runExplain()\">Generate Explanations</button>\n"
+    "      <div style=\"margin-bottom:16px\">\n"
+    "        <label>Available Explanation Model</label>\n"
+    "        <div id=\"e-models\" class=\"fpills\"></div>\n"
+    "      </div>\n",
+
+    "      <details style=\"margin-bottom:16px\">\n"
+    "        <summary>Advanced: Custom Ladder Path</summary>\n"
+    "        <div class=\"grid\" style=\"margin-top:8px\">\n"
+    "          <div><label>Custom Ladder JSON Path</label><input id=\"e-ladder\" type=\"text\" autocomplete=\"off\" placeholder=\"Leave blank to use selected proof\"></div>\n"
+    "          <div><label>Optional Save Path</label><input id=\"e-out\" type=\"text\" autocomplete=\"off\" placeholder=\"Optional output JSON path\"></div>\n"
+    "        </div>\n"
+    "      </details>\n"
+    "      <button id=\"e-run\" class=\"btn primary\" type=\"button\" onclick=\"runExplain()\">Generate Plain-English Explanation</button>\n"
     "    </form>\n"
-    "    <details id=\"e-raw-wrap\" class=\"hidden\"><summary>View Explain Output</summary><pre id=\"e-res\"></pre></details>\n"
+    "    <div id=\"e-err\" class=\"banner hidden\" style=\"border-color:var(--crimson);color:var(--crimson)\"></div>\n"
+    "    <div id=\"e-cards\" style=\"margin-top:18px\"></div>\n"
+    "    <details id=\"e-raw-wrap\" class=\"hidden\"><summary>View Raw Explanation JSON</summary><pre id=\"e-res\"></pre></details>\n"
     "  </section>\n"
     "</main>\n",
 
@@ -564,7 +579,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "let auditMode='repo',pollTimer=null,liveItems=[],liveFilter='ALL';\n"
     "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}\n"
     "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');}\n"
-    "function showTab(id,el){document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));const t=document.getElementById('tab-'+id);if(t)t.classList.add('active');document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');if(id==='hof')loadHof();if(id==='live')loadLive();}\n"
+    "function showTab(id,el){document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));const t=document.getElementById('tab-'+id);if(t)t.classList.add('active');document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');if(id==='hof')loadHof();if(id==='live')loadLive();if(id==='explain')initExplainTab();}\n"
     "function setAuditMode(m){auditMode=m;document.getElementById('m-repo').classList.toggle('active',m==='repo');document.getElementById('m-snip').classList.toggle('active',m==='snippet');document.getElementById('mode-repo').classList.toggle('hidden',m!=='repo');document.getElementById('mode-snippet').classList.toggle('hidden',m!=='snippet');}\n"
     "async function postJson(url,obj){const r=await fetch(url,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});return r.json();}\n"
     "function startPolling(){const p=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');p.classList.remove('hidden');ban.classList.add('hidden');rw.classList.add('hidden');if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(pollStatus,450);}\n"
@@ -576,11 +591,17 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "function handleFileSelect(files){if(!files||!files.length)return;const fr=new FileReader();fr.onload=()=>verifyPayload({receipt_json:String(fr.result||'')});fr.readAsText(files[0]);}\n"
     "async function runVerifyPath(){await verifyPayload({receipt_path:document.getElementById('v-path').value});}\n"
     "const dz=document.getElementById('v-drop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleFileSelect(e.dataTransfer.files);});\n"
-    "async function runExplain(){const d=await postJson('/api/explain',{ladder_path:document.getElementById('e-ladder').value,out_path:document.getElementById('e-out').value,skeleton:document.getElementById('e-skel').checked});document.getElementById('e-res').textContent=JSON.stringify(d,null,2);document.getElementById('e-raw-wrap').classList.remove('hidden');}\n"
+    "let expModel='offline-skeleton',expProvider='skeleton',expInited=false;\n"
+    "function pickExpModel(m,p,el){expModel=m;expProvider=p;document.querySelectorAll('#e-models .fpill').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');}\n"
+    "async function initExplainTab(){if(expInited)return;expInited=true;const sel=document.getElementById('e-proof');sel.innerHTML='<option value=\"auto\">Latest Audited Proof (tarski.ladder.json)</option>';try{const hr=await fetch('/api/hall-of-fame?t='+Date.now(),{cache:'no-store'});const hd=await hr.json();(hd.items||[]).forEach(x=>{const opt=document.createElement('option');opt.value='benchmarks/artifacts/hof/'+x.slug+'/tarski.ladder.json';opt.textContent='Hall of Fame #'+x.rank+': '+x.title+' ('+x.target+')';sel.appendChild(opt);});}catch(e){}try{const mr=await fetch('/api/explain/models?t='+Date.now(),{cache:'no-store'});const md=await mr.json();const box=document.getElementById('e-models');const av=md.available||[];box.innerHTML=av.map((m,i)=>{const act=(m.id===md.default)||(i===0&&!md.default);if(act){expModel=m.id;expProvider=m.provider;}return '<button type=\"button\" class=\"fpill '+(act?'active':'')+'\" onclick=\"pickExpModel(\\''+esc(m.id)+'\\',\\''+esc(m.provider)+'\\',this)\">'+esc(m.label)+'</button>';}).join('');}catch(e){}}\n",
+
+    "function renderTierGroup(title,desc,rows,hi){if(!rows.length)return '';return '<div style=\"margin-bottom:18px\"><div style=\"display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px\"><h3 style=\"font-family:Georgia,serif;font-size:16px;color:'+(hi?'var(--crimson)':'var(--ink)')+'\">'+esc(title)+'</h3><span style=\"font-size:12px;color:var(--muted)\">'+esc(desc)+'</span></div>'+rows.map(e=>'<div style=\"border:1px solid '+(hi?'var(--crimson)':'var(--border)')+';border-radius:8px;padding:14px 16px;margin-bottom:10px;background:var(--bg)\"><div class=\"mono\" style=\"font-weight:700;font-size:12.5px;margin-bottom:6px\">'+esc(e.name||e.declaration||'Step')+'</div><p style=\"font-size:13.5px;margin-bottom:4px\">'+esc(e.level_1_first_principles||e.intuition||e.summary||'')+'</p>'+(e.level_2_conceptual?'<p style=\"font-size:12.5px;color:var(--muted)\">'+esc(e.level_2_conceptual)+'</p>':'')+'</div>').join('')+'</div>';}\n",
+
+    "async function runExplain(){const btn=document.getElementById('e-run'),err=document.getElementById('e-err'),cards=document.getElementById('e-cards');err.classList.add('hidden');cards.innerHTML='<p style=\"color:var(--muted);font-size:13px\">Generating plain-English explanation via '+esc(expModel)+'...</p>';btn.disabled=true;try{const cust=document.getElementById('e-ladder').value.trim();const lpath=cust||document.getElementById('e-proof').value;const d=await postJson('/api/explain',{ladder_path:lpath,out_path:document.getElementById('e-out').value.trim(),provider:expProvider,model:expModel,skeleton:(expProvider==='skeleton'||expModel==='offline-skeleton')});if(d.error){err.textContent=d.error;err.classList.remove('hidden');cards.innerHTML='';return;}let html='';if(d.executive_overview){html+='<div style=\"border:1px solid var(--border);border-left:4px solid var(--crimson);border-radius:8px;padding:16px;margin-bottom:18px;background:var(--bg)\"><div style=\"font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-bottom:6px\">Executive Proof Overview</div><p style=\"font-size:13.5px;white-space:pre-line\">'+esc(d.executive_overview)+'</p></div>';}const ents=d.explanations||d.entries||[];const t3=[],t2=[],t1=[],t0=[];ents.forEach(e=>{const tr=(String(e.tier||'')+' '+String(e.level_1_first_principles||'')).toUpperCase();if(tr.includes('T3')||tr.includes('SUMMIT')||String(e.tier||'')==='3')t3.push(e);else if(tr.includes('T2')||tr.includes('STEPPING')||String(e.tier||'')==='2')t2.push(e);else if(tr.includes('T1')||tr.includes('BUILDING')||String(e.tier||'')==='1')t1.push(e);else t0.push(e);});html+=renderTierGroup('T3 — Main Theorem','Target conclusion',t3,true)+renderTierGroup('T2 — Load-Bearing Lemmas','Key intermediate steps',t2,false)+renderTierGroup('T1 — Supporting Mathlib Results','Library building blocks',t1,false)+renderTierGroup('T0 — Foundational Axioms','Ground-floor definitions & axioms',t0,false);cards.innerHTML=html||'<p style=\"color:var(--muted)\">No ladder entries returned.</p>';document.getElementById('e-res').textContent=JSON.stringify(d,null,2);document.getElementById('e-raw-wrap').classList.remove('hidden');}catch(ex){err.textContent='Request failed: '+ex;err.classList.remove('hidden');cards.innerHTML='';}finally{btn.disabled=false;}}\n"
     "function fmtTime(ms){const n=Number(ms||0);return n<=0?'-':(n<1000?(n+'ms'):((n/1000).toFixed(1)+'s'));}\n"
     "function fmtCone(n){const v=Number(n||0);return v<=0?'-':(v>=1000?((v/1000).toFixed(1)+'k'):String(v));}\n"
     "function copySig(el,s){if(navigator.clipboard)navigator.clipboard.writeText(s);const o=el.textContent;el.textContent='Copied';setTimeout(()=>el.textContent=o,900);}\n"
-    "function fmtSig(s){if(!s)return '-';const p=s.slice(0,8)+'\\u2026';return '<span class=\"sig-cp\" title=\"Click to copy: '+esc(s)+'\" onclick=\"copySig(this,\\''+esc(s)+'\\')\">'+esc(p)+'</span>';}\n"
+    "function fmtSig(s){if(!s)return '-';const p=s.slice(0,8)+'\\u2026';return '<span class=\"sig-cp\" title=\"Click to copy: '+esc(s)+'\" onclick=\"copySig(this,\\''+esc(s)+'\\')\">'+esc(p)+'</span>';}\n",
     "async function loadHof(){const tb=document.getElementById('hof-body'),st=document.getElementById('hof-stats');try{const r=await fetch('/api/hall-of-fame?t='+Date.now(),{cache:'no-store'});const d=await r.json();const its=d.items||[];st.innerHTML='<div class=\"stat\"><div class=\"stat-v ok\">'+(d.verified||0)+'/'+(d.total||its.length)+'</div><div class=\"stat-k\">Verified Clean</div></div><div class=\"stat\"><div class=\"stat-v\">4/4</div><div class=\"stat-k\">Kernel Consensus</div></div><div class=\"stat\"><div class=\"stat-v\">Ed25519</div><div class=\"stat-k\">Signed Receipts</div></div>';if(!its.length){tb.innerHTML='<tr><td colspan=\"9\">Run ./benchmarks/run_hall_of_fame.sh first.</td></tr>';return;}tb.innerHTML=its.map(x=>{const ok=x.verdict==='VERIFIED';return '<tr><td class=\"nw\">'+esc(x.rank)+'</td><td><strong class=\"ellip\" title=\"'+esc(x.title)+'\">'+esc(x.title)+'</strong><span class=\"ellip\" style=\"font-size:11px;color:var(--muted)\" title=\"'+esc(x.author)+'\">'+esc(x.author)+'</span></td><td><span class=\"mono ellip\" title=\"'+esc(x.target)+'\">'+esc(x.target)+'</span></td><td class=\"nw\"><span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(x.verdict)+'</span></td><td class=\"mono nw\">'+esc(x.kernels_passed)+'/'+esc(x.kernels_total)+'</td><td class=\"mono nw\">'+fmtCone(x.cone_decls)+'</td><td class=\"mono nw\">'+fmtTime(x.wall_ms)+'</td><td class=\"mono nw\">'+fmtSig(x.ed25519_sig_prefix)+'</td><td class=\"nw\">'+(x.report_url?'<a class=\"btn sm emerald\" href=\"'+esc(x.report_url)+'\" target=\"_blank\">Certificate</a> ':'')+(x.receipt_url?'<a class=\"btn sm ghost\" href=\"'+esc(x.receipt_url)+'\" download>JSON</a>':'')+'</td></tr>';}).join('');}catch(e){tb.innerHTML='<tr><td colspan=\"9\">Failed to load Hall of Fame.</td></tr>';}}\n",
 
     "let livePage=1;const LIVE_PER_PAGE=50;\n"
@@ -670,39 +691,115 @@ static void handle_api_verify(const TarskiHttpRequest *req, TarskiHttpResponse *
     set_json_resp(res, 200, "OK", buf);
 }
 
+static const char *pick_newest_file(const char *const *paths, size_t count);
+
+static void handle_api_explain_models(TarskiHttpResponse *res) {
+    const char *gem = getenv("GEMINI_API_KEY");
+    const char *oai = getenv("OPENAI_API_KEY");
+    const char *ant = getenv("ANTHROPIC_API_KEY");
+    bool has_gem = (gem && gem[0] != '\0');
+    bool has_oai = (oai && oai[0] != '\0');
+    bool has_ant = (ant && ant[0] != '\0');
+
+    char buf[2048];
+    size_t off = 0u;
+    const char *def_model = "offline-skeleton";
+    if (has_gem) def_model = "gemini-2.5-flash";
+    else if (has_oai) def_model = "gpt-4o";
+    else if (has_ant) def_model = "claude-sonnet-4";
+
+    off += (size_t)snprintf(buf + off, sizeof(buf) - off, "{\"default\":\"%s\",\"available\":[", def_model);
+    bool first = true;
+    if (has_gem) {
+        off += (size_t)snprintf(buf + off, sizeof(buf) - off,
+            "%s{\"id\":\"gemini-2.5-flash\",\"provider\":\"gemini\",\"label\":\"Gemini 2.5 Flash\"},"
+            "{\"id\":\"gemini-2.5-pro\",\"provider\":\"gemini\",\"label\":\"Gemini 2.5 Pro\"}",
+            first ? "" : ",");
+        first = false;
+    }
+    if (has_oai) {
+        off += (size_t)snprintf(buf + off, sizeof(buf) - off,
+            "%s{\"id\":\"gpt-4o\",\"provider\":\"openai\",\"label\":\"GPT-4o\"},"
+            "{\"id\":\"o3-mini\",\"provider\":\"openai\",\"label\":\"o3-mini\"}",
+            first ? "" : ",");
+        first = false;
+    }
+    if (has_ant) {
+        off += (size_t)snprintf(buf + off, sizeof(buf) - off,
+            "%s{\"id\":\"claude-sonnet-4\",\"provider\":\"anthropic\",\"label\":\"Claude Sonnet 4\"}",
+            first ? "" : ",");
+        first = false;
+    }
+    snprintf(buf + off, sizeof(buf) - off,
+        "%s{\"id\":\"offline-skeleton\",\"provider\":\"skeleton\",\"label\":\"Deterministic Offline Mode - No API Key Required\"}]}\n",
+        first ? "" : ",");
+    set_json_resp(res, 200, "OK", buf);
+}
+
 static void handle_api_explain(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
-    char lpath[512];
-    char model[128] = "gemini-4-hydrogen";
-    if (!extract_json_str(req->body, req->body_len, "ladder_path", lpath, sizeof(lpath)) || lpath[0] == '\0') {
-        set_json_resp(res, 400, "Bad Request", "{\"error\":\"ladder_path is required\"}\n");
-        return;
+    char lpath[512] = {0};
+    char req_out[512] = {0};
+    char provider[64] = "gemini";
+    char model[128] = "gemini-2.5-flash";
+
+    (void)extract_json_str(req->body, req->body_len, "ladder_path", lpath, sizeof(lpath));
+    (void)extract_json_str(req->body, req->body_len, "out_path", req_out, sizeof(req_out));
+
+    if (lpath[0] == '\0' || strcmp(lpath, "auto") == 0) {
+        static const char *const lad_candidates[] = {
+            "./tarski.ladder.json",
+            TARSKI_STUDIO_LADDER_PATH
+        };
+        const char *chosen = pick_newest_file(lad_candidates, 2u);
+        if (!chosen) {
+            set_json_resp(res, 404, "Not Found", "{\"error\":\"No audited proof ladder found yet. Run an audit or select a Hall of Fame proof.\"}\n");
+            return;
+        }
+        snprintf(lpath, sizeof(lpath), "%s", chosen);
+    }
+
+    char ptmp[64];
+    if (extract_json_str(req->body, req->body_len, "provider", ptmp, sizeof(ptmp)) && ptmp[0] != '\0') {
+        snprintf(provider, sizeof(provider), "%s", ptmp);
     }
     char mtmp[128];
     if (extract_json_str(req->body, req->body_len, "model", mtmp, sizeof(mtmp)) && mtmp[0] != '\0') {
         snprintf(model, sizeof(model), "%s", mtmp);
     }
-    bool skeleton = extract_json_bool(req->body, req->body_len, "skeleton", true);
+    bool skeleton = extract_json_bool(req->body, req->body_len, "skeleton", false);
+    if (strcmp(provider, "skeleton") == 0 || strcmp(model, "offline-skeleton") == 0) {
+        skeleton = true;
+    }
 
-    char out_path[256];
-    snprintf(out_path, sizeof(out_path), "/tmp/tarski_studio_explain_%ld.json", (long)getpid());
+    char out_path[512];
+    if (req_out[0] != '\0') {
+        snprintf(out_path, sizeof(out_path), "%s", req_out);
+    } else {
+        snprintf(out_path, sizeof(out_path), "/tmp/tarski_studio_explain_%ld.json", (long)getpid());
+    }
 
     TarskiExplainConfig ecfg;
     memset(&ecfg, 0, sizeof(ecfg));
+    ecfg.provider = provider;
     ecfg.external_cmd = getenv("TARSKI_EXPLAIN_CMD");
     ecfg.gemini_api_key = getenv("GEMINI_API_KEY");
     ecfg.model = model;
+    ecfg.base_url = getenv("TARSKI_LLM_BASE_URL");
+    ecfg.semantic_audit = !skeleton;
     ecfg.skeleton_only = skeleton;
 
     if (!tarski_explain_generate_ex(lpath, out_path, &ecfg)) {
-        set_json_resp(res, 500, "Internal Server Error", "{\"error\":\"failed to generate explanations\"}\n");
+        set_json_resp(res, 500, "Internal Server Error", "{\"error\":\"Failed to generate explanation for selected proof ladder.\"}\n");
         return;
     }
 
     size_t len = 0u;
     char *json = read_file_all(out_path, &len);
-    (void)unlink(out_path);
+    if (req_out[0] == '\0') {
+        (void)unlink(out_path);
+    }
     if (!json) {
-        set_json_resp(res, 500, "Internal Server Error", "{\"error\":\"failed to read generated explanations\"}\n");
+        set_json_resp(res, 500, "Internal Server Error", "{\"error\":\"Failed to read generated explanation JSON.\"}\n");
         return;
     }
     res->status_code = 200;
@@ -1165,6 +1262,11 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/verify") == 0) {
         handle_api_verify(req, res);
+        return;
+    }
+    if ((strcmp(req->method, "GET") == 0 || strcmp(req->method, "HEAD") == 0) &&
+        strcmp(req->path, "/api/explain/models") == 0) {
+        handle_api_explain_models(res);
         return;
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/explain") == 0) {
