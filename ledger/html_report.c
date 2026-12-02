@@ -371,7 +371,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         const TarskiAttribution *at = in->attribution;
         uint32_t tot = at->total_dependencies > 0u ? at->total_dependencies : 1u;
         fputs("  <div class=\"card\">\n    <h2>Mathematical Lineage &amp; Human Attribution</h2>\n", fp);
-        fprintf(fp, "<p style=\"font-size:13px;color:var(--muted);margin-bottom:8px\">Full unpruned transitive closure: <strong>%u</strong> upstream declarations (%u direct) across <strong>%u</strong> namespace areas. Signed inside <code>tarski.receipt.json</code>.</p>\n",
+        fprintf(fp, "<p style=\"font-size:13px;color:var(--muted);margin-bottom:8px\">Mathematical lineage: exact breakdown of human-authored Lean/Mathlib libraries and namespaces that this proof depends on.<br>Full unpruned transitive closure: <strong>%u</strong> upstream declarations (%u direct) across <strong>%u</strong> namespace areas. Signed inside <code>tarski.receipt.json</code>.</p>\n",
                 at->total_dependencies, at->direct_dependencies, at->group_count);
         fputs("    <div class=\"bar-track\">\n", fp);
         fprintf(fp, "      <div style=\"width:%.2f%%;background:#C80815\" title=\"Local: %u\"></div>\n", 100.0 * (double)at->local_count / (double)tot, at->local_count);

@@ -393,40 +393,55 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".sub{font-size:12px;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase;}\n"
     ".btn{background:var(--ink);color:var(--bg);border:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}\n"
     ".btn.primary{background:var(--crimson);color:#fff;}\n"
+    ".btn.crimson-outline{background:transparent;color:var(--crimson);border:1.5px solid var(--crimson);}\n"
     ".btn.emerald{background:var(--emerald);color:#fff;}\n"
     ".btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--border);}\n"
-    "main{max-width:1080px;margin:28px auto;padding:0 20px 60px;}\n"
-    ".tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:24px;}\n"
+    ".btn.sm{padding:5px 10px;font-size:12px;}\n"
+    "main{max-width:1120px;margin:28px auto;padding:0 20px 60px;}\n"
+    ".tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--border);margin-bottom:24px;}\n"
     ".tab{padding:10px 16px;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-weight:600;cursor:pointer;font-size:14px;}\n"
     ".tab.active{color:var(--ink);border-bottom-color:var(--crimson);}\n"
+    ".tab-panel{display:none;}\n"
+    ".tab-panel.active{display:block;}\n"
     ".card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;margin-bottom:20px;}\n"
-    "h2{font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:600;margin-bottom:14px;}\n"
+    "h2{font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:600;margin-bottom:14px;}\n",
+
     ".grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}\n"
     "label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:5px;}\n"
-    "input[type=text]{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:ui-monospace,monospace;font-size:13px;}\n"
-    ".checks{display:flex;gap:18px;margin:14px 0;font-size:13px;color:var(--muted);}\n"
+    "input[type=text],textarea{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:ui-monospace,monospace;font-size:13px;}\n"
+    "textarea{min-height:170px;resize:vertical;line-height:1.45;}\n"
+    ".mode-bar{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;margin-bottom:16px;}\n"
+    ".mode-btn{padding:7px 14px;background:var(--bg);color:var(--muted);border:none;font-size:12.5px;font-weight:600;cursor:pointer;}\n"
+    ".mode-btn.active{background:var(--ink);color:var(--bg);}\n"
+    ".checks{display:flex;flex-wrap:wrap;gap:18px;margin:14px 0;font-size:13px;color:var(--muted);}\n"
     ".checks label{display:inline-flex;align-items:center;gap:6px;text-transform:none;font-weight:500;cursor:pointer;}\n"
-    ".dropzone{border:1.5px dashed var(--border);border-radius:8px;padding:26px;text-align:center;background:var(--bg);color:var(--muted);cursor:pointer;margin-bottom:16px;transition:border-color 0.15s;}\n"
+    ".actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px;}\n"
+    ".dropzone{border:1.5px dashed var(--border);border-radius:8px;padding:26px;text-align:center;background:var(--bg);color:var(--muted);cursor:pointer;margin-bottom:16px;}\n"
     ".dropzone.over{border-color:var(--crimson);color:var(--ink);}\n"
     ".prog-wrap{margin:16px 0;padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);}\n"
     ".prog-top{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:8px;}\n"
     ".prog-track{height:8px;border-radius:999px;background:var(--border);overflow:hidden;}\n"
     ".prog-fill{height:100%;background:var(--crimson);width:0%;transition:width 0.3s ease;}\n"
     ".banner{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);margin:14px 0;}\n"
-    "details{margin-top:12px;}summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;}\n"
-    "pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:14px;overflow:auto;font-family:ui-monospace,monospace;font-size:12.5px;max-height:460px;}\n"
-    ".pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.04em;}\n"
-    ".pill.ok{background:rgba(21,128,61,0.12);color:var(--emerald);}\n"
-    ".pill.bad{background:rgba(200,8,21,0.12);color:var(--crimson);}\n",
-    ".stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px;}\n"
+    ".stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px;}\n"
     ".stat{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px 16px;}\n"
     ".stat-v{font-family:Georgia,serif;font-size:24px;font-weight:700;color:var(--ink);}\n"
+    ".stat-v.ok{color:var(--emerald);}.stat-v.bad{color:var(--crimson);}\n"
     ".stat-k{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-top:2px;}\n"
+    ".toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;}\n"
+    ".fpills{display:flex;gap:6px;flex-wrap:wrap;}\n"
+    ".fpill{padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;}\n"
+    ".fpill.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}\n"
     "table{width:100%;border-collapse:collapse;font-size:13px;}\n"
-    "th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}\n"
+    "th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--border);vertical-align:middle;}\n"
     "th{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);}\n"
     ".mono{font-family:ui-monospace,monospace;font-size:12px;}\n"
-    ".btn.sm{padding:5px 10px;font-size:12px;}\n"
+    "details{margin-top:12px;}summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px;}\n"
+    "pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:14px;overflow:auto;font-family:ui-monospace,monospace;font-size:12.5px;max-height:460px;}\n"
+    ".pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:0.04em;}\n"
+    ".pill.ok{background:rgba(21,128,61,0.12);color:var(--emerald);}\n"
+    ".pill.bad{background:rgba(200,8,21,0.12);color:var(--crimson);}\n"
+    ".pill.wait{background:rgba(180,83,9,0.12);color:var(--amber);}\n"
     ".hidden{display:none;}\n</style>\n</head>\n<body>\n",
 
     "<header>\n  <div class=\"brand\">\n"
@@ -439,22 +454,44 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "      <path d=\"M136 2 H139.2 V22 H136 Z\"/>\n"
     "    </svg>\n"
     "    <span class=\"sub\">Verification Studio &middot; v1.3.0</span>\n  </div>\n"
-    "  <button class=\"btn ghost\" onclick=\"toggleTheme()\">Toggle Theme</button>\n</header>\n"
+    "  <button class=\"btn ghost\" type=\"button\" onclick=\"toggleTheme()\">Toggle Theme</button>\n</header>\n"
     "<main>\n  <div class=\"tabs\">\n"
-    "    <button class=\"tab active\" onclick=\"showTab('audit',this)\">Audit Studio</button>\n"
-    "    <button class=\"tab\" onclick=\"showTab('hof',this)\">Hall of Fame (10/10)</button>\n"
-    "    <button class=\"tab\" onclick=\"showTab('live',this)\">Live Left-to-Solve</button>\n"
-    "    <button class=\"tab\" onclick=\"showTab('verify',this)\">Verify Receipt</button>\n"
-    "    <button class=\"tab\" onclick=\"showTab('explain',this)\">Explain Ladder</button>\n  </div>\n"
-    "  <section id=\"tab-audit\" class=\"card\">\n    <h2>Run Multi-Kernel Verification Audit</h2>\n"
-    "    <div class=\"grid\">\n"
-    "      <div><label>Local Repo Path or GitHub URL</label><input id=\"a-repo\" type=\"text\" placeholder=\"/home/maxirex/tarski_stress or https://github.com/org/repo.git\"></div>\n"
-    "      <div><label>Target Theorem</label><input id=\"a-target\" type=\"text\" placeholder=\"TarskiStress.verified_path_energy_exists\"></div>\n"
-    "      <div><label>Spec Registry JSON (Optional)</label><input id=\"a-spec\" type=\"text\" placeholder=\"/tmp/stress_specs.json\"></div>\n"
-    "    </div>\n    <div class=\"checks\">\n"
-    "      <label><input id=\"a-skip\" type=\"checkbox\" checked> Skip lake build for local repos (--skip-build)</label>\n"
-    "      <label><input id=\"a-fast\" type=\"checkbox\" checked> Fast parallel consensus (--fast --jobs 4)</label>\n    </div>\n"
-    "    <button id=\"a-run\" class=\"btn primary\" onclick=\"runAudit()\">Run Audit</button>\n"
+    "    <button id=\"tbtn-audit\" class=\"tab active\" type=\"button\" onclick=\"showTab('audit',this)\">Audit Studio</button>\n"
+    "    <button id=\"tbtn-hof\" class=\"tab\" type=\"button\" onclick=\"showTab('hof',this)\">Hall of Fame (10/10)</button>\n"
+    "    <button id=\"tbtn-live\" class=\"tab\" type=\"button\" onclick=\"showTab('live',this)\">Live Left-to-Solve</button>\n"
+    "    <button id=\"tbtn-verify\" class=\"tab\" type=\"button\" onclick=\"showTab('verify',this)\">Verify Receipt</button>\n"
+    "    <button id=\"tbtn-explain\" class=\"tab\" type=\"button\" onclick=\"showTab('explain',this)\">Explain Ladder</button>\n"
+    "  </div>\n",
+
+    "  <section id=\"tab-audit\" class=\"tab-panel active card\">\n"
+    "    <h2>Run Multi-Kernel Verification Audit</h2>\n"
+    "    <div class=\"mode-bar\">\n"
+    "      <button id=\"m-repo\" class=\"mode-btn active\" type=\"button\" onclick=\"setAuditMode('repo')\">GitHub URL / Local Repo</button>\n"
+    "      <button id=\"m-snip\" class=\"mode-btn\" type=\"button\" onclick=\"setAuditMode('snippet')\">Paste Lean 4 Snippet</button>\n"
+    "    </div>\n"
+    "    <form autocomplete=\"off\" onsubmit=\"return false\">\n"
+    "      <div id=\"mode-repo\">\n"
+    "        <div class=\"grid\">\n"
+    "          <div><label>GitHub URL or Local Repo Path</label><input id=\"a-repo\" type=\"text\" autocomplete=\"off\" placeholder=\"https://github.com/org/lean-project.git or /path/to/lean-project\"></div>\n"
+    "          <div><label>Target Theorem</label><input id=\"a-target\" type=\"text\" autocomplete=\"off\" placeholder=\"Namespace.theorem_name\"></div>\n"
+    "          <div><label>Lean Module (Optional)</label><input id=\"a-mod\" type=\"text\" autocomplete=\"off\" placeholder=\"Module.Path (optional, auto-inferred)\"></div>\n"
+    "          <div><label>Spec Registry JSON (Optional)</label><input id=\"a-spec\" type=\"text\" autocomplete=\"off\" placeholder=\"/path/to/specs.json (optional)\"></div>\n"
+    "        </div>\n"
+    "        <div class=\"checks\">\n"
+    "          <label><input id=\"a-skip\" type=\"checkbox\"> Skip lake build &amp; reuse existing export (--skip-build)</label>\n"
+    "          <label><input id=\"a-fast\" type=\"checkbox\" checked> Fast parallel 4-kernel consensus (--fast --jobs 4)</label>\n"
+    "        </div>\n"
+    "      </div>\n"
+    "      <div id=\"mode-snippet\" class=\"hidden\">\n"
+    "        <div style=\"margin-bottom:12px\"><label>Target Theorem Name</label><input id=\"s-target\" type=\"text\" autocomplete=\"off\" value=\"Demo.add_zero_right\" placeholder=\"Namespace.theorem_name\"></div>\n"
+    "        <label>Lean 4 Code (Built &amp; Verified in Isolated v4.35.0 Scratchpad)</label>\n"
+    "        <textarea id=\"s-code\" autocomplete=\"off\" spellcheck=\"false\">namespace Demo\ntheorem add_zero_right (n : Nat) : n + 0 = n := Nat.add_zero n\nend Demo\n</textarea>\n"
+    "      </div>\n"
+    "      <div class=\"actions\">\n"
+    "        <button id=\"a-run\" class=\"btn primary\" type=\"button\" onclick=\"runAudit()\">Run Audit</button>\n"
+    "        <button id=\"a-adv\" class=\"btn crimson-outline\" type=\"button\" onclick=\"runAdversarial()\">Run Adversarial Test (Catch Cheat)</button>\n"
+    "      </div>\n"
+    "    </form>\n"
     "    <div id=\"a-prog\" class=\"prog-wrap hidden\">\n"
     "      <div class=\"prog-top\"><span id=\"a-stage\">Starting...</span><span id=\"a-timer\" class=\"mono\">0.0s</span></div>\n"
     "      <div class=\"prog-track\"><div id=\"a-bar\" class=\"prog-fill\"></div></div>\n"
@@ -467,68 +504,81 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "        <a id=\"a-dl-btn\" class=\"btn ghost\" href=\"/api/last-receipt\" download=\"tarski.receipt.json\">Download Receipt (.json)</a>\n"
     "      </div>\n"
     "    </div>\n"
-    "    <details id=\"a-raw-wrap\" class=\"hidden\"><summary>View Raw Audit JSON</summary><pre id=\"a-out\"></pre></details>\n  </section>\n",
+    "    <details id=\"a-raw-wrap\" class=\"hidden\"><summary>View Raw Audit JSON</summary><pre id=\"a-out\"></pre></details>\n"
+    "  </section>\n",
 
-    "  <section id=\"tab-verify\" class=\"card hidden\">\n    <h2>Verify Ed25519 Signed Receipt</h2>\n"
+    "  <section id=\"tab-hof\" class=\"tab-panel card\">\n"
+    "    <h2>Hall of Fame &mdash; 10 Classical Theorems</h2>\n"
+    "    <div id=\"hof-stats\" class=\"stats\"></div>\n"
+    "    <div style=\"overflow-x:auto\"><table><thead><tr><th>#</th><th>Theorem</th><th>Lean Identifier</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Wall</th><th>Ed25519</th><th>Artifacts</th></tr></thead><tbody id=\"hof-body\"><tr><td colspan=\"9\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
+    "  </section>\n"
+    "  <section id=\"tab-live\" class=\"tab-panel card\">\n"
+    "    <div class=\"toolbar\"><h2 style=\"margin:0\">Live Left-to-Solve Integrity Tracker</h2><button id=\"live-sync-btn\" class=\"btn ghost sm\" type=\"button\" onclick=\"syncLive()\">Sync Live Count</button></div>\n"
+    "    <div id=\"live-stats\" class=\"stats\"></div>\n"
+    "    <div class=\"toolbar\">\n"
+    "      <div class=\"fpills\">\n"
+    "        <button class=\"fpill active\" type=\"button\" onclick=\"setLiveFilter('ALL',this)\">All</button>\n"
+    "        <button class=\"fpill\" type=\"button\" onclick=\"setLiveFilter('VERIFIED',this)\">Verified</button>\n"
+    "        <button class=\"fpill\" type=\"button\" onclick=\"setLiveFilter('REJECTED',this)\">Rejected</button>\n"
+    "        <button class=\"fpill\" type=\"button\" onclick=\"setLiveFilter('QUEUED',this)\">Queued</button>\n"
+    "      </div>\n"
+    "      <input id=\"live-q\" type=\"text\" autocomplete=\"off\" placeholder=\"Filter theorems or authors...\" style=\"max-width:280px\" oninput=\"renderLiveTable()\">\n"
+    "    </div>\n"
+    "    <div style=\"overflow-x:auto\"><table><thead><tr><th>Problem &amp; Author</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Wall</th><th>Ed25519</th><th>Source</th><th>Actions</th></tr></thead><tbody id=\"live-body\"><tr><td colspan=\"8\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
+    "  </section>\n"
+    "  <section id=\"tab-verify\" class=\"tab-panel card\">\n"
+    "    <h2>Verify Ed25519 Signed Receipt</h2>\n"
     "    <div id=\"v-drop\" class=\"dropzone\" onclick=\"document.getElementById('v-file').click()\">\n"
     "      <strong>Drop <code>tarski.receipt.json</code> here</strong> or click to browse\n"
-    "      <input id=\"v-file\" type=\"file\" accept=\".json,application/json\" class=\"hidden\" onchange=\"handleFileSelect(this.files)\">\n    </div>\n"
-    "    <label>Or Verify Local Receipt File Path</label>\n"
-    "    <input id=\"v-path\" type=\"text\" placeholder=\"/tmp/cone.receipt.json\" style=\"margin-bottom:14px\">\n"
-    "    <button class=\"btn primary\" onclick=\"runVerifyPath()\">Verify Path</button>\n"
+    "      <input id=\"v-file\" type=\"file\" accept=\".json,application/json\" class=\"hidden\" onchange=\"handleFileSelect(this.files)\">\n"
+    "    </div>\n"
+    "    <form autocomplete=\"off\" onsubmit=\"return false\">\n"
+    "      <label>Or Verify Local Receipt File Path</label>\n"
+    "      <input id=\"v-path\" type=\"text\" autocomplete=\"off\" placeholder=\"/path/to/tarski.receipt.json\" style=\"margin-bottom:14px\">\n"
+    "      <button class=\"btn primary\" type=\"button\" onclick=\"runVerifyPath()\">Verify Path</button>\n"
+    "    </form>\n"
     "    <div id=\"v-status\" style=\"margin:14px 0\"></div>\n"
-    "    <details id=\"v-raw-wrap\" class=\"hidden\"><summary>View Raw Verification JSON</summary><pre id=\"v-out\"></pre></details>\n  </section>\n"
-    "  <section id=\"tab-explain\" class=\"card hidden\">\n    <h2>Proof Ladder Explainer (UNVERIFIED_AI_EXPLANATION)</h2>\n"
-    "    <div class=\"grid\">\n"
-    "      <div><label>Ladder JSON Path</label><input id=\"e-path\" type=\"text\" placeholder=\"/tmp/cone.ladder.json\"></div>\n"
-    "      <div><label>Model</label><input id=\"e-model\" type=\"text\" value=\"gemini-4-hydrogen\"></div>\n    </div>\n"
-    "    <div class=\"checks\">\n"
-    "      <label><input id=\"e-skel\" type=\"checkbox\" checked> Offline Skeleton Mode (--skeleton)</label>\n    </div>\n"
-    "    <button class=\"btn primary\" onclick=\"runExplain()\">Generate Explanations</button>\n"
-    "    <div id=\"e-status\" style=\"margin:14px 0\"></div>\n"
-    "    <details id=\"e-raw-wrap\" class=\"hidden\"><summary>View Raw Explanation JSON</summary><pre id=\"e-out\"></pre></details>\n  </section>\n</main>\n",
+    "    <details id=\"v-raw-wrap\" class=\"hidden\"><summary>View Raw Verification JSON</summary><pre id=\"v-out\"></pre></details>\n"
+    "  </section>\n"
+    "  <section id=\"tab-explain\" class=\"tab-panel card\">\n"
+    "    <h2>Proof Ladder Explainer (UNVERIFIED_AI_EXPLANATION)</h2>\n"
+    "    <form autocomplete=\"off\" onsubmit=\"return false\">\n"
+    "      <div class=\"grid\">\n"
+    "        <div><label>Proof Ladder JSON Path</label><input id=\"e-ladder\" type=\"text\" autocomplete=\"off\" placeholder=\"/path/to/tarski.ladder.json\"></div>\n"
+    "        <div><label>Output Explain JSON Path</label><input id=\"e-out\" type=\"text\" autocomplete=\"off\" placeholder=\"/path/to/tarski.explain.json\"></div>\n"
+    "      </div>\n"
+    "      <div class=\"checks\"><label><input id=\"e-skel\" type=\"checkbox\" checked> Offline skeleton mode (no external API call)</label></div>\n"
+    "      <button class=\"btn primary\" type=\"button\" onclick=\"runExplain()\">Generate Explanations</button>\n"
+    "    </form>\n"
+    "    <details id=\"e-raw-wrap\" class=\"hidden\"><summary>View Explain Output</summary><pre id=\"e-res\"></pre></details>\n"
+    "  </section>\n"
+    "</main>\n",
 
     "<script>\n"
-    "let pollTimer=null,tStart=0;\n"
+    "let auditMode='repo',pollTimer=null,liveItems=[],liveFilter='ALL';\n"
+    "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}\n"
     "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');}\n"
-    "function showTab(id,el){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}\n"
-    "const dz=document.getElementById('v-drop');\n"
-    "dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});\n"
-    "dz.addEventListener('dragleave',()=>dz.classList.remove('over'));\n"
-    "dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleFileSelect(e.dataTransfer.files);});\n"
+    "function showTab(id,el){document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));const t=document.getElementById('tab-'+id);if(t)t.classList.add('active');document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');if(id==='hof')loadHof();if(id==='live')loadLive();}\n"
+    "function setAuditMode(m){auditMode=m;document.getElementById('m-repo').classList.toggle('active',m==='repo');document.getElementById('m-snip').classList.toggle('active',m==='snippet');document.getElementById('mode-repo').classList.toggle('hidden',m!=='repo');document.getElementById('mode-snippet').classList.toggle('hidden',m!=='snippet');}\n"
+    "async function postJson(url,obj){const r=await fetch(url,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});return r.json();}\n"
+    "function startPolling(){const p=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');p.classList.remove('hidden');ban.classList.add('hidden');rw.classList.add('hidden');if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(pollStatus,450);}\n"
+    "async function runAudit(){if(auditMode==='snippet'){await postJson('/api/audit-snippet',{target:document.getElementById('s-target').value,code:document.getElementById('s-code').value});}else{await postJson('/api/audit',{repo_path:document.getElementById('a-repo').value,target:document.getElementById('a-target').value,module:document.getElementById('a-mod').value,spec_path:document.getElementById('a-spec').value,skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked});}startPolling();}\n"
+    "async function runAdversarial(){await postJson('/api/adversarial',{});startPolling();}\n"
+    "async function pollStatus(){try{const r=await fetch('/api/status?t='+Date.now(),{cache:'no-store'});const s=await r.json();const pct=Math.min(100,Math.round(((s.stage||0)/(s.total_stages||5))*100));document.getElementById('a-stage').textContent='Stage '+(s.stage||0)+'/'+(s.total_stages||5)+': '+(s.label||'Running');document.getElementById('a-timer').textContent=((s.elapsed_ms||0)/1000).toFixed(1)+'s';document.getElementById('a-bar').style.width=(s.state==='done'?100:Math.max(8,pct))+'%';document.getElementById('a-detail').textContent=s.detail||'';if(s.state==='done'||s.state==='error'){clearInterval(pollTimer);pollTimer=null;const ok=s.verdict==='VERIFIED';document.getElementById('a-verdict').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(s.verdict||s.state.toUpperCase())+'</span> '+esc(s.detail||'');const certUrl='/api/last-report?t='+Date.now();document.getElementById('a-cert-btn').href=certUrl;document.getElementById('a-dl-btn').href='/api/last-receipt?t='+Date.now();document.getElementById('a-banner').classList.remove('hidden');if(s.has_html){window.open(certUrl,'_blank');}if(s.has_receipt){const rr=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});document.getElementById('a-out').textContent=await rr.text();document.getElementById('a-raw-wrap').classList.remove('hidden');}}}catch(e){}}\n",
+
+    "async function verifyPayload(body){const d=await postJson('/api/verify',body);const ok=!!d.valid;document.getElementById('v-status').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+(ok?'VALID SIGNATURE':'INVALID')+'</span> '+esc(d.reason||d.error||'');document.getElementById('v-out').textContent=JSON.stringify(d,null,2);document.getElementById('v-raw-wrap').classList.remove('hidden');}\n"
     "function handleFileSelect(files){if(!files||!files.length)return;const fr=new FileReader();fr.onload=()=>verifyPayload({receipt_json:String(fr.result||'')});fr.readAsText(files[0]);}\n"
     "async function runVerifyPath(){await verifyPayload({receipt_path:document.getElementById('v-path').value});}\n"
-    "async function verifyPayload(body){const st=document.getElementById('v-status'),w=document.getElementById('v-raw-wrap'),out=document.getElementById('v-out');const r=await fetch('/api/verify?t='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();st.innerHTML='<span class=\"pill '+(d.valid?'ok':'bad')+'\">'+(d.valid?'VALID SIGNATURE':'INVALID')+'</span> '+(d.reason||'');out.textContent=JSON.stringify(d,null,2);w.classList.remove('hidden');}\n",
+    "const dz=document.getElementById('v-drop');dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleFileSelect(e.dataTransfer.files);});\n"
+    "async function runExplain(){const d=await postJson('/api/explain',{ladder_path:document.getElementById('e-ladder').value,out_path:document.getElementById('e-out').value,skeleton:document.getElementById('e-skel').checked});document.getElementById('e-res').textContent=JSON.stringify(d,null,2);document.getElementById('e-raw-wrap').classList.remove('hidden');}\n"
+    "async function loadHof(){const tb=document.getElementById('hof-body'),st=document.getElementById('hof-stats');try{const r=await fetch('/api/hall-of-fame?t='+Date.now(),{cache:'no-store'});const d=await r.json();const its=d.items||[];st.innerHTML='<div class=\"stat\"><div class=\"stat-v ok\">'+(d.verified||0)+'/'+(d.total||its.length)+'</div><div class=\"stat-k\">Verified Clean</div></div><div class=\"stat\"><div class=\"stat-v\">4/4</div><div class=\"stat-k\">Kernel Consensus</div></div><div class=\"stat\"><div class=\"stat-v\">Ed25519</div><div class=\"stat-k\">Signed Receipts</div></div>';if(!its.length){tb.innerHTML='<tr><td colspan=\"9\">Run ./benchmarks/run_hall_of_fame.sh first.</td></tr>';return;}tb.innerHTML=its.map(x=>{const ok=x.verdict==='VERIFIED';return '<tr><td>'+esc(x.rank)+'</td><td><strong>'+esc(x.title)+'</strong><div style=\"font-size:11px;color:var(--muted)\">'+esc(x.author)+'</div></td><td class=\"mono\">'+esc(x.target)+'</td><td><span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(x.verdict)+'</span></td><td class=\"mono\">'+esc(x.kernels_passed)+'/'+esc(x.kernels_total)+'</td><td class=\"mono\">'+esc(x.cone_decls)+' decls</td><td class=\"mono\">'+esc(x.wall_ms)+' ms</td><td class=\"mono\">'+esc(x.ed25519_sig_prefix||'-')+'</td><td style=\"white-space:nowrap\">'+(x.report_url?'<a class=\"btn sm emerald\" href=\"'+esc(x.report_url)+'\" target=\"_blank\">Certificate</a> ':'')+(x.receipt_url?'<a class=\"btn sm ghost\" href=\"'+esc(x.receipt_url)+'\" download>JSON</a>':'')+'</td></tr>';}).join('');}catch(e){tb.innerHTML='<tr><td colspan=\"9\">Failed to load Hall of Fame.</td></tr>';}}\n",
 
-    "async function runAudit(){if(pollTimer)clearInterval(pollTimer);const prog=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');ban.classList.add('hidden');rw.classList.add('hidden');prog.classList.remove('hidden');tStart=Date.now();document.getElementById('a-stage').textContent='[1/5] Launching audit worker...';document.getElementById('a-bar').style.width='8%';\n"
-    "  const r=await fetch('/api/audit?t='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repo_path:document.getElementById('a-repo').value,target:document.getElementById('a-target').value,spec_path:document.getElementById('a-spec').value,skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked})});\n"
-    "  const init=await r.json();if(init.error){document.getElementById('a-stage').textContent='Error: '+init.error;return;}\n"
-    "  pollTimer=setInterval(async()=>{const sr=await fetch('/api/status?t='+Date.now(),{cache:'no-store'});const s=await sr.json();const pct=Math.min(100,Math.round((s.stage||1)*20));document.getElementById('a-stage').textContent='['+(s.stage||1)+'/5] '+(s.stage_label||'Running');document.getElementById('a-detail').textContent=s.detail||'';document.getElementById('a-bar').style.width=pct+'%';document.getElementById('a-timer').textContent=((Date.now()-tStart)/1000).toFixed(1)+'s';\n"
-    "    if(s.state==='done'||s.state==='error'){clearInterval(pollTimer);pollTimer=null;const ok=s.verdict==='VERIFIED';document.getElementById('a-verdict').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+(s.verdict||s.state.toUpperCase())+'</span> '+(s.detail||'');const certUrl='/api/last-report?t='+Date.now();document.getElementById('a-cert-btn').href=certUrl;document.getElementById('a-dl-btn').href='/api/last-receipt?t='+Date.now();ban.classList.remove('hidden');\n"
-    "      if(s.state==='done'&&s.has_html){try{window.open(certUrl,'_blank');}catch(_){}}\n"
-    "      if(s.has_receipt){const rr=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});document.getElementById('a-out').textContent=await rr.text();rw.classList.remove('hidden');}\n"
-    "    }\n"
-    "  },400);\n"
-    "}\n"
-    "async function runExplain(){const st=document.getElementById('e-status'),w=document.getElementById('e-raw-wrap'),out=document.getElementById('e-out');st.textContent='Generating explanations...';const r=await fetch('/api/explain?t='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ladder_path:document.getElementById('e-path').value,model:document.getElementById('e-model').value,skeleton:document.getElementById('e-skel').checked})});const d=await r.json();st.innerHTML='<span class=\"pill\">'+(d.trust_tag||'UNVERIFIED_AI_EXPLANATION')+'</span>';out.textContent=JSON.stringify(d,null,2);w.classList.remove('hidden');}\n"
-    "</script>\n",
-    "  <section id=\"tab-hof\" class=\"card hidden\">\n"
-    "    <h2>Hall of Fame — 10 Classical Theorems</h2>\n"
-    "    <div id=\"hof-stats\" class=\"stats\"></div>\n"
-    "    <div style=\"overflow-x:auto\"><table><thead><tr><th>#</th><th>Theorem</th><th>Lean Identifier</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Wall</th><th>Artifacts</th></tr></thead><tbody id=\"hof-body\"><tr><td colspan=\"8\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
-    "  </section>\n"
-    "  <section id=\"tab-live\" class=\"card hidden\">\n"
-    "    <h2>Live Left-to-Solve Integrity Feed</h2>\n"
-    "    <div id=\"live-stats\" class=\"stats\"></div>\n"
-    "    <div style=\"overflow-x:auto\"><table><thead><tr><th>Conjecture</th><th>Lean Target</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Source</th><th>Artifacts</th></tr></thead><tbody id=\"live-body\"><tr><td colspan=\"7\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
-    "  </section>\n",
-    "<script>\n"
-    "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}\n"
-    "async function loadHof(){const tb=document.getElementById('hof-body'),st=document.getElementById('hof-stats');try{const r=await fetch('/api/hall-of-fame?t='+Date.now(),{cache:'no-store'});const d=await r.json();const its=d.items||[];st.innerHTML='<div class=\"stat\"><div class=\"stat-v\">'+(d.verified||0)+'/'+(d.total||its.length)+'</div><div class=\"stat-k\">Verified</div></div><div class=\"stat\"><div class=\"stat-v\">4/4</div><div class=\"stat-k\">Kernel Consensus</div></div><div class=\"stat\"><div class=\"stat-v\">Ed25519</div><div class=\"stat-k\">Signed Receipts</div></div>';if(!its.length){tb.innerHTML='<tr><td colspan=\"8\">Run ./benchmarks/run_hall_of_fame.sh first.</td></tr>';return;}tb.innerHTML=its.map(x=>{const ok=x.verdict==='VERIFIED';return '<tr><td>'+esc(x.rank)+'</td><td><strong>'+esc(x.title)+'</strong><div style=\"font-size:11px;color:var(--muted)\">'+esc(x.author)+'</div></td><td class=\"mono\">'+esc(x.target)+'</td><td><span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(x.verdict)+'</span></td><td class=\"mono\">'+esc(x.kernels_passed)+'/'+esc(x.kernels_total)+'</td><td class=\"mono\">'+esc(x.cone_decls)+' decls</td><td class=\"mono\">'+esc(x.wall_ms)+' ms</td><td style=\"white-space:nowrap\">'+(x.report_url?'<a class=\"btn sm emerald\" href=\"'+esc(x.report_url)+'\" target=\"_blank\">Certificate</a> ':'')+(x.receipt_url?'<a class=\"btn sm ghost\" href=\"'+esc(x.receipt_url)+'\" download>JSON</a>':'')+'</td></tr>';}).join('');}catch(e){tb.innerHTML='<tr><td colspan=\"8\">Failed to load Hall of Fame.</td></tr>';}}\n"
-    "async function loadLive(){const tb=document.getElementById('live-body'),st=document.getElementById('live-stats');try{const r=await fetch('/api/live-feed?t='+Date.now(),{cache:'no-store'});const d=await r.json();const its=d.items||[];st.innerHTML='<div class=\"stat\"><div class=\"stat-v\">'+(d.total||its.length)+'</div><div class=\"stat-k\">Total Audited</div></div><div class=\"stat\"><div class=\"stat-v\">'+(d.verified||0)+'</div><div class=\"stat-k\">Verified Clean</div></div><div class=\"stat\"><div class=\"stat-v\">'+(d.rejected||0)+'</div><div class=\"stat-k\">Rejected / Leaks</div></div>';if(!its.length){tb.innerHTML='<tr><td colspan=\"7\">Run python3 scripts/tarski_watch.py --seed-verified first.</td></tr>';return;}tb.innerHTML=its.map(x=>{const ok=x.verdict==='VERIFIED';return '<tr><td><strong>'+esc(x.title)+'</strong><div class=\"mono\" style=\"font-size:11px;color:var(--muted)\">'+esc(x.module)+'</div></td><td class=\"mono\">'+esc(x.target)+'</td><td><span class=\"pill '+(ok?'ok':'bad')+'\">'+esc(x.verdict)+'</span></td><td class=\"mono\">'+esc(x.kernels_passed)+'/'+esc(x.kernels_total)+'</td><td class=\"mono\">'+esc(x.cone_decls)+' decls</td><td>'+(x.source_url?'<a href=\"'+esc(x.source_url)+'\" target=\"_blank\">Source</a>':'-')+'</td><td style=\"white-space:nowrap\">'+(x.report_url?'<a class=\"btn sm emerald\" href=\"'+esc(x.report_url)+'\" target=\"_blank\">Certificate</a> ':'')+(x.receipt_url?'<a class=\"btn sm ghost\" href=\"'+esc(x.receipt_url)+'\" download>JSON</a>':'')+'</td></tr>';}).join('');}catch(e){tb.innerHTML='<tr><td colspan=\"7\">Failed to load Live Feed.</td></tr>';}}\n"
-    "const _origShowTab=showTab;showTab=function(id,el){_origShowTab(id,el);if(id==='hof')loadHof();if(id==='live')loadLive();};\n"
-    "</script>\n"
-    ,"</body>\n</html>\n"
+    "function setLiveFilter(f,el){liveFilter=f;document.querySelectorAll('.fpill').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');renderLiveTable();}\n"
+    "function auditQueued(src,tgt){setAuditMode('repo');document.getElementById('a-repo').value=src||'';document.getElementById('a-target').value=tgt||'';showTab('audit',document.getElementById('tbtn-audit'));}\n"
+    "function renderLiveTable(){const tb=document.getElementById('live-body');const q=(document.getElementById('live-q').value||'').toLowerCase();const rows=liveItems.filter(x=>{const v=String(x.verdict||'');if(liveFilter==='VERIFIED'&&v!=='VERIFIED')return false;if(liveFilter==='REJECTED'&&!v.startsWith('REJECTED'))return false;if(liveFilter==='QUEUED'&&v!=='QUEUED')return false;if(q&&!(String(x.title||'')+' '+String(x.author||'')+' '+String(x.target||'')).toLowerCase().includes(q))return false;return true;});if(!rows.length){tb.innerHTML='<tr><td colspan=\"8\" style=\"color:var(--muted)\">No matching proofs.</td></tr>';return;}tb.innerHTML=rows.map(x=>{const v=String(x.verdict||'');const cls=v==='VERIFIED'?'ok':(v==='QUEUED'?'wait':'bad');const acts=v==='QUEUED'?'<button class=\"btn sm primary\" type=\"button\" onclick=\"auditQueued(\\''+esc(x.source_url)+'\\',\\''+esc(x.target)+'\\')\">Audit Now</button>':((x.report_url?'<a class=\"btn sm emerald\" href=\"'+esc(x.report_url)+'\" target=\"_blank\">Certificate</a> ':'')+(x.receipt_url?'<a class=\"btn sm ghost\" href=\"'+esc(x.receipt_url)+'\" download>JSON</a>':''));return '<tr><td><strong>'+esc(x.title)+'</strong><div style=\"font-size:11px;color:var(--muted)\">'+esc(x.author||x.module||'')+'</div><div class=\"mono\" style=\"font-size:11px;color:var(--muted)\">'+esc(x.target)+'</div></td><td><span class=\"pill '+cls+'\">'+esc(v)+'</span></td><td class=\"mono\">'+(x.kernels_total?(esc(x.kernels_passed)+'/'+esc(x.kernels_total)):'-')+'</td><td class=\"mono\">'+(x.cone_decls?(esc(x.cone_decls)+' decls'):'-')+'</td><td class=\"mono\">'+(x.wall_ms?(esc(x.wall_ms)+' ms'):'-')+'</td><td class=\"mono\">'+esc(x.ed25519_sig_prefix||'-')+'</td><td>'+(x.source_url?'<a href=\"'+esc(x.source_url)+'\" target=\"_blank\">GitHub</a>':'-')+'</td><td style=\"white-space:nowrap\">'+acts+'</td></tr>';}).join('');}\n"
+    "async function loadLive(){const st=document.getElementById('live-stats');try{const r=await fetch('/api/live-feed?t='+Date.now(),{cache:'no-store'});const d=await r.json();liveItems=d.items||[];const up=Number(d.upstream_claimed_solved||0),aud=Number(d.total_audited||0),ver=Number(d.verified_clean||0),rej=Number(d.rejected_flagged||0);const cov=up>0?((aud/up)*100).toFixed(2)+'%':'0%';st.innerHTML='<div class=\"stat\"><div class=\"stat-v\">'+(up?up.toLocaleString():'-')+'</div><div class=\"stat-k\">Claimed Solved (Live) &middot; '+esc((d.last_synced_utc||'').slice(0,10))+'</div></div><div class=\"stat\"><div class=\"stat-v\">'+aud+'</div><div class=\"stat-k\">Audited by Tarski ('+cov+')</div></div><div class=\"stat\"><div class=\"stat-v ok\">'+ver+'</div><div class=\"stat-k\">Verified Clean</div></div><div class=\"stat\"><div class=\"stat-v bad\">'+rej+'</div><div class=\"stat-k\">Rejected / Axiom Leaks</div></div>';renderLiveTable();}catch(e){document.getElementById('live-body').innerHTML='<tr><td colspan=\"8\">Failed to load Live Feed.</td></tr>';}}\n"
+    "async function syncLive(){const b=document.getElementById('live-sync-btn');b.textContent='Syncing...';await postJson('/api/live-sync',{});setTimeout(()=>{b.textContent='Sync Live Count';loadLive();},1800);}\n"
+    "</script>\n</body>\n</html>\n"
 };
 
 static char *build_studio_html(size_t *out_len) {
@@ -944,6 +994,55 @@ static void handle_artifact_get(const char *path, TarskiHttpResponse *res) {
     res->body_len = flen;
 }
 
+static void spawn_bg_script(char *const argv[]) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+}
+
+static void handle_api_snippet(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
+    char target[256] = {0};
+    if (!extract_json_str(req->body, req->body_len, "target", target, sizeof(target)) || target[0] == '\0') {
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"target theorem name is required\"}\n");
+        return;
+    }
+    size_t clen = 0u;
+    char *code = extract_json_str_alloc(req->body, req->body_len, "code", &clen);
+    if (!code || clen == 0u) {
+        free(code);
+        set_json_resp(res, 400, "Bad Request", "{\"error\":\"Lean 4 code snippet is required\"}\n");
+        return;
+    }
+    const char *spath = "/tmp/tarski_user_snippet.lean";
+    FILE *f = fopen(spath, "wb");
+    if (!f) {
+        free(code);
+        set_json_resp(res, 500, "Internal Server Error", "{\"error\":\"failed to write snippet\"}\n");
+        return;
+    }
+    (void)fwrite(code, 1u, clen, f);
+    fclose(f);
+    free(code);
+
+    char *argv[] = { (char *)"bash", (char *)"scripts/tarski_auto_audit.sh", (char *)"snippet", (char *)spath, target, NULL };
+    spawn_bg_script(argv);
+    set_json_resp(res, 202, "Accepted", "{\"status\":\"started\",\"mode\":\"snippet\"}\n");
+}
+
+static void handle_api_adversarial(TarskiHttpResponse *res) {
+    char *argv[] = { (char *)"bash", (char *)"scripts/tarski_auto_audit.sh", (char *)"adversarial", NULL };
+    spawn_bg_script(argv);
+    set_json_resp(res, 202, "Accepted", "{\"status\":\"started\",\"mode\":\"adversarial\"}\n");
+}
+
+static void handle_api_live_sync(TarskiHttpResponse *res) {
+    char *argv[] = { (char *)"python3", (char *)"scripts/tarski_watch.py", (char *)"--sync-left-to-solve", NULL };
+    spawn_bg_script(argv);
+    set_json_resp(res, 202, "Accepted", "{\"status\":\"syncing\"}\n");
+}
+
 void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res) {
     memset(res, 0, sizeof(*res));
     if (!req) {
@@ -1057,6 +1156,18 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/explain") == 0) {
         handle_api_explain(req, res);
+        return;
+    }
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/audit-snippet") == 0) {
+        handle_api_snippet(req, res);
+        return;
+    }
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/adversarial") == 0) {
+        handle_api_adversarial(res);
+        return;
+    }
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/live-sync") == 0) {
+        handle_api_live_sync(res);
         return;
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/audit") == 0) {

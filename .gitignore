@@ -1,6 +1,36 @@
+# Build outputs
 build/
-*.o
-*.out
 tarski
+tarski-studio.exe
+*.o
+*.a
+*.so
+
+# Lean & Lake caches
+.lake/
+*.olean
+*.ilean
+*.ir
+*.trace
+*.tarski_export*.ndjson
+.tarski_cone*.ndjson
+benchmarks/hall_of_fame_lean/
+
+# Local receipts, reports & temporary artifacts
 tarski.receipt.json
+tarski.ladder.json
+tarski.explain.json
 tarski_report.html
+tarski_badge.svg
+benchmarks/out/
+benchmarks/lts_out/
+benchmarks/artifacts/
+*.log
+
+# Secrets & environment files
+.env
+.env.*
+*.key
+*.pem
+__pycache__/
+.vscode/

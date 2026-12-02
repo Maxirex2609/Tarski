@@ -1,146 +1,124 @@
 # TARSKI
 
-Pure C17 formal proof verification, target-cone slicing, proof-ladder decompilation, and Ed25519 cryptographic attestation engine for Lean 4.
+Pure C17 zero-trust formal proof verification, target-cone slicing, proof-ladder decompilation, and Ed25519 cryptographic attestation engine for Lean 4.
 
-Built with zero third-party C/C++ runtime dependencies under strict `-std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion` and verified under both ASan/UBSan (`make asan`) and `-O3` (`make release`).
+Built with zero third-party C/C++ runtime dependencies under strict `-std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion` and verified under both ASan/UBSan (`make asan`) and `-O3` (`make release`) across 15 standalone unit test suites.
 
-## Core Architecture
+---
 
-- **Single-Pass Fused NDJSON Loader (`decompiler/env_loader.c`)**: Arena-backed string interning and DAG construction from `lean4export` streams.
-- **Target-Cone Slicing (`decompiler/cone_slice.c`)**: Computes the exact reachable declaration/expression/level closure of `--target` and isolates it from sibling `sorry` stubs or unrelated modules.
-- **Parallel Multi-Kernel Gauntlet (`gauntlet/runner.c`)**: Executes independent Lean 4 typecheckers (`leanchecker`, `con-ron`, `nanoda_bin`, `con-leche --verified`) in parallel (`--jobs N`) over the sliced cone.
-- **Proof Ladder & Attribution (`decompiler/ladder.c`, `decompiler/attribution.c`)**: Extracts coalesced Unicode signatures, topological lemma chains, and git author attribution.
-- **Cryptographic Attestation (`ledger/receipt.c`, `ledger/html_report.c`, `ledger/badge.c`)**: Emits Ed25519-signed `.receipt.json` certificates, standalone warm-editorial HTML reports, and SVG verification badges.
-- **Verification Studio (`server/http_server.c`)**: Local HTTP server with async 5-stage audit progress, Mathlib `lake exe cache get` auto-detection, strict `Cache-Control: no-store` headers, drag-and-drop receipt verification, and GitHub repo shallow-cloning.
-- **Model-Agnostic Proof Explainer (`decompiler/explain.c`)**: Optional natural-language proof overview and semantic audit across Gemini, Anthropic, and OpenAI-compatible endpoints, strictly separated under the `UNVERIFIED_AI_EXPLANATION` trust boundary.
+## Architecture
 
-## Verified Benchmark Snapshot (`tarski_stress`)
+```mermaid
+flowchart LR
+    A[lean4export NDJSON] --> B[Pure C17 mmap Loader & Interner]
+    B --> C[Target-Cone NDJSON Slicer]
+    C --> D[Parallel 4-Kernel POSIX Worker Pool\nleanchecker · nanoda · con-ron · con-leche]
+    D --> E[Ed25519-SHA256 Signed Receipt\ntarski.receipt.json]
+    B --> F[Proof DAG, Ladder & Human Attribution]
+    F --> G[Warm Editorial HTML Certificate\nOffline Embedded Receipt]
+    F -. Non-Authoritative .-> H[UNVERIFIED_AI_EXPLANATION\nGemini · Anthropic · OpenAI]
+    H -. Strictly Excluded from Signature .-> G
+```
 
-Measured on WSL2 Ubuntu (`leanprover/lean4:v4.36.0-rc1`, `--fast --jobs 4`) against `TarskiStress.verified_path_energy_exists` in a repository containing an unreachable sibling `bad_stub : False := by sorry`:
+---
+
+## Verified Benchmarks
+
+### 1. Hall of Fame — 10 Classical Theorems (Mathlib v4.35.0, 2.2 GB Export)
+
+Every theorem below was sliced from a single 2.2 GB `lean4export` stream and verified across all 4 independent kernels (`leanchecker`, `con-ron`, `nanoda_bin`, `con-leche --verified`) with Ed25519-signed receipts:
+
+| # | Theorem | Lean Identifier | Verdict | Kernels | Target Cone | Wall Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Infinitude of Primes | `Nat.exists_infinite_primes` | **VERIFIED** | 4/4 | 3,570 decls (11.57 MB) | 37.4 s |
+| 2 | Irrationality of √2 | `irrational_sqrt_two` | **VERIFIED** | 4/4 | 11,473 decls (41.50 MB) | 32.8 s |
+| 3 | Fundamental Theorem of Arithmetic | `Nat.primeFactorsList_unique` | **VERIFIED** | 4/4 | 3,977 decls (13.12 MB) | 36.4 s |
+| 4 | Fermat's Little Theorem | `ZMod.pow_card_sub_one_eq_one` | **VERIFIED** | 4/4 | 9,152 decls (30.46 MB) | 30.8 s |
+| 5 | Cantor's Theorem | `Function.cantor_surjective` | **VERIFIED** | 4/4 | 38 decls (0.04 MB) | 40.4 s |
+| 6 | Fundamental Theorem of Algebra | `Complex.exists_root` | **VERIFIED** | 4/4 | 48,210 decls (284.88 MB) | 65.8 s |
+| 7 | Pythagorean Theorem | `EuclideanGeometry.dist_sq_eq_dist_sq_add_dist_sq_iff_angle_eq_pi_div_two` | **VERIFIED** | 4/4 | 17,232 decls (67.46 MB) | 39.0 s |
+| 8 | Euler's Totient Theorem | `Nat.ModEq.pow_totient` | **VERIFIED** | 4/4 | 9,265 decls (31.65 MB) | 35.3 s |
+| 9 | Lagrange's Theorem | `Subgroup.card_subgroup_dvd_card` | **VERIFIED** | 4/4 | 7,303 decls (24.57 MB) | 35.5 s |
+| 10 | Wilson's Theorem | `ZMod.wilsons_lemma` | **VERIFIED** | 4/4 | 7,497 decls (25.84 MB) | 29.6 s |
+
+### 2. Real-World Research Audit — Cinna Davis, Minc's 1979 Problem #27
+
+Measured on `NemethSeberryShu.permanent_modEq_card` (`Conjectures.NemethSeberryShuCongruence`, Lean 4 v4.35.0):
 
 | Metric | Measured Result |
 | --- | --- |
-| Full `lean4export` stream | 332 MB (6.49M NDJSON lines) |
-| Target-cone slice (`.tarski_cone.ndjson`) | 4.15 MB (1,543 declarations, 98.75% size reduction) |
-| Cone slicing wall time | 43–49 ms |
-| Sibling `sorry` isolation | Excluded from target cone (`VERIFIED`) |
-| `nanoda_bin` kernel time | 176–202 ms |
-| `leanchecker` kernel time | 783–1,632 ms |
-| `con-leche --verified` kernel time | 1,183–1,301 ms |
-| `con-ron` kernel time | 1,755–1,873 ms |
-| Parallel 4-kernel gauntlet wall time | 1.76–1.87 s |
+| Verdict | **VERIFIED** (Ed25519-SHA256 Signed) |
+| Target Cone | 12,299 decls / 845,769 exprs (46.69 MB) |
+| C17 Core Time | 10,177 ms (mmap+parse: 8,570 ms, cone slice: 379 ms) |
+| Parallel 4-Kernel Wall Time | 11,284 ms (`leanchecker` 11.3 s · `nanoda` 3.2 s · `con-leche` 2.2 s · `con-ron` 1.5 s) |
+| Proof DAG | 11,963 reachable (8,803 boilerplate pruned, 3,160 load-bearing) |
+| Allowed Axioms | `propext`, `Quot.sound`, `Classical.choice` (0 forbidden axioms) |
+
+---
 
 ## Quickstart
 
-### 1. Native Linux / WSL2 Build
+### Native Linux / WSL2
 
 ```bash
-make asan      # Compile with ASan/UBSan and run all 14 unit test suites
-make release   # Compile optimized -O3 binary and run all 14 unit test suites
+make && ./tarski serve --port 8080
 ```
 
-Run an audit and verify the signed receipt:
+Open `http://127.0.0.1:8080` to use **Audit Studio**, **Hall of Fame (10/10)**, **Live Left-to-Solve**, **Verify Receipt**, and **Explain Ladder**.
+
+Run a single CLI audit and verify its cryptographic receipt:
 
 ```bash
-./tarski audit ~/tarski_stress \
-  --target TarskiStress.verified_path_energy_exists \
-  --skip-build --fast --jobs 4 \
-  --receipt /tmp/cone.receipt.json \
-  --ladder /tmp/cone.ladder.json \
-  --html /tmp/cone.html \
-  --badge /tmp/cone.badge.svg
+./tarski audit /path/to/lean-project \
+  --module MyModule \
+  --target MyNamespace.my_theorem \
+  --fast --jobs 4
 
-./tarski verify /tmp/cone.receipt.json
+./tarski verify tarski.receipt.json
 ```
 
-Start the local Verification Studio:
+Run the full ASan/UBSan + `-O3` test suites (15/15):
 
 ```bash
-./tarski serve --port 8080
+make asan && make release
 ```
 
-### 2. 1-Click Windows Desktop Launcher (WSL2)
-
-Cross-compile the native Win32 launcher (requires `mingw-w64`):
-
-```bash
-make launcher
-```
-
-Copy `tarski-studio.exe` to your Windows Desktop and create `Tarski Last Certificate.bat` beside it:
-
-```bat
-@echo off
-start "" "%~dp0tarski-studio.exe" --report
-```
-
-- Double-clicking `tarski-studio.exe` silently starts `./tarski serve --port 8080` inside WSL2 (if not already running) and opens `http://127.0.0.1:8080`.
-- Double-clicking `Tarski Last Certificate.bat` opens the latest generated certificate directly at `http://127.0.0.1:8080/api/last-report`.
-
-### 3. Docker Quickstart
-
-Start Verification Studio with one command:
+### Docker
 
 ```bash
 docker compose up --build
 ```
 
-Mount a local Lean 4 repository into `/workspace`:
+### Windows 1-Click Desktop Launcher (WSL2)
 
 ```bash
-TARSKI_WORKSPACE=/path/to/lean-repo docker compose up
+make launcher
 ```
 
-Or run a one-shot CLI audit inside the container:
+Cross-compiles `tarski-studio.exe` via `mingw-w64` and installs `tarski-studio.exe` and `Tarski Last Certificate.bat` directly to your Windows Desktop.
 
-```bash
-docker run --rm -v /path/to/lean-repo:/workspace tarski:1.3.0 \
-  audit /workspace --target MyNamespace.my_theorem --fast --jobs 4 \
-  --receipt /workspace/tarski.receipt.json
-```
+---
 
 ## Model-Agnostic Explanations (`tarski explain`)
 
-Explanations are optional, non-authoritative, and always tagged `UNVERIFIED_AI_EXPLANATION` in JSON and HTML outputs. Cryptographic receipt verification never depends on LLM output.
-
-### Gemini (default: `gemini-4-hydrogen`)
+AI commentary is strictly optional and isolated under the `UNVERIFIED_AI_EXPLANATION` trust boundary. It is never included in the Ed25519 receipt signature.
 
 ```bash
+# Gemini (default: gemini-4-hydrogen)
 export GEMINI_API_KEY="your-key"
-./tarski explain /tmp/cone.ladder.json --provider gemini --out /tmp/cone.explain.json
-```
+./tarski explain tarski.ladder.json --provider gemini --semantic-audit --out tarski.explain.json
 
-Override the default Gemini model via `--model` or `TARSKI_GEMINI_MODEL`.
-
-### Anthropic (Claude)
-
-```bash
+# Anthropic
 export ANTHROPIC_API_KEY="your-key"
-./tarski explain /tmp/cone.ladder.json --provider anthropic --model claude-sonnet-4-20250514 --out /tmp/cone.explain.json
-```
+./tarski explain tarski.ladder.json --provider anthropic --model claude-sonnet-4-20250514 --out tarski.explain.json
 
-### OpenAI or Local OpenAI-Compatible Endpoints (vLLM / Ollama / Astra)
-
-```bash
+# OpenAI / Local OpenAI-Compatible Endpoint (vLLM / Ollama)
 export OPENAI_API_KEY="your-key"
-./tarski explain /tmp/cone.ladder.json \
-  --provider openai \
-  --base-url [http://127.0.0.1:8000/v1](http://127.0.0.1:8000/v1) \
-  --model your-local-model \
-  --semantic-audit \
-  --out /tmp/cone.explain.json
+./tarski explain tarski.ladder.json --provider openai --base-url [http://127.0.0.1:8000/v1](http://127.0.0.1:8000/v1) --model local-model --out tarski.explain.json
 ```
 
-Add `--semantic-audit` with any provider to run a formal-vs-informal statement alignment check alongside the 3-paragraph `executive_overview`.
+---
 
-## Repository Layout
+## License
 
-- `core/`: Arena allocator, string interning, SHA-256, Ed25519
-- `decompiler/`: Streaming NDJSON parser, fused env loader, target-cone slicer, DAG, attribution, signature extractor, proof ladder, multi-provider explainer
-- `gauntlet/`: Parallel multi-kernel verification runner
-- `registry/`: Canonical specification registry
-- `preflight/`: Pre-flight falsification fuzzer
-- `ledger/`: Signed receipts, warm editorial HTML reports, SVG badges
-- `server/`: Local HTTP Verification Studio
-- `launcher/`: Native Win32 1-click desktop launcher
-- `tests/`: 14 standalone C17 unit test suites
+MIT License — see [LICENSE](LICENSE).
