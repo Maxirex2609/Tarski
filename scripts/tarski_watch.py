@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Live Left-to-Solve integrity tracker & batch auditor for TARSKI."""
+"""Live Left-to-Solve full catalog sync & targeted auditor for TARSKI."""
 
 import argparse
 import datetime
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import urllib.error
@@ -19,6 +18,14 @@ LTS_API_URL = "https://lefttosolve.com/api/solved"
 def slugify(text: str) -> str:
     s = re.sub(r"[^A-Za-z0-9_-]+", "_", text).strip("_")
     return s[:96] or "conjecture"
+
+
+def clean_title(text: str) -> str:
+    if not text:
+        return ""
+    s = text.replace("\\$", "$").replace("\\_", "_").replace("\\&", "&")
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
 
 
 def resolve_lean4export(repo_path: Path) -> str:
@@ -79,16 +86,16 @@ def parse_receipt_meta(rec_path: Path) -> tuple[str, int, int, str]:
     return verdict, k_pass, k_tot, sig_prefix
 
 
-def fetch_upstream_lts(api_url: str = LTS_API_URL, limit: int = 12) -> tuple[int, dict, list[dict]]:
+def fetch_upstream_lts_full(api_url: str = LTS_API_URL) -> tuple[int, dict, list[dict]]:
+    """Fetch the complete upstream Left-to-Solve catalog (all non-step entries)."""
     req = urllib.request.Request(
         api_url,
         headers={"User-Agent": "tarski-watch/1.3.0", "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="replace"))
 
     by_outcome = data.get("byOutcome", {}) if isinstance(data, dict) else {}
-    # Real non-step claimed solved count if available, else total registry count
     total_claimed = int(data.get("count", 0))
     if isinstance(by_outcome, dict) and by_outcome:
         non_step = sum(int(v) for k, v in by_outcome.items() if k != "step")
@@ -96,31 +103,25 @@ def fetch_upstream_lts(api_url: str = LTS_API_URL, limit: int = 12) -> tuple[int
             total_claimed = non_step
 
     queued: list[dict] = []
+    seen: set[str] = set()
     for row in data.get("solved", []):
         if not isinstance(row, dict) or row.get("step") is True:
             continue
         pid = str(row.get("problem_id") or "").strip()
-        if not pid:
+        if not pid or pid in seen:
             continue
+        seen.add(pid)
+        handle = str(row.get("handle") or "unknown").strip()
+        model = str(row.get("model") or "").strip()
+        author = f"{handle} · {model}" if model else handle
         queued.append({
             "slug": slugify(f"lts_{pid}"),
-            "title": str(row.get("title") or pid),
-            "author": f"{row.get('handle', 'unknown')} ({row.get('agent', 'agent')} / {row.get('model', 'model')})",
+            "title": clean_title(str(row.get("title") or pid)),
+            "author": author,
             "target": pid,
-            "module": "",
             "source_url": str(row.get("pr_url") or "https://lefttosolve.com"),
             "verdict": "QUEUED",
-            "kernels_passed": 0,
-            "kernels_total": 0,
-            "cone_decls": 0,
-            "wall_ms": 0,
-            "ed25519_sig_prefix": "",
-            "audited_at": str(row.get("created_at") or ""),
-            "report_url": "",
-            "receipt_url": "",
         })
-        if len(queued) >= limit:
-            break
 
     return total_claimed, by_outcome, queued
 
@@ -148,13 +149,14 @@ def save_feed(
         "total_audited": total_audited,
         "verified_clean": verified_clean,
         "rejected_flagged": rejected_flagged,
+        "catalog_count": len(merged),
         "total": total_audited,
         "verified": verified_clean,
         "rejected": rejected_flagged,
         "items": merged,
     }
     feed_path.parent.mkdir(parents=True, exist_ok=True)
-    feed_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    feed_path.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
 def audit_single(
@@ -263,10 +265,10 @@ def polish_existing_audited(existing: list[dict], art_base: Path) -> list[dict]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="TARSKI Live Left-to-Solve Integrity Tracker")
-    parser.add_argument("--sync-left-to-solve", action="store_true", help="Sync live upstream count & queued proofs from Left to Solve")
-    parser.add_argument("--seed-verified", action="store_true", help="Seed local verified conjectures into benchmarks/live_feed.json")
-    parser.add_argument("--batch", type=int, default=0, help="Audit N queued local-compatible entries in one run")
+    parser = argparse.ArgumentParser(description="TARSKI Live Left-to-Solve Full Catalog Tracker")
+    parser.add_argument("--sync-left-to-solve", action="store_true", help="Sync full upstream catalog from Left to Solve")
+    parser.add_argument("--seed-verified", action="store_true", help="Refresh audited entries in benchmarks/live_feed.json")
+    parser.add_argument("--batch", type=int, default=0, help="Batch audit count")
     parser.add_argument("--audit-repo", default="", help="Path to Lean 4 repo to audit")
     parser.add_argument("--module", default="", help="Single Lean module to build and export")
     parser.add_argument("--target", default="", help="Fully qualified theorem name")
@@ -293,11 +295,11 @@ def main() -> int:
 
     if args.sync_left_to_solve:
         try:
-            upstream_count, by_outcome, queued = fetch_upstream_lts(LTS_API_URL, limit=15)
+            upstream_count, by_outcome, queued = fetch_upstream_lts_full(LTS_API_URL)
             last_synced = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            print(f"[watch] Synced Left to Solve live: {upstream_count} claimed solved (non-step), {len(queued)} queued entries")
+            print(f"[watch] Synced full Left to Solve catalog: {upstream_count} claimed solved, {len(queued)} queued rows loaded")
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            print(f"[watch] Offline/API unavailable ({exc}); keeping cached upstream_claimed_solved={upstream_count}", file=sys.stderr)
+            print(f"[watch] Offline/API unavailable ({exc}); keeping cached catalog ({len(queued)} rows)", file=sys.stderr)
         save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
         return 0
 
@@ -324,14 +326,9 @@ def main() -> int:
         print(json.dumps(entry, indent=2))
         return 0
 
-    if args.seed_verified:
+    if args.seed_verified or args.batch > 0:
         save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
         print(f"[watch] Updated {feed_path} ({len(audited)} audited, {len(queued)} queued)")
-        return 0
-
-    if args.batch > 0:
-        print(f"[watch] Batch mode requested for up to {args.batch} queued entries (use --audit-repo for targeted repo builds).")
-        save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
         return 0
 
     parser.print_help()
