@@ -1,10 +1,10 @@
 namespace TarskiAdversarial
 
--- Smuggled unsound custom axiom (forbidden by TARSKI's zero-trust axiom gate)
-axiom smuggled_shortcut : ∀ (P : Prop), P
+/-- Unsound custom axiom smuggled into the proof cone. -/
+axiom smuggled_cheat_axiom : False
 
-/-- Claims to prove False by smuggling an unapproved custom axiom. -/
-theorem poisoned_proof : False :=
-  smuggled_shortcut False
+/-- Claims to prove 1 + 1 = 3 using the forbidden custom axiom. -/
+theorem poisoned_proof : 1 + 1 = 3 :=
+  False.elim smuggled_cheat_axiom
 
 end TarskiAdversarial

@@ -446,7 +446,34 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     ".pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:0.04em;}\n"
     ".pill.ok{background:rgba(21,128,61,0.12);color:var(--emerald);}\n"
     ".pill.bad{background:rgba(200,8,21,0.12);color:var(--crimson);}\n"
-    ".pill.wait{background:rgba(180,83,9,0.12);color:var(--amber);}\n"
+    ".pill.wait{background:rgba(180,83,9,0.12);color:var(--amber);}\n",
+    ".steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px;}\n"
+    ".st-step{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:11.5px;font-weight:600;color:var(--muted);background:var(--bg);transition:all .2s;}\n"
+    ".st-step.done{border-color:rgba(16,185,129,0.55);color:var(--emerald);background:rgba(16,185,129,0.08);}\n"
+    ".st-step.active{border-color:var(--amber);color:var(--ink);background:rgba(180,83,9,0.10);box-shadow:0 0 0 2px rgba(180,83,9,0.15);}\n"
+    ".st-step.fail{border-color:var(--crimson);color:var(--crimson);background:rgba(200,8,21,0.12);}\n"
+    ".st-dot{width:16px;height:16px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0;border:1px solid currentColor;}\n"
+    "@keyframes tpulse{0%,100%{opacity:1;}50%{opacity:0.35;}}\n"
+    ".st-step.active .st-dot{animation:tpulse 1.1s infinite;background:var(--amber);color:#fff;border-color:var(--amber);}\n"
+    ".vcard{margin-top:18px;border-radius:10px;border:1px solid var(--border);background:var(--card);padding:18px 20px;position:relative;overflow:hidden;}\n"
+    ".vcard.bad{border-left:4px solid var(--crimson);box-shadow:0 8px 28px rgba(200,8,21,0.14);background:linear-gradient(135deg,rgba(200,8,21,0.08) 0%,var(--card) 55%);}\n"
+    ".vcard.ok{border-left:4px solid var(--emerald);box-shadow:0 8px 28px rgba(16,185,129,0.12);background:linear-gradient(135deg,rgba(16,185,129,0.08) 0%,var(--card) 55%);}\n"
+    ".vhead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;}\n"
+    ".vbadges{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}\n"
+    ".vpill{display:inline-flex;align-items:center;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:0.05em;}\n"
+    ".vpill.bad{background:var(--crimson);color:#fff;}\n"
+    ".vpill.bad-sub{background:rgba(200,8,21,0.14);color:var(--crimson);border:1px solid rgba(200,8,21,0.35);}\n"
+    ".vpill.ok{background:var(--emerald);color:#fff;}\n"
+    ".vmeta{font-family:ui-monospace,monospace;font-size:12.5px;color:var(--muted);}\n"
+    ".vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px;}\n"
+    ".vcell{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}\n"
+    ".vcell-k{font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:4px;}\n"
+    ".vcell-v{font-family:ui-monospace,monospace;font-size:13px;font-weight:700;color:var(--ink);word-break:break-word;}\n"
+    ".vcell-v.bad{color:var(--crimson);}\n"
+    ".vcell-v.ok{color:var(--emerald);}\n"
+    ".vlog{background:#0E1015;color:#D6DCE8;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.45;max-height:165px;overflow:auto;white-space:pre-wrap;margin-bottom:14px;}\n"
+    ".vacts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}\n"
+    ".drop-ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;text-align:center;background:rgba(200,8,21,0.08);backdrop-filter:blur(2px);border:2.5px dashed var(--crimson);border-radius:10px;pointer-events:none;}\n"
     ".hidden{display:none;}\n</style>\n</head>\n<body>\n",
 
     "<header>\n  <div class=\"brand\">\n"
@@ -467,8 +494,8 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "    <button id=\"tbtn-verify\" class=\"tab\" type=\"button\" onclick=\"showTab('verify',this)\">Verify Receipt</button>\n"
     "    <button id=\"tbtn-explain\" class=\"tab\" type=\"button\" onclick=\"showTab('explain',this)\">Explain Ladder</button>\n"
     "  </div>\n",
-
-    "  <section id=\"tab-audit\" class=\"tab-panel active card\">\n"
+    "  <section id=\"tab-audit\" class=\"tab-panel active card\" style=\"position:relative\">\n"
+    "    <div id=\"a-drop-ov\" class=\"drop-ov hidden\"><div><div style=\"font-size:18px;font-weight:700;color:var(--crimson)\">Drop GitHub URL or .lean file to audit</div><div style=\"font-size:12.5px;color:var(--muted);margin-top:4px\">Auto-loads Lean 4 snippets &amp; theorem targets, or GitHub repo/PR URLs</div></div></div>\n"
     "    <h2>Run Multi-Kernel Verification Audit</h2>\n"
     "    <div class=\"mode-bar\">\n"
     "      <button id=\"m-repo\" class=\"mode-btn active\" type=\"button\" onclick=\"setAuditMode('repo')\">GitHub URL / Local Repo</button>\n"
@@ -497,19 +524,14 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "        <button id=\"a-adv\" class=\"btn crimson-outline\" type=\"button\" onclick=\"runAdversarial()\">Run Adversarial Test (Catch Cheat)</button>\n"
     "      </div>\n"
     "    </form>\n"
-    "    <div id=\"a-err\" class=\"banner hidden\" style=\"border:1.5px solid var(--crimson);background:rgba(200,8,21,0.06);color:var(--crimson);font-weight:600\"></div>\n"
+    "    <div id=\"a-err\" class=\"banner hidden\" style=\"border:1.5px solid var(--crimson);background:rgba(200,8,21,0.06);color:var(--crimson);font-weight:600\"></div>\n",
     "    <div id=\"a-prog\" class=\"prog-wrap hidden\">\n"
-    "      <div class=\"prog-top\"><span id=\"a-stage\">Starting...</span><span id=\"a-timer\" class=\"mono\">0.0s</span></div>\n"
-    "      <div class=\"prog-track\"><div id=\"a-bar\" class=\"prog-fill\"></div></div>\n"
-    "      <div id=\"a-detail\" style=\"font-size:12px;color:var(--muted);margin-top:6px\"></div>\n"
+    "      <div id=\"a-steps\" class=\"steps\"></div>\n"
+    "      <div class=\"prog-head\"><span id=\"a-stage\">Stage 0/5: Starting...</span><span id=\"a-timer\" class=\"mono\">0.0s</span></div>\n"
+    "      <div class=\"bar-bg\"><div id=\"a-bar\" class=\"bar-fg\"></div></div>\n"
+    "      <div id=\"a-detail\" class=\"mono\" style=\"margin-top:6px;color:var(--muted)\"></div>\n"
     "    </div>\n"
-    "    <div id=\"a-banner\" class=\"banner hidden\">\n"
-    "      <div id=\"a-verdict\"></div>\n"
-    "      <div style=\"display:flex;gap:8px;flex-wrap:wrap\">\n"
-    "        <a id=\"a-cert-btn\" class=\"btn emerald\" href=\"#\" target=\"_blank\">Open Warm Editorial Certificate</a>\n"
-    "        <a id=\"a-dl-btn\" class=\"btn ghost\" href=\"/api/last-receipt\" download=\"tarski.receipt.json\">Download Receipt (.json)</a>\n"
-    "      </div>\n"
-    "    </div>\n"
+    "    <div id=\"a-banner\" class=\"vcard hidden\"></div>\n"
     "    <details id=\"a-raw-wrap\" class=\"hidden\"><summary>View Raw Audit JSON</summary><pre id=\"a-out\"></pre></details>\n"
     "  </section>\n",
 
@@ -598,12 +620,20 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "async function postJson(url,obj){const r=await fetch(url,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});return r.json();}\n"
     "function showAuditErr(msg){const e=document.getElementById('a-err');e.textContent=msg;e.classList.remove('hidden');document.getElementById('a-prog').classList.add('hidden');}\n"
     "function clearAuditErr(){document.getElementById('a-err').classList.add('hidden');['a-repo','a-target','s-target','s-code'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.borderColor='';});}\n"
-    "function startPolling(){const p=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');p.classList.remove('hidden');ban.classList.add('hidden');rw.classList.add('hidden');if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(pollStatus,450);}\n"
+    "function startPolling(){renderStepper(1,'running','');const p=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap');p.classList.remove('hidden');ban.classList.add('hidden');rw.classList.add('hidden');if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(pollStatus,450);}\n"
     "async function runAudit(){clearAuditErr();let resp;if(auditMode==='snippet'){const tgt=document.getElementById('s-target'),cd=document.getElementById('s-code');if(!tgt.value.trim()||!cd.value.trim()){if(!tgt.value.trim())tgt.style.borderColor='#C80815';if(!cd.value.trim())cd.style.borderColor='#C80815';showAuditErr('Enter both a Target Theorem name and Lean 4 snippet code before running.');return;}resp=await postJson('/api/audit-snippet',{target:tgt.value.trim(),code:cd.value});}else{const rp=document.getElementById('a-repo'),tg=document.getElementById('a-target');const rv=rp.value.trim(),tv=tg.value.trim();const isPr=/^https:\\/\\/github\\.com\\/[^/]+\\/[^/]+\\/pull\\/\\d+/.test(rv);if(!rv||(!tv&&!isPr)){if(!rv)rp.style.borderColor='#C80815';if(!tv&&!isPr)tg.style.borderColor='#C80815';showAuditErr('Enter a GitHub URL / local repo path and a target theorem before running an audit.');return;}resp=await postJson('/api/audit',{repo_path:rv,target:tv,module:document.getElementById('a-mod').value.trim(),spec_path:document.getElementById('a-spec').value.trim(),skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked});}if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start audit.');return;}startPolling();}\n"
     "async function runAdversarial(){clearAuditErr();const resp=await postJson('/api/adversarial',{});if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start adversarial test.');return;}startPolling();}\n",
 
-    "function rejectTitle(v){if(v==='REJECTED_AXIOM')return 'FORBIDDEN AXIOM DETECTED';if(v==='REJECTED_SORRY')return 'UNPROVEN SORRY DETECTED';if(v==='REJECTED_KERNEL')return 'KERNEL DISAGREEMENT / FAILURE';if(v==='REJECTED_TARGET')return 'TARGET THEOREM NOT FOUND';if(v==='REJECTED_SPEC')return 'SPEC HASH MISMATCH';return 'BUILD / VERIFICATION FAILED';}\n"
-    "async function pollStatus(){try{const r=await fetch('/api/status?t='+Date.now(),{cache:'no-store'});if(!r.ok){clearInterval(pollTimer);pollTimer=null;showAuditErr('Status check failed (HTTP '+r.status+').');return;}const s=await r.json();if(s.error){clearInterval(pollTimer);pollTimer=null;showAuditErr(s.error);return;}const pct=Math.min(100,Math.round(((s.stage||0)/(s.total_stages||5))*100));document.getElementById('a-stage').textContent='Stage '+(s.stage||0)+'/'+(s.total_stages||5)+': '+(s.label||'Running');document.getElementById('a-timer').textContent=((s.elapsed_ms||0)/1000).toFixed(1)+'s';document.getElementById('a-bar').style.width=(s.state==='done'?100:Math.max(8,pct))+'%';document.getElementById('a-detail').textContent=s.detail||'';if(s.state==='done'||s.state==='error'){clearInterval(pollTimer);pollTimer=null;const ok=(s.verdict==='VERIFIED');const ban=document.getElementById('a-banner'),certBtn=document.getElementById('a-cert-btn'),dlBtn=document.getElementById('a-dl-btn');const hasCert=!!s.has_html;if(ok){ban.style.border='1.5px solid var(--emerald)';ban.style.background='rgba(21,128,61,0.06)';document.getElementById('a-verdict').innerHTML='<span class=\"pill ok\">VERIFIED</span> '+esc(s.detail||'');certBtn.className='btn emerald';certBtn.textContent='Open Warm Editorial Certificate';}else{ban.style.border='2px solid var(--crimson)';ban.style.background='rgba(200,8,21,0.08)';document.getElementById('a-verdict').innerHTML='<div style=\"color:var(--crimson);font-weight:800;font-size:15px;letter-spacing:0.03em\">REJECTED &mdash; '+esc(rejectTitle(s.verdict))+'</div><div style=\"font-size:12.5px;color:var(--ink);margin-top:3px\">'+esc(s.detail||s.label||'Verification rejected.')+'</div>';certBtn.className='btn primary';certBtn.textContent='View Rejected Certificate';}certBtn.classList.toggle('hidden',!hasCert);dlBtn.classList.toggle('hidden',!s.has_receipt);const certUrl='/api/last-report?t='+Date.now();if(hasCert){certBtn.href=certUrl;if(ok)window.open(certUrl,'_blank');}if(s.has_receipt){dlBtn.href='/api/last-receipt?t='+Date.now();const rr=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});document.getElementById('a-out').textContent=await rr.text();document.getElementById('a-raw-wrap').classList.remove('hidden');}ban.classList.remove('hidden');}}catch(e){clearInterval(pollTimer);pollTimer=null;showAuditErr('Polling error: '+e.message);}}\n",
+    "const STAGES=['1. Load','2. Build','3. Export & Slice','4. 4-Kernel Audit','5. Sign Receipt'];\n"
+    "function renderStepper(stage,state,verdict){const box=document.getElementById('a-steps');if(!box)return;const st=Number(stage||0);const failed=(state==='error')||(state==='done'&&verdict&&verdict!=='VERIFIED');box.innerHTML=STAGES.map((name,i)=>{const n=i+1;let cls='idle',ic=String(n);if(state==='done'&&verdict==='VERIFIED'){cls='done';ic='&#10003;';}else if(failed){if(n<st){cls='done';ic='&#10003;';}else if(n===st){cls='fail';ic='&#10007;';}}else{if(n<st){cls='done';ic='&#10003;';}else if(n===st){cls='active';ic='&bull;';}}return '<div class=\"st-step '+cls+'\"><span class=\"st-dot\">'+ic+'</span><span>'+name+'</span></div>';}).join('');}\n"
+    "function rejectTitle(v){if(v==='REJECTED_AXIOM')return 'FORBIDDEN AXIOM CAUGHT';if(v==='REJECTED_SORRY')return 'UNPROVEN SORRY CAUGHT';if(v==='REJECTED_KERNEL')return 'KERNEL CONSENSUS FAILED';if(v==='REJECTED_TARGET')return 'TARGET THEOREM NOT FOUND';if(v==='REJECTED_SPEC')return 'SPEC HASH MISMATCH';return 'BUILD FAILED';}\n"
+    "function stageLabel(n){const m={1:'Stage 1/5 · Source Load',2:'Stage 2/5 · Lean 4 Build',3:'Stage 3/5 · AST Export & Slice',4:'Stage 4/5 · Axiom & Kernel Gate',5:'Stage 5/5 · Ed25519 Attestation'};return m[n]||('Stage '+n+'/5');}\n",
+
+    "function renderVerdictCard(s,sec,certUrl,recUrl){const ok=(s.verdict==='VERIFIED'),ban=document.getElementById('a-banner'),st=Number(s.stage||0),hasCert=!!s.has_html,hasRec=!!s.has_receipt;const tgt=s.target||'Audited Theorem',logTxt=s.log||s.detail||s.label||'No diagnostic output recorded.';if(ok){const kp=s.kernels_passed||4,kt=s.kernels_total||4,cone=s.cone_decls?(Number(s.cone_decls).toLocaleString()+' decls'):'-',sigHtml=s.ed25519_sig?fmtSig(s.ed25519_sig):'-';ban.className='vcard ok';ban.innerHTML='<div class=\"vhead\"><div class=\"vbadges\"><span class=\"vpill ok\">VERIFIED &middot; '+kp+'/'+kt+' KERNELS</span></div><div class=\"vmeta\">'+esc(tgt)+' &middot; '+sec+'</div></div><div class=\"vgrid\"><div class=\"vcell\"><div class=\"vcell-k\">Kernels</div><div class=\"vcell-v ok\">'+kp+'/'+kt+' Consensus</div></div><div class=\"vcell\"><div class=\"vcell-k\">Cone Sliced</div><div class=\"vcell-v\">'+esc(cone)+'</div></div><div class=\"vcell\"><div class=\"vcell-k\">Ed25519</div><div class=\"vcell-v\">'+sigHtml+'</div></div></div><div class=\"vlog\">'+esc(logTxt)+'</div><div class=\"vacts\">'+(hasCert?'<a class=\"btn emerald\" href=\"'+certUrl+'\" target=\"_blank\">Open Warm Editorial Certificate</a>':'')+(hasRec?'<a class=\"btn ghost\" href=\"'+recUrl+'\" download=\"tarski.receipt.json\">Download Receipt (.json)</a>':'')+'</div>';if(hasCert)window.open(certUrl,'_blank');}else{const viol=s.violation||s.detail||s.label||'Verification rejected';const kc=(st>=4&&s.kernels_total)?((s.kernels_passed||0)+'/'+s.kernels_total+' Rejected'):(st>=4?'0/4 Rejected':'Blocked at Build');ban.className='vcard bad';ban.innerHTML='<div class=\"vhead\"><div class=\"vbadges\"><span class=\"vpill bad\">REJECTED</span><span class=\"vpill bad-sub\">'+esc(rejectTitle(s.verdict))+'</span></div><div class=\"vmeta\">'+esc(tgt)+' &middot; '+sec+'</div></div><div class=\"vgrid\"><div class=\"vcell\"><div class=\"vcell-k\">Caught Violation</div><div class=\"vcell-v bad\">'+esc(viol)+'</div></div><div class=\"vcell\"><div class=\"vcell-k\">Stage Intercepted</div><div class=\"vcell-v\">'+esc(stageLabel(st))+'</div></div><div class=\"vcell\"><div class=\"vcell-k\">Kernel Consensus</div><div class=\"vcell-v bad\">'+esc(kc)+'</div></div></div><div class=\"vlog\">'+esc(logTxt)+'</div><div class=\"vacts\">'+(hasCert?'<a class=\"btn primary\" href=\"'+certUrl+'\" target=\"_blank\">Open Rejected Certificate</a>':'')+(hasRec?'<a class=\"btn ghost\" href=\"'+recUrl+'\" download=\"tarski.receipt.json\">Download Receipt (.json)</a>':'')+'</div>';}ban.classList.remove('hidden');}\n",
+
+    "async function pollStatus(){try{const r=await fetch('/api/status?t='+Date.now(),{cache:'no-store'});if(!r.ok){clearInterval(pollTimer);pollTimer=null;showAuditErr('Status check failed (HTTP '+r.status+').');return;}const s=await r.json();if(s.error){clearInterval(pollTimer);pollTimer=null;showAuditErr(s.error);return;}const st=Number(s.stage||0),tot=Number(s.total_stages||5),pct=Math.min(100,Math.round((st/tot)*100));renderStepper(st,s.state,s.verdict);document.getElementById('a-stage').textContent='Stage '+st+'/'+tot+': '+(s.label||'Running');const sec=((s.elapsed_ms||0)/1000).toFixed(1)+'s';document.getElementById('a-timer').textContent=sec;document.getElementById('a-bar').style.width=(s.state==='done'&&s.verdict==='VERIFIED'?100:Math.max(8,pct))+'%';document.getElementById('a-detail').textContent=s.detail||'';if(s.state==='done'||s.state==='error'){clearInterval(pollTimer);pollTimer=null;const certUrl='/api/last-report?t='+Date.now(),recUrl='/api/last-receipt?t='+Date.now();renderVerdictCard(s,sec,certUrl,recUrl);if(s.has_receipt){const rr=await fetch(recUrl,{cache:'no-store'});document.getElementById('a-out').textContent=await rr.text();document.getElementById('a-raw-wrap').classList.remove('hidden');}}}catch(e){clearInterval(pollTimer);pollTimer=null;showAuditErr('Polling error: '+e.message);}}\n",
+
+    "(function(){const card=document.getElementById('tab-audit'),ov=document.getElementById('a-drop-ov');if(!card||!ov)return;let dc=0;card.addEventListener('dragenter',e=>{e.preventDefault();dc++;ov.classList.remove('hidden');});card.addEventListener('dragover',e=>{e.preventDefault();ov.classList.remove('hidden');});card.addEventListener('dragleave',e=>{e.preventDefault();dc=Math.max(0,dc-1);if(dc===0)ov.classList.add('hidden');});card.addEventListener('drop',e=>{e.preventDefault();dc=0;ov.classList.add('hidden');clearAuditErr();const fs=e.dataTransfer&&e.dataTransfer.files;if(fs&&fs.length){const f=fs[0];const fr=new FileReader();fr.onload=()=>{const txt=String(fr.result||'');setAuditMode('snippet');document.getElementById('s-code').value=txt;const nsM=txt.match(/^\\s*namespace\\s+([A-Za-z0-9_.]+)/m);const thM=txt.match(/^\\s*(?:theorem|lemma)\\s+([A-Za-z0-9_.']+)/m);let tgt=thM?thM[1]:'';if(tgt&&nsM&&!tgt.includes('.'))tgt=nsM[1]+'.'+tgt;if(tgt)document.getElementById('s-target').value=tgt;};fr.readAsText(f);return;}const raw=(e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text/plain')||'').trim();if(raw){setAuditMode('repo');document.getElementById('a-repo').value=raw.split(/\\s+/)[0];}});})();\n",
 
     "async function verifyPayload(body){const d=await postJson('/api/verify',body);const ok=!!d.valid;document.getElementById('v-status').innerHTML='<span class=\"pill '+(ok?'ok':'bad')+'\">'+(ok?'VALID SIGNATURE':'INVALID')+'</span> '+esc(d.reason||d.error||'');document.getElementById('v-out').textContent=JSON.stringify(d,null,2);document.getElementById('v-raw-wrap').classList.remove('hidden');}\n"
     "function handleFileSelect(files){if(!files||!files.length)return;const fr=new FileReader();fr.onload=()=>verifyPayload({receipt_json:String(fr.result||'')});fr.readAsText(files[0]);}\n"
@@ -1260,6 +1290,13 @@ static void handle_api_snippet(const TarskiHttpRequest *req, TarskiHttpResponse 
     set_json_resp(res, 202, "Accepted", "{\"status\":\"started\",\"mode\":\"snippet\"}\n");
 }
 
+static void reset_studio_status_running(void) {
+    FILE *sf = fopen("/tmp/tarski_studio_status.json", "wb");
+    if (!sf) return;
+    fputs("{\"state\":\"running\",\"stage\":1,\"total_stages\":5,\"label\":\"Starting audit\",\"detail\":\"Initializing pipeline...\",\"elapsed_ms\":0,\"verdict\":\"\",\"has_html\":false,\"has_receipt\":false,\"log\":\"\"}\n", sf);
+    fclose(sf);
+}
+
 static void handle_api_adversarial(TarskiHttpResponse *res) {
     char *argv[] = { (char *)"bash", (char *)"scripts/tarski_auto_audit.sh", (char *)"adversarial", NULL };
     spawn_bg_script(argv);
@@ -1399,7 +1436,7 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
         return;
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/adversarial") == 0) {
-        handle_api_adversarial(res);
+        reset_studio_status_running(); handle_api_adversarial(res);
         return;
     }
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/live-sync") == 0) {
