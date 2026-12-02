@@ -87,8 +87,8 @@ static void test_http_cache_status_and_mathlib(void) {
     assert(tarski_http_parse_request(raw_root, strlen(raw_root), &req));
     tarski_http_dispatch(&req, &res);
     assert(res.status_code == 200);
-    assert(strstr(res.body, "Open Warm Editorial Certificate") != NULL);
-    assert(strstr(res.body, "Download Receipt (.json)") != NULL);
+    assert(strstr(res.body, "Open Verified Certificate") != NULL);
+    assert(strstr(res.body, "Download Receipt .JSON") != NULL);
     assert(strstr(res.body, "View Raw Audit JSON") != NULL);
     free(res.body);
 
