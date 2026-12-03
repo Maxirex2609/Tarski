@@ -281,7 +281,7 @@ FAST_MODE="${7:-1}"
 REPO_INPUT="$(python3 - "$REPO_INPUT" <<'PYU'
 import re, sys
 s = sys.argv[1].strip()
-m = re.search(r"\((https?://[^)\s]+)\)", s) or re.search(r"(https?://[^\s\]"'<>]+)", s)
+m = re.search(r'\((https?://[^)\s]+)\)', s) or re.search(r'(https?://[^\s\]"<>]+)', s)
 u = m.group(1) if m else s
 if u.startswith("http"):
     u = re.sub(r"[#?].*$", "", u).rstrip("/")
