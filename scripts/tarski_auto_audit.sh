@@ -18,6 +18,21 @@ TARSKI_BIN="$ROOT_DIR/tarski"
 T0="$(date +%s%3N)"
 ACTIVE_TARGET=""
 LAST_VIOLATION=""
+STATUS_FINALIZED="0"
+ERR_LOG="/tmp/tarski_studio_err.log"
+: > "$ERR_LOG"
+exec 2>>"$ERR_LOG"
+on_exit_guard() {
+  local rc=$?
+  if [[ "$STATUS_FINALIZED" != "1" ]]; then
+    local emsg
+    emsg="$(tail -n 5 "$ERR_LOG" 2>/dev/null | tr '\n' ' ' | head -c 260)"
+    [[ -z "$emsg" ]] && emsg="Pipeline exited unexpectedly (code $rc)"
+    LAST_VIOLATION="$emsg"
+    write_status "error" 1 "Audit pipeline error" "$emsg" "FAILED" || true
+  fi
+}
+trap on_exit_guard EXIT
 
 # Clear stale artifacts immediately so a failed run can never display a prior certificate
 rm -f "$OUT_HTML" "$OUT_REC" "$OUT_LAD" "$OUT_BDG"
@@ -29,6 +44,7 @@ log_line() {
 
 write_status() {
   local state="$1" stage="$2" label="$3" detail="$4" verdict="${5:-}"
+  [[ "$state" == "done" || "$state" == "error" ]] && STATUS_FINALIZED="1"
   local now elapsed has_html="false" has_rec="false"
   now="$(date +%s%3N)"
   elapsed="$((now - T0))"
@@ -277,6 +293,7 @@ if [[ "$TARGET" == *" "* ]]; then
   TARGET=""
 fi
 
+write_status "running" 1 "Resolving source" "$REPO_INPUT"
 clean_stale_elan_locks
 REPO_DIR="$REPO_INPUT"
 REPO_BASE=""
@@ -356,9 +373,9 @@ elif [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.*)$
     exit 1
   fi
   REPO_DIR="$(dirname "$BLOB_FILE")"
-elif [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+?)(\.git)?/?$ ]]; then
+elif [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+)$ ]]; then
   GH_OWNER="${BASH_REMATCH[1]}"
-  GH_REPO="${BASH_REMATCH[2]}"
+  GH_REPO="${BASH_REMATCH[2]%.git}"
   BASE_URL="https://github.com/${GH_OWNER}/${GH_REPO}.git"
   REPO_BASE="/tmp/tarski_repos/${GH_OWNER}_${GH_REPO}"
   if [[ ! -d "$REPO_BASE/.git" && -d "/tmp/tarski_repos/${GH_REPO}/.git" ]]; then
