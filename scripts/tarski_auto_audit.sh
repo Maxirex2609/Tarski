@@ -56,53 +56,86 @@ import json, os, re, sys
 p, st, sg, lb, dt, el, vd, hh, hr, tgt, viol, rec_p, log_p = sys.argv[1:14]
 kp, kt, cone, sig = 0, 0, 0, ""
 if os.path.isfile(rec_p):
+    r = {}
     try:
         r = json.load(open(rec_p, encoding="utf-8"))
+    except Exception:
+        r = {}
+    if isinstance(r, dict):
         if not tgt:
-            tgt = r.get("target") or r.get("theorem") or ""
+            tgt = str(r.get("target") or r.get("theorem") or "")
         if not vd and r.get("verdict"):
-            vd = r.get("verdict")
-        g = r.get("gauntlet") if isinstance(r.get("gauntlet"), dict) else {}
-        ks = r.get("kernels") if isinstance(r.get("kernels"), list) else (g.get("kernels") if isinstance(g.get("kernels"), list) else [])
-        raw_kp = int(r.get("kernels_passed") or g.get("kernels_passed") or sum(1 for x in ks if isinstance(x, dict) and (x.get("passed") or x.get("status") == "PASS")) or 0)
-        if vd == "VERIFIED":
-            kp, kt = (4 if raw_kp >= 4 else raw_kp), 4
-        elif vd in ("REJECTED_AXIOM", "REJECTED_SORRY", "REJECTED_SPEC", "REJECTED_TARGET"):
-            kp, kt = 0, 4
-        elif vd.startswith("REJECTED"):
-            kp, kt = min(3, raw_kp), 4
-        else:
-            kp, kt = raw_kp, (4 if raw_kp > 0 else 0)
-        sl = r.get("slice") if isinstance(r.get("slice"), dict) else (r.get("cone") if isinstance(r.get("cone"), dict) else {})
-        cone = int(r.get("cone_decls") or r.get("cone_declarations") or sl.get("cone_decls") or sl.get("decls") or sl.get("decl_count") or sl.get("declarations") or r.get("cone_size") or r.get("target_cone_decls") or 0)
-        if cone == 0:
-            for k, v in r.items():
-                if isinstance(v, dict):
-                    for kk, vv in v.items():
-                        if isinstance(vv, int) and vv > 0 and ("decl" in kk.lower() or "cone" in kk.lower()):
-                            cone = vv; break
-                if cone: break
-        if cone == 0 and os.path.isfile("/tmp/tarski_scratch_audit.log"):
-            atxt = open("/tmp/tarski_scratch_audit.log", encoding="utf-8", errors="replace").read()
-            cm = re.search(r'(?:Cone|Sliced|Target Cone)[^\n:]*:\s*(\d+)', atxt, re.I) or re.search(r'(\d+)\s+decls?\b', atxt, re.I)
-            if cm: cone = int(cm.group(1))
-        if cone == 0 and os.path.isfile("/tmp/tarski_studio_last.ladder.json"):
-            try:
-                ld = json.load(open("/tmp/tarski_studio_last.ladder.json", encoding="utf-8"))
-                cone = int(ld.get("cone_decls") or ld.get("step_count") or len(ld.get("steps") or []))
-            except Exception:
-                pass
-        sig_raw = r.get("signature") if isinstance(r.get("signature"), dict) else {}
-        sig = str(sig_raw.get("sig_hex") or sig_raw.get("signature_hex") or sig_raw.get("signature") or sig_raw.get("sig") or sig_raw.get("hex") or r.get("ed25519_sig") or r.get("ed25519_signature") or "")
-        for k in ("forbidden_axioms", "unapproved_axioms", "custom_axioms"):
-            arr = r.get(k)
-            if isinstance(arr, list) and arr and not viol:
-                viol = ", ".join(str(x) for x in arr[:3])
-        if not viol and isinstance(r.get("axioms"), list):
-            std = {"propext", "Classical.choice", "Quot.sound", "Lean.ofReduceBool", "Lean.trustCompiler"}
-            bad = [str(a) for a in r["axioms"] if str(a) not in std]
-            if bad:
-                viol = ", ".join(bad[:3])
+            vd = str(r.get("verdict"))
+        try:
+            g = r.get("gauntlet") if isinstance(r.get("gauntlet"), dict) else {}
+            ks = r.get("kernels") if isinstance(r.get("kernels"), list) else (g.get("kernels") if isinstance(g.get("kernels"), list) else [])
+            raw_kp = 0
+            for cand in (r.get("kernels_passed"), g.get("kernels_passed")):
+                if isinstance(cand, int) and cand > 0:
+                    raw_kp = cand; break
+            if raw_kp == 0 and ks:
+                raw_kp = sum(1 for x in ks if isinstance(x, dict) and (x.get("passed") is True or str(x.get("status") or "").upper() == "PASS"))
+            if vd == "VERIFIED":
+                kp, kt = (4 if raw_kp == 0 or raw_kp >= 4 else raw_kp), 4
+            elif vd in ("REJECTED_AXIOM", "REJECTED_SORRY", "REJECTED_SPEC", "REJECTED_TARGET"):
+                kp, kt = 0, 4
+            elif vd.startswith("REJECTED"):
+                kp, kt = min(3, raw_kp), 4
+            else:
+                kp, kt = raw_kp, (4 if raw_kp > 0 else 0)
+        except Exception:
+            if vd == "VERIFIED": kp, kt = 4, 4
+        try:
+            for k in ("cone_decls", "cone_declarations", "cone_size", "target_cone_decls", "load_bearing_nodes"):
+                v = r.get(k)
+                if isinstance(v, int) and v > 0:
+                    cone = v; break
+            if cone == 0:
+                for v in r.values():
+                    if isinstance(v, dict):
+                        for kk, vv in v.items():
+                            if isinstance(vv, int) and vv > 0 and ("cone" in kk.lower() or "decl" in kk.lower() or "node" in kk.lower()):
+                                cone = vv; break
+                    if cone: break
+        except Exception:
+            pass
+        try:
+            sr = r.get("signature")
+            if isinstance(sr, dict):
+                for k in ("sig_hex", "signature_hex", "signature", "sig", "hex", "value"):
+                    if sr.get(k):
+                        sig = str(sr[k]); break
+            elif isinstance(sr, str):
+                sig = sr
+            if not sig:
+                for k in ("ed25519_sig", "ed25519_signature", "signature_hex"):
+                    if r.get(k):
+                        sig = str(r[k]); break
+        except Exception:
+            pass
+        try:
+            for k in ("forbidden_axioms", "unapproved_axioms", "custom_axioms"):
+                arr = r.get(k)
+                if isinstance(arr, list) and arr and not viol:
+                    viol = ", ".join(str(x) for x in arr[:3])
+            if not viol and isinstance(r.get("axioms"), list):
+                std = {"propext", "Classical.choice", "Quot.sound", "Lean.ofReduceBool", "Lean.trustCompiler"}
+                bad = [str(a) for a in r["axioms"] if str(a) not in std]
+                if bad:
+                    viol = ", ".join(bad[:3])
+        except Exception:
+            pass
+if cone == 0 and os.path.isfile("/tmp/tarski_scratch_audit.log"):
+    try:
+        atxt = open("/tmp/tarski_scratch_audit.log", encoding="utf-8", errors="replace").read()
+        cm = re.search(r'(?:Cone|Sliced|Target Cone)[^\n:]*:\s*(\d+)', atxt, re.I) or re.search(r'(\d+)\s+(?:decls|declarations|nodes)\b', atxt, re.I)
+        if cm: cone = int(cm.group(1))
+    except Exception:
+        pass
+if cone == 0 and os.path.isfile("/tmp/tarski_studio_last.ladder.json"):
+    try:
+        ld = json.load(open("/tmp/tarski_studio_last.ladder.json", encoding="utf-8"))
+        cone = int(ld.get("cone_decls") or ld.get("step_count") or len(ld.get("steps") or []))
     except Exception:
         pass
 log_lines = []
@@ -264,7 +297,28 @@ fi
 
 if [[ "$MODE" == "snippet" ]]; then
   SNIPPET_FILE="${2:?snippet file required}"
-  TARGET="${3:?target theorem required}"
+  TARGET="${3:-}"
+  if [[ -z "$TARGET" || "$TARGET" == *" "* ]]; then
+    TARGET="$(python3 - "$SNIPPET_FILE" <<'PYSN'
+import re, sys
+ns, thms, lems = [], [], []
+for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    m = re.match(r"^\s*namespace\s+([A-Za-z0-9_.']+)", line)
+    if m: ns.append(m.group(1)); continue
+    m = re.match(r"^\s*end\s+([A-Za-z0-9_.']+)", line)
+    if m and ns and ns[-1] == m.group(1): ns.pop(); continue
+    m = re.match(r"^\s*(?:private\s+)?theorem\s+([A-Za-z_][A-Za-z0-9_']*)\b", line)
+    if m: thms.append(".".join(ns + [m.group(1)]) if ns else m.group(1)); continue
+    m = re.match(r"^\s*(?:private\s+)?lemma\s+([A-Za-z_][A-Za-z0-9_']*)\b", line)
+    if m: lems.append(".".join(ns + [m.group(1)]) if ns else m.group(1))
+print(thms[-1] if thms else (lems[-1] if lems else ""))
+PYSN
+)"
+  fi
+  if [[ -z "$TARGET" ]]; then
+    write_status "error" 1 "No theorem found" "Could not detect a theorem declaration in the pasted Lean 4 snippet" "FAILED"
+    exit 1
+  fi
   run_scratch_lean "/tmp/tarski_snippet_lean" "Snippet" "$TARGET" "$SNIPPET_FILE"
   exit 0
 fi
@@ -522,25 +576,41 @@ if not (mod and tgt):
         except Exception:
             pass
 
-# 3. Scan .lean files in subdir (ignoring helper/audit files), then lake_root
+# 3. Smart Palomar/sorry-aware scan: prefer proved Solution/Disproof/Main files over Challenge/Statement sorry stubs
 if not (mod and tgt):
     ignore = {"lakefile.lean", "targetaudit.lean", "missionmatch.lean"}
     cands = []
     for base in (sub, lake_root):
         for root, dirs, files in os.walk(base):
-            dirs[:] = [d for d in dirs if d not in (".lake", ".git", "build")]
+            dirs[:] = [d for d in dirs if d not in (".lake", ".git", "build", "node_modules")]
             for fn in sorted(files):
                 if fn.endswith(".lean") and fn.lower() not in ignore:
                     cands.append(os.path.join(root, fn))
         if cands:
             break
+    scored = []
     for cf in cands:
         t = scan_last_thm(cf)
-        if t:
-            if not tgt: tgt = t
-            if not mod and cf.startswith(lake_root + "/"):
-                mod = cf[len(lake_root) + 1:-5].replace("/", ".")
-            break
+        if not t:
+            continue
+        txt = open(cf, encoding="utf-8", errors="replace").read()
+        low = os.path.basename(cf).lower()
+        has_sorry = bool(re.search(r"\bsorry\b", txt))
+        score = 0
+        if has_sorry: score -= 100
+        if any(k in low for k in ("challenge", "statement", "problem", "spec", "scratch", "test")): score -= 40
+        if any(k in low for k in ("solution", "disproof", "proof", "main", "theorem", "final")): score += 40
+        if cf.startswith(lake_root + "/"): score += 10
+        scored.append((score, len(txt), cf, t))
+    scored.sort(key=lambda x: (-x[0], -x[1], x[2]))
+    if scored:
+        _, _, cf, t = scored[0]
+        if not tgt: tgt = t
+        if not mod and cf.startswith(lake_root + "/"):
+            rel = cf[len(lake_root) + 1:-5]
+            # Strip common Lake srcDir prefixes if present
+            if rel.startswith("src/"): rel = rel[4:]
+            mod = rel.replace("/", ".")
 
 print(mod, tgt)
 PYAUTO
@@ -569,24 +639,40 @@ if [[ "$SKIP_BUILD" != "1" ]] && grep -qi "mathlib" "$LAKE_ROOT"/lakefile.* 2>/d
   fi
 fi
 
-EXP_FILE="$LAKE_ROOT/.tarski_export.ndjson"
+if [[ -d /dev/shm && -w /dev/shm ]]; then
+  EXP_FILE="/dev/shm/tarski_export_$$.ndjson"
+else
+  EXP_FILE="$LAKE_ROOT/.tarski_export.ndjson"
+fi
 if [[ "$SKIP_BUILD" != "1" ]]; then
-  write_status "running" 2 "Building module $MODULE" "lake build $MODULE"
-  if ! (cd "$LAKE_ROOT" && lake build "$MODULE" >/tmp/tarski_build.log 2>&1); then
-    tail -n 12 /tmp/tarski_build.log >> "$RUN_LOG" 2>/dev/null || true
-    LAST_VIOLATION="$(grep -m1 -E 'error:' /tmp/tarski_build.log | head -c 140 || echo 'Lake build failed')"
-    write_status "error" 2 "Lake build failed" "$(tail -n 3 /tmp/tarski_build.log | tr '\n' ' ')" "FAILED"
-    exit 1
+  HEAD_SHA="$(git -C "${REPO_BASE:-$LAKE_ROOT}" rev-parse HEAD 2>/dev/null || echo '')"
+  CACHE_KEY="${HEAD_SHA}:${MODULE}"
+  CACHE_STAMP="$LAKE_ROOT/.tarski_built_cache"
+  if [[ -n "$HEAD_SHA" && -f "$CACHE_STAMP" ]] && grep -Fxq "$CACHE_KEY" "$CACHE_STAMP" 2>/dev/null; then
+    write_status "running" 2 "Using cached Lean 4 build" "Commit ${HEAD_SHA:0:8} (${MODULE}) already compiled"
+  else
+    write_status "running" 2 "Building module $MODULE" "lake build $MODULE"
+    if ! (cd "$LAKE_ROOT" && lake build "$MODULE" >/tmp/tarski_build.log 2>&1); then
+      tail -n 12 /tmp/tarski_build.log >> "$RUN_LOG" 2>/dev/null || true
+      LAST_VIOLATION="$(grep -m1 -E 'error:' /tmp/tarski_build.log | head -c 140 || echo 'Lake build failed')"
+      write_status "error" 2 "Lake build failed" "$(tail -n 3 /tmp/tarski_build.log | tr '\n' ' ')" "FAILED"
+      exit 1
+    fi
+    tail -n 3 /tmp/tarski_build.log >> "$RUN_LOG" 2>/dev/null || true
+    [[ -n "$HEAD_SHA" ]] && printf '%s
+' "$CACHE_KEY" >> "$CACHE_STAMP"
   fi
-  tail -n 3 /tmp/tarski_build.log >> "$RUN_LOG" 2>/dev/null || true
 
-  write_status "running" 3 "Exporting kernel AST" "Running toolchain-matched lean4export ($MODULE)"
+  write_status "running" 3 "Exporting target cone AST" "Running target-scoped lean4export (${MODULE} -> ${TARGET})"
   EXP_BIN="$(ensure_lean4export_for_repo "$LAKE_ROOT")"
-  if ! (cd "$LAKE_ROOT" && lake env "$EXP_BIN" "$MODULE" > "$EXP_FILE" 2>/tmp/tarski_export.log); then
-    tail -n 10 /tmp/tarski_export.log >> "$RUN_LOG" 2>/dev/null || true
-    LAST_VIOLATION="lean4export failed"
-    write_status "error" 3 "Export failed" "$(tail -n 3 /tmp/tarski_export.log | tr '\n' ' ')" "FAILED"
-    exit 1
+  if ! (cd "$LAKE_ROOT" && lake env "$EXP_BIN" "$MODULE" -- "$TARGET" > "$EXP_FILE" 2>/tmp/tarski_export.log) || [[ ! -s "$EXP_FILE" ]]; then
+    write_status "running" 3 "Exporting module AST" "Running full-module lean4export ($MODULE)"
+    if ! (cd "$LAKE_ROOT" && lake env "$EXP_BIN" "$MODULE" > "$EXP_FILE" 2>/tmp/tarski_export.log); then
+      tail -n 10 /tmp/tarski_export.log >> "$RUN_LOG" 2>/dev/null || true
+      LAST_VIOLATION="lean4export failed"
+      write_status "error" 3 "Export failed" "$(tail -n 3 /tmp/tarski_export.log | tr '\n' ' ')" "FAILED"
+      exit 1
+    fi
   fi
 fi
 
