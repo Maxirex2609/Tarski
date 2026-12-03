@@ -253,7 +253,7 @@ if [[ "$MODE" == "snippet" ]]; then
   exit 0
 fi
 
-# Smart auto-pipeline for GitHub PR URLs, GitHub Repo URLs, or local paths
+# Smart auto-pipeline for ALL GitHub URLs (/pull/, /tree/, /blob/, base repo) or local paths
 REPO_INPUT="${2:?repo required}"
 TARGET="${3:-}"
 MODULE="${4:-}"
@@ -261,8 +261,13 @@ SPEC="${5:-}"
 SKIP_BUILD="${6:-0}"
 FAST_MODE="${7:-1}"
 
+# Strip accidental markdown link wrapper [url](url) if pasted
+REPO_INPUT="$(python3 -c 'import re,sys; s=sys.argv[1].strip(); m=re.match(r"^\[.*\]\((https?://[^)]+)\)$", s); print(m.group(1) if m else s)' "$REPO_INPUT")"
+
 clean_stale_elan_locks
 REPO_DIR="$REPO_INPUT"
+REPO_BASE=""
+BLOB_FILE=""
 IS_PR="0"
 
 if [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+)/pull/([0-9]+) ]]; then
@@ -271,96 +276,266 @@ if [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+)/pull/([0-9]+) ]]; th
   GH_REPO="${BASH_REMATCH[2]}"
   PR_NUM="${BASH_REMATCH[3]}"
   BASE_URL="https://github.com/${GH_OWNER}/${GH_REPO}.git"
-  REPO_DIR="/tmp/tarski_repos/${GH_OWNER}_${GH_REPO}"
+  REPO_BASE="/tmp/tarski_repos/${GH_OWNER}_${GH_REPO}"
+  REPO_DIR="$REPO_BASE"
   mkdir -p /tmp/tarski_repos
-  if [[ ! -d "$REPO_DIR/.git" ]]; then
+  if [[ ! -d "$REPO_BASE/.git" ]]; then
     write_status "running" 1 "Cloning base repository" "git clone --depth 1 $BASE_URL"
-    if ! git clone --depth 1 "$BASE_URL" "$REPO_DIR" >/tmp/tarski_clone.log 2>&1; then
+    if ! git clone --depth 1 "$BASE_URL" "$REPO_BASE" >/tmp/tarski_clone.log 2>&1; then
       write_status "error" 1 "Git clone failed" "$(tail -n 3 /tmp/tarski_clone.log | tr '\n' ' ')" "FAILED"
       exit 1
     fi
   fi
   write_status "running" 1 "Fetching PR #${PR_NUM}" "git fetch origin pull/${PR_NUM}/head:pr-${PR_NUM}"
-  if ! (cd "$REPO_DIR" && git fetch origin "pull/${PR_NUM}/head:pr-${PR_NUM}" --force >/tmp/tarski_pr.log 2>&1 && git checkout -f "pr-${PR_NUM}" >>/tmp/tarski_pr.log 2>&1); then
+  if ! (cd "$REPO_BASE" && git fetch origin "pull/${PR_NUM}/head:pr-${PR_NUM}" --force >/tmp/tarski_pr.log 2>&1 && git checkout -f "pr-${PR_NUM}" >>/tmp/tarski_pr.log 2>&1); then
     write_status "error" 1 "PR checkout failed" "$(tail -n 3 /tmp/tarski_pr.log | tr '\n' ' ')" "FAILED"
     exit 1
   fi
-elif [[ "$REPO_INPUT" == http://* || "$REPO_INPUT" == https://* || "$REPO_INPUT" == git@* ]]; then
-  HASH="$(printf '%s' "$REPO_INPUT" | sha256sum | cut -c1-12)"
-  REPO_DIR="/tmp/tarski_repos/$HASH"
+elif [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+)/tree/([^/]+)/(.*)$ ]]; then
+  GH_OWNER="${BASH_REMATCH[1]}"
+  GH_REPO="${BASH_REMATCH[2]}"
+  GH_BRANCH="${BASH_REMATCH[3]}"
+  GH_SUBPATH="${BASH_REMATCH[4]%/}"
+  BASE_URL="https://github.com/${GH_OWNER}/${GH_REPO}.git"
+  REPO_BASE="/tmp/tarski_repos/${GH_OWNER}_${GH_REPO}"
+  # Reuse pre-cloned /tmp/tarski_repos/<repo> if present
+  if [[ ! -d "$REPO_BASE/.git" && -d "/tmp/tarski_repos/${GH_REPO}/.git" ]]; then
+    REPO_BASE="/tmp/tarski_repos/${GH_REPO}"
+  fi
   mkdir -p /tmp/tarski_repos
-  if [[ ! -d "$REPO_DIR/.git" ]]; then
-    write_status "running" 1 "Cloning repository" "Shallow cloning $REPO_INPUT"
-    if ! git clone --depth 1 "$REPO_INPUT" "$REPO_DIR" >/tmp/tarski_clone.log 2>&1; then
+  if [[ ! -d "$REPO_BASE/.git" ]]; then
+    write_status "running" 1 "Cloning ${GH_OWNER}/${GH_REPO} (${GH_BRANCH})" "git clone --depth 1 --branch ${GH_BRANCH} $BASE_URL"
+    if ! git clone --depth 1 --branch "$GH_BRANCH" "$BASE_URL" "$REPO_BASE" >/tmp/tarski_clone.log 2>&1; then
       write_status "error" 1 "Git clone failed" "$(tail -n 3 /tmp/tarski_clone.log | tr '\n' ' ')" "FAILED"
       exit 1
     fi
   else
-    write_status "running" 1 "Using cached repository" "Reusing $REPO_DIR"
+    write_status "running" 1 "Reusing ${GH_OWNER}/${GH_REPO} (${GH_BRANCH})" "Using ${GH_SUBPATH}"
+  fi
+  REPO_DIR="${REPO_BASE}/${GH_SUBPATH}"
+  if [[ ! -d "$REPO_DIR" ]]; then
+    write_status "error" 1 "Subdirectory not found" "Missing ${GH_SUBPATH} in ${GH_OWNER}/${GH_REPO}@${GH_BRANCH}" "FAILED"
+    exit 1
+  fi
+elif [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.*)$ ]]; then
+  GH_OWNER="${BASH_REMATCH[1]}"
+  GH_REPO="${BASH_REMATCH[2]}"
+  GH_BRANCH="${BASH_REMATCH[3]}"
+  GH_FILEPATH="${BASH_REMATCH[4]}"
+  BASE_URL="https://github.com/${GH_OWNER}/${GH_REPO}.git"
+  REPO_BASE="/tmp/tarski_repos/${GH_OWNER}_${GH_REPO}"
+  if [[ ! -d "$REPO_BASE/.git" && -d "/tmp/tarski_repos/${GH_REPO}/.git" ]]; then
+    REPO_BASE="/tmp/tarski_repos/${GH_REPO}"
+  fi
+  mkdir -p /tmp/tarski_repos
+  if [[ ! -d "$REPO_BASE/.git" ]]; then
+    write_status "running" 1 "Cloning ${GH_OWNER}/${GH_REPO} (${GH_BRANCH})" "git clone --depth 1 --branch ${GH_BRANCH} $BASE_URL"
+    if ! git clone --depth 1 --branch "$GH_BRANCH" "$BASE_URL" "$REPO_BASE" >/tmp/tarski_clone.log 2>&1; then
+      write_status "error" 1 "Git clone failed" "$(tail -n 3 /tmp/tarski_clone.log | tr '\n' ' ')" "FAILED"
+      exit 1
+    fi
+  else
+    write_status "running" 1 "Reusing ${GH_OWNER}/${GH_REPO} (${GH_BRANCH})" "Using ${GH_FILEPATH}"
+  fi
+  BLOB_FILE="${REPO_BASE}/${GH_FILEPATH}"
+  if [[ ! -f "$BLOB_FILE" ]]; then
+    write_status "error" 1 "File not found" "Missing ${GH_FILEPATH} in ${GH_OWNER}/${GH_REPO}@${GH_BRANCH}" "FAILED"
+    exit 1
+  fi
+  REPO_DIR="$(dirname "$BLOB_FILE")"
+elif [[ "$REPO_INPUT" =~ ^https://github\.com/([^/]+)/([^/]+?)(\.git)?/?$ ]]; then
+  GH_OWNER="${BASH_REMATCH[1]}"
+  GH_REPO="${BASH_REMATCH[2]}"
+  BASE_URL="https://github.com/${GH_OWNER}/${GH_REPO}.git"
+  REPO_BASE="/tmp/tarski_repos/${GH_OWNER}_${GH_REPO}"
+  if [[ ! -d "$REPO_BASE/.git" && -d "/tmp/tarski_repos/${GH_REPO}/.git" ]]; then
+    REPO_BASE="/tmp/tarski_repos/${GH_REPO}"
+  fi
+  REPO_DIR="$REPO_BASE"
+  mkdir -p /tmp/tarski_repos
+  if [[ ! -d "$REPO_BASE/.git" ]]; then
+    write_status "running" 1 "Cloning ${GH_OWNER}/${GH_REPO}" "git clone --depth 1 $BASE_URL"
+    if ! git clone --depth 1 "$BASE_URL" "$REPO_BASE" >/tmp/tarski_clone.log 2>&1; then
+      write_status "error" 1 "Git clone failed" "$(tail -n 3 /tmp/tarski_clone.log | tr '\n' ' ')" "FAILED"
+      exit 1
+    fi
+  else
+    write_status "running" 1 "Using cached repository" "Reusing $REPO_BASE"
+  fi
+elif [[ "$REPO_INPUT" == http://* || "$REPO_INPUT" == https://* || "$REPO_INPUT" == git@* ]]; then
+  HASH="$(printf '%s' "$REPO_INPUT" | sha256sum | cut -c1-12)"
+  REPO_BASE="/tmp/tarski_repos/$HASH"
+  REPO_DIR="$REPO_BASE"
+  mkdir -p /tmp/tarski_repos
+  if [[ ! -d "$REPO_BASE/.git" ]]; then
+    write_status "running" 1 "Cloning repository" "Shallow cloning $REPO_INPUT"
+    if ! git clone --depth 1 "$REPO_INPUT" "$REPO_BASE" >/tmp/tarski_clone.log 2>&1; then
+      write_status "error" 1 "Git clone failed" "$(tail -n 3 /tmp/tarski_clone.log | tr '\n' ' ')" "FAILED"
+      exit 1
+    fi
+  else
+    write_status "running" 1 "Using cached repository" "Reusing $REPO_BASE"
   fi
 else
+  if [[ -f "$REPO_DIR" && "$REPO_DIR" == *.lean ]]; then
+    BLOB_FILE="$REPO_DIR"
+    REPO_DIR="$(dirname "$BLOB_FILE")"
+  fi
   write_status "running" 1 "Locating Lake root" "Inspecting $REPO_DIR"
 fi
 
-# Auto-detect Lake root up to depth 3
-LAKE_FOUND="$(find "$REPO_DIR" -maxdepth 3 \( -name lakefile.lean -o -name lakefile.toml \) 2>/dev/null | head -n 1 || true)"
-LAKE_ROOT="$REPO_DIR"
-if [[ -n "$LAKE_FOUND" ]]; then
-  LAKE_ROOT="$(dirname "$LAKE_FOUND")"
+# Walk UPWARD from REPO_DIR to REPO_BASE (or /) looking for lakefile.toml / lakefile.lean
+LAKE_ROOT=""
+CUR="$REPO_DIR"
+STOP_DIR="${REPO_BASE:-/}"
+while [[ -n "$CUR" && -d "$CUR" ]]; do
+  if [[ -f "$CUR/lakefile.toml" || -f "$CUR/lakefile.lean" ]]; then
+    LAKE_ROOT="$CUR"
+    break
+  fi
+  [[ "$CUR" == "$STOP_DIR" || "$CUR" == "/" ]] && break
+  CUR="$(dirname "$CUR")"
+done
+
+# If not found walking upward, check REPO_DIR downward, then REPO_BASE/lean, then REPO_BASE downward
+if [[ -z "$LAKE_ROOT" ]]; then
+  LF="$(find "$REPO_DIR" -maxdepth 3 \( -name lakefile.lean -o -name lakefile.toml \) 2>/dev/null | head -n 1 || true)"
+  if [[ -z "$LF" && -n "$REPO_BASE" && -d "$REPO_BASE" ]]; then
+    if [[ -f "$REPO_BASE/lean/lakefile.toml" || -f "$REPO_BASE/lean/lakefile.lean" ]]; then
+      LF="$REPO_BASE/lean/lakefile.toml"
+    else
+      LF="$(find "$REPO_BASE" -maxdepth 2 \( -name lakefile.lean -o -name lakefile.toml \) 2>/dev/null | head -n 1 || true)"
+    fi
+  fi
+  [[ -n "$LF" ]] && LAKE_ROOT="$(dirname "$LF")"
 fi
 
-# If PR checkout, auto-detect changed .lean file + module + primary theorem when needed
-if [[ "$IS_PR" == "1" ]]; then
-  CHANGED_LEAN="$(cd "$REPO_DIR" && git diff --name-only HEAD~1 -- '*.lean' 2>/dev/null | grep -v 'lakefile\.lean' | head -n 1 || true)"
-  if [[ -n "$CHANGED_LEAN" && -f "$REPO_DIR/$CHANGED_LEAN" ]]; then
-    ABS_CHANGED="$REPO_DIR/$CHANGED_LEAN"
-    REL_TO_LAKE="${ABS_CHANGED#$LAKE_ROOT/}"
-    if [[ -z "$MODULE" ]]; then
-      MODULE="$(printf '%s' "${REL_TO_LAKE%.lean}" | tr '/' '.')"
-    fi
-    DETECTED_THM="$(python3 - "$ABS_CHANGED" "$TARGET" <<'PYEOF'
+# Fallback: if NO lakefile exists anywhere, stage single .lean file into scratch workspace
+if [[ -z "$LAKE_ROOT" ]]; then
+  STAGE_FILE="$BLOB_FILE"
+  if [[ -z "$STAGE_FILE" ]]; then
+    STAGE_FILE="$(find "$REPO_DIR" -maxdepth 3 -name '*.lean' ! -name 'lakefile.lean' ! -name 'TargetAudit.lean' 2>/dev/null | sort | head -n 1 || true)"
+  fi
+  if [[ -z "$STAGE_FILE" || ! -f "$STAGE_FILE" ]]; then
+    write_status "error" 1 "No Lean 4 files found" "No lakefile or .lean source found under $REPO_DIR" "FAILED"
+    exit 1
+  fi
+  if [[ -z "$TARGET" ]]; then
+    TARGET="$(python3 - "$STAGE_FILE" <<'PYST'
 import re, sys
-path, want = sys.argv[1], sys.argv[2]
-ns = []
-found = []
-for line in open(path, encoding="utf-8", errors="replace"):
+ns, found = [], []
+for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     m = re.match(r"^\s*namespace\s+([A-Za-z0-9_.']+)", line)
     if m: ns.append(m.group(1)); continue
     m = re.match(r"^\s*end\s+([A-Za-z0-9_.']+)", line)
     if m and ns and ns[-1] == m.group(1): ns.pop(); continue
-    m = re.match(r"^\s*(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_']*)\b", line)
-    if m:
-        nm = m.group(1)
-        full = ".".join(ns + [nm]) if ns else nm
-        found.append(full)
-if want and want in found:
-    print(want)
-elif found:
-    print(found[-1])
-else:
-    print(want)
-PYEOF
+    m = re.match(r"^\s*theorem\s+([A-Za-z_][A-Za-z0-9_']*)\b", line)
+    if m: found.append(".".join(ns + [m.group(1)]) if ns else m.group(1))
+print(found[-1] if found else "")
+PYST
 )"
-    if [[ -n "$DETECTED_THM" ]]; then
-      TARGET="$DETECTED_THM"
-    fi
   fi
+  if [[ -z "$TARGET" ]]; then
+    write_status "error" 1 "No theorem found" "Could not find a theorem declaration in $(basename "$STAGE_FILE")" "FAILED"
+    exit 1
+  fi
+  run_scratch_lean "/tmp/tarski_github_scratch" "StagedProof" "$TARGET" "$STAGE_FILE"
+  exit 0
+fi
+
+# Zero-config MODULE & TARGET auto-detection when blank
+if [[ "$IS_PR" == "1" ]]; then
+  CHANGED_LEAN="$(cd "$REPO_BASE" && git diff --name-only HEAD~1 -- '*.lean' 2>/dev/null | grep -v 'lakefile\.lean' | head -n 1 || true)"
+  [[ -n "$CHANGED_LEAN" && -f "$REPO_BASE/$CHANGED_LEAN" ]] && BLOB_FILE="$REPO_BASE/$CHANGED_LEAN"
+fi
+
+if [[ -z "$TARGET" || -z "$MODULE" ]]; then
+  read -r DET_MOD DET_THM < <(python3 - "$REPO_DIR" "$LAKE_ROOT" "$BLOB_FILE" "$MODULE" "$TARGET" <<'PYAUTO'
+import glob, json, os, re, sys
+sub, lake_root, blob, mod, tgt = sys.argv[1:6]
+
+def scan_last_thm(path):
+    ns, thms, lems = [], [], []
+    for line in open(path, encoding="utf-8", errors="replace"):
+        m = re.match(r"^\s*namespace\s+([A-Za-z0-9_.']+)", line)
+        if m: ns.append(m.group(1)); continue
+        m = re.match(r"^\s*end\s+([A-Za-z0-9_.']+)", line)
+        if m and ns and ns[-1] == m.group(1): ns.pop(); continue
+        m = re.match(r"^\s*theorem\s+([A-Za-z_][A-Za-z0-9_']*)\b", line)
+        if m: thms.append(".".join(ns + [m.group(1)]) if ns else m.group(1)); continue
+        m = re.match(r"^\s*lemma\s+([A-Za-z_][A-Za-z0-9_']*)\b", line)
+        if m: lems.append(".".join(ns + [m.group(1)]) if ns else m.group(1))
+    return (thms[-1] if thms else (lems[-1] if lems else ""))
+
+# 1. If a single .lean file was specified (blob or PR), use it directly
+if blob and os.path.isfile(blob):
+    if not mod and blob.startswith(lake_root + "/"):
+        rel = blob[len(lake_root) + 1:]
+        if rel.endswith(".lean"):
+            mod = rel[:-5].replace("/", ".")
+    if not tgt:
+        tgt = scan_last_thm(blob)
+
+# 2. Check verification/*/receipt.json inside subdir (e.g. solved-conjectures)
+if not (mod and tgt):
+    for rp in sorted(glob.glob(os.path.join(sub, "verification", "*", "receipt.json"))):
+        try:
+            d = json.load(open(rp, encoding="utf-8"))
+            if not mod and d.get("root"):
+                mod = str(d["root"])
+            if not tgt:
+                eps = d.get("required_endpoints") or []
+                pref = [x for x in eps if any(k in x.lower() for k in ("1987", "general_position", "main"))]
+                tgt = str(pref[-1] if pref else (eps[-1] if eps else ""))
+            if mod and tgt:
+                break
+        except Exception:
+            pass
+
+# 3. Scan .lean files in subdir (ignoring helper/audit files), then lake_root
+if not (mod and tgt):
+    ignore = {"lakefile.lean", "targetaudit.lean", "missionmatch.lean"}
+    cands = []
+    for base in (sub, lake_root):
+        for root, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if d not in (".lake", ".git", "build")]
+            for fn in sorted(files):
+                if fn.endswith(".lean") and fn.lower() not in ignore:
+                    cands.append(os.path.join(root, fn))
+        if cands:
+            break
+    for cf in cands:
+        t = scan_last_thm(cf)
+        if t:
+            if not tgt: tgt = t
+            if not mod and cf.startswith(lake_root + "/"):
+                mod = cf[len(lake_root) + 1:-5].replace("/", ".")
+            break
+
+print(mod, tgt)
+PYAUTO
+)
+  [[ -z "$MODULE" && -n "${DET_MOD:-}" ]] && MODULE="$DET_MOD"
+  [[ -z "$TARGET" && -n "${DET_THM:-}" ]] && TARGET="$DET_THM"
 fi
 
 if [[ -z "$TARGET" ]]; then
   write_status "error" 1 "Missing target theorem" "Could not infer target theorem from repository" "FAILED"
   exit 1
 fi
-
 if [[ -z "$MODULE" ]]; then
   MODULE="${TARGET%%.*}"
 fi
 
-# Mathlib cache fetch if needed
+ACTIVE_TARGET="$TARGET"
+LAST_VIOLATION=""
+
+# Mathlib cache fetch if needed so we never compile Mathlib from scratch
 if [[ "$SKIP_BUILD" != "1" ]] && grep -qi "mathlib" "$LAKE_ROOT"/lakefile.* 2>/dev/null; then
-  if [[ ! -d "$LAKE_ROOT/.lake/packages/mathlib" ]]; then
-    write_status "running" 2 "Fetching Mathlib cache" "Running lake exe cache get"
+  if [[ ! -d "$LAKE_ROOT/.lake/packages/mathlib/.lake/build/lib/lean" ]]; then
+    write_status "running" 2 "Fetching Mathlib cache" "Running lake exe cache get in $(basename "$LAKE_ROOT")"
     (cd "$LAKE_ROOT" && lake exe cache get >/tmp/tarski_cache.log 2>&1) || true
+    tail -n 3 /tmp/tarski_cache.log >> "$RUN_LOG" 2>/dev/null || true
   fi
 fi
 
@@ -368,19 +543,24 @@ EXP_FILE="$LAKE_ROOT/.tarski_export.ndjson"
 if [[ "$SKIP_BUILD" != "1" ]]; then
   write_status "running" 2 "Building module $MODULE" "lake build $MODULE"
   if ! (cd "$LAKE_ROOT" && lake build "$MODULE" >/tmp/tarski_build.log 2>&1); then
+    tail -n 12 /tmp/tarski_build.log >> "$RUN_LOG" 2>/dev/null || true
+    LAST_VIOLATION="$(grep -m1 -E 'error:' /tmp/tarski_build.log | head -c 140 || echo 'Lake build failed')"
     write_status "error" 2 "Lake build failed" "$(tail -n 3 /tmp/tarski_build.log | tr '\n' ' ')" "FAILED"
     exit 1
   fi
+  tail -n 3 /tmp/tarski_build.log >> "$RUN_LOG" 2>/dev/null || true
 
-  write_status "running" 3 "Exporting kernel AST" "Running toolchain-matched lean4export"
+  write_status "running" 3 "Exporting kernel AST" "Running toolchain-matched lean4export ($MODULE)"
   EXP_BIN="$(ensure_lean4export_for_repo "$LAKE_ROOT")"
   if ! (cd "$LAKE_ROOT" && lake env "$EXP_BIN" "$MODULE" > "$EXP_FILE" 2>/tmp/tarski_export.log); then
+    tail -n 10 /tmp/tarski_export.log >> "$RUN_LOG" 2>/dev/null || true
+    LAST_VIOLATION="lean4export failed"
     write_status "error" 3 "Export failed" "$(tail -n 3 /tmp/tarski_export.log | tr '\n' ' ')" "FAILED"
     exit 1
   fi
 fi
 
-write_status "running" 4 "Running 4-kernel gauntlet" "Target-cone slicing + parallel verification"
+write_status "running" 4 "Running 4-kernel gauntlet" "Target-cone slicing + axiom gate + parallel typecheckers"
 ARGS=(audit "$LAKE_ROOT" --module "$MODULE" --target "$TARGET" --export "$EXP_FILE" --skip-build --jobs 4
       --receipt "$OUT_REC" --ladder "$OUT_LAD" --html "$OUT_HTML" --badge "$OUT_BDG")
 [[ "$FAST_MODE" == "1" ]] && ARGS+=(--fast)
@@ -389,10 +569,18 @@ ARGS=(audit "$LAKE_ROOT" --module "$MODULE" --target "$TARGET" --export "$EXP_FI
 set +e
 "$TARSKI_BIN" "${ARGS[@]}" >/tmp/tarski_audit_run.log 2>&1
 set -e
+cp /tmp/tarski_audit_run.log /tmp/tarski_scratch_audit.log 2>/dev/null || true
+tail -n 16 /tmp/tarski_audit_run.log >> "$RUN_LOG" 2>/dev/null || true
+rm -f "$EXP_FILE"
 
 verdict="$(grep -m1 '^  Verdict' /tmp/tarski_audit_run.log | awk -F: '{print $2}' | xargs || echo "FAILED")"
 if [[ ! -f "$OUT_REC" ]]; then
+  LAST_VIOLATION="$(tail -n 2 /tmp/tarski_audit_run.log | tr '\n' ' ' | head -c 140)"
   write_status "error" 4 "Audit failed" "$(tail -n 3 /tmp/tarski_audit_run.log | tr '\n' ' ')" "FAILED"
   exit 1
 fi
-write_status "done" 5 "Audit complete" "Verdict: ${verdict} (Ed25519 receipt ready)" "$verdict"
+if [[ "$verdict" == "VERIFIED" ]]; then
+  write_status "done" 5 "Audit complete" "Verdict: VERIFIED (Ed25519 receipt signed)" "$verdict"
+else
+  write_status "done" 4 "Intercepted at Axiom & Kernel Gate" "Verdict: ${verdict}" "$verdict"
+fi

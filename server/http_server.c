@@ -644,7 +644,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "function showAuditErr(msg){if(runTimer){clearInterval(runTimer);runTimer=null;}const e=document.getElementById('a-err');e.textContent=msg;e.classList.remove('hidden');document.getElementById('a-prog').classList.add('hidden');}\n"
     "function clearAuditErr(){document.getElementById('a-err').classList.add('hidden');['a-repo','a-target','s-target','s-code'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.borderColor='';});}\n"
     "function startPolling(){renderStepper(1,'running','');const p=document.getElementById('a-prog'),ban=document.getElementById('a-banner'),rw=document.getElementById('a-raw-wrap'),bar=document.getElementById('a-bar');p.classList.remove('hidden');ban.classList.add('hidden');rw.classList.add('hidden');if(bar)bar.classList.add('running');runStartMs=Date.now();if(runTimer)clearInterval(runTimer);runTimer=setInterval(()=>{const t=document.getElementById('a-timer');if(t)t.textContent=((Date.now()-runStartMs)/1000).toFixed(1)+'s';},100);if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(pollStatus,450);}\n"
-    "async function runAudit(){clearAuditErr();let resp;if(auditMode==='snippet'){const tgt=document.getElementById('s-target'),cd=document.getElementById('s-code');if(!tgt.value.trim()||!cd.value.trim()){if(!tgt.value.trim())tgt.style.borderColor='#C80815';if(!cd.value.trim())cd.style.borderColor='#C80815';showAuditErr('Enter both a Target Theorem name and Lean 4 snippet code before running.');return;}resp=await postJson('/api/audit-snippet',{target:tgt.value.trim(),code:cd.value});}else{const rp=document.getElementById('a-repo'),tg=document.getElementById('a-target');const rv=rp.value.trim(),tv=tg.value.trim();const isPr=/^https:\\/\\/github\\.com\\/[^/]+\\/[^/]+\\/pull\\/\\d+/.test(rv);if(!rv||(!tv&&!isPr)){if(!rv)rp.style.borderColor='#C80815';if(!tv&&!isPr)tg.style.borderColor='#C80815';showAuditErr('Enter a GitHub URL / local repo path and a target theorem before running an audit.');return;}resp=await postJson('/api/audit',{repo_path:rv,target:tv,module:document.getElementById('a-mod').value.trim(),spec_path:document.getElementById('a-spec').value.trim(),skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked});}if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start audit.');return;}startPolling();}\n"
+    "async function runAudit(){clearAuditErr();let resp;if(auditMode==='snippet'){const tgt=document.getElementById('s-target'),cd=document.getElementById('s-code');if(!tgt.value.trim()||!cd.value.trim()){if(!tgt.value.trim())tgt.style.borderColor='#C80815';if(!cd.value.trim())cd.style.borderColor='#C80815';showAuditErr('Enter both a Target Theorem name and Lean 4 snippet code before running.');return;}resp=await postJson('/api/audit-snippet',{target:tgt.value.trim(),code:cd.value});}else{const rp=document.getElementById('a-repo'),tg=document.getElementById('a-target');const rv=rp.value.trim(),tv=tg.value.trim();const isPr=/^https:\\/\\/github\\.com\\//.test(rv)||rv.endsWith('.lean');if(!rv||(!tv&&!isPr)){if(!rv)rp.style.borderColor='#C80815';if(!tv&&!isPr)tg.style.borderColor='#C80815';showAuditErr('Enter a GitHub URL / local repo path and a target theorem before running an audit.');return;}resp=await postJson('/api/audit',{repo_path:rv,target:tv,module:document.getElementById('a-mod').value.trim(),spec_path:document.getElementById('a-spec').value.trim(),skip_build:document.getElementById('a-skip').checked,fast:document.getElementById('a-fast').checked});}if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start audit.');return;}startPolling();}\n"
     "async function runAdversarial(){clearAuditErr();const resp=await postJson('/api/adversarial',{});if(!resp||resp.error){showAuditErr((resp&&resp.error)||'Failed to start adversarial test.');return;}startPolling();}\n",
 
     "const STAGES=[['01','LOAD'],['02','BUILD'],['03','EXPORT & SLICE'],['04','4-KERNEL AUDIT'],['05','SIGN RECEIPT']];\n"
@@ -1474,7 +1474,8 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
             return;
         }
         (void)extract_json_str(req->body, req->body_len, "target", target, sizeof(target));
-        if (target[0] == '\0' && strstr(repo, "/pull/") == NULL) {
+        if (target[0] == '\0' && strncmp(repo, "https://github.com/", 19u) != 0 &&
+            strstr(repo, ".lean") == NULL) {
             set_json_resp(res, 400, "Bad Request", "{\"error\":\"Missing required repo/snippet or target theorem\"}\n");
             return;
         }
@@ -1487,6 +1488,7 @@ void tarski_http_dispatch(const TarskiHttpRequest *req, TarskiHttpResponse *res)
             repo, target, mod, spec,
             (char *)(skip_b ? "1" : "0"), (char *)(fast_m ? "1" : "0"), NULL
         };
+        reset_studio_status_running();
         spawn_bg_script(argv);
         set_json_resp(res, 202, "Accepted", "{\"status\":\"started\"}\n");
         return;
