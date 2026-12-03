@@ -478,7 +478,7 @@ if blob and os.path.isfile(blob):
 
 # 2. Check verification/*/receipt.json inside subdir (e.g. solved-conjectures)
 if not (mod and tgt):
-    for rp in sorted(glob.glob(os.path.join(sub, "verification", "*", "receipt.json"))):
+    for rp in sorted(glob.glob(os.path.join(sub, "verification", "*", "receipt.json")), key=lambda x: (0 if "/general-position/" in x else 1, x)):
         try:
             d = json.load(open(rp, encoding="utf-8"))
             if not mod and d.get("root"):
