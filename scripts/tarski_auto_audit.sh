@@ -262,7 +262,16 @@ SKIP_BUILD="${6:-0}"
 FAST_MODE="${7:-1}"
 
 # Strip accidental markdown link wrapper [url](url) if pasted
-REPO_INPUT="$(python3 -c 'import re,sys; s=sys.argv[1].strip(); m=re.search(r"\((https?://[^)\s]+)\)", s) or re.search(r"(https?://[^\s\]"\x27<>]+)", s); u=m.group(1) if m else s; u=re.sub(r"[#?].*$","",u) if u.startswith("http") else u; print(u.rstrip("/"))' "$REPO_INPUT")"
+REPO_INPUT="$(python3 - "$REPO_INPUT" <<'PYU'
+import re, sys
+s = sys.argv[1].strip()
+m = re.search(r"\((https?://[^)\s]+)\)", s) or re.search(r"(https?://[^\s\]"'<>]+)", s)
+u = m.group(1) if m else s
+if u.startswith("http"):
+    u = re.sub(r"[#?].*$", "", u).rstrip("/")
+print(u)
+PYU
+)"
 # If user typed a casual label with spaces (e.g. "Ergo 654") instead of a Lean identifier, auto-detect the real theorem
 if [[ "$TARGET" == *" "* ]]; then
   TARGET=""
