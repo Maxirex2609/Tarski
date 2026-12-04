@@ -234,7 +234,7 @@ def audit_single(
                 "--module", module_name,
                 "--target", target,
                 "--export", str(export_file),
-                "--skip-build", "--fast", "--jobs", "4",
+                "--skip-build", "--fast", "--jobs", "1",
                 "--receipt", str(rec),
                 "--ladder", str(lad),
                 "--html", str(htm),
@@ -361,6 +361,9 @@ def main() -> int:
         candidates = discover_conjecture_targets(repo_path)
         already_targets = {x.get("target") for x in audited}
         already_mods = {x.get("module") for x in audited}
+        skip_p = root / "benchmarks" / ".batch_skip.txt"
+        if skip_p.exists():
+            already_mods.update(l.strip() for l in skip_p.read_text().splitlines() if l.strip())
         done_now = 0
         for mod, tgt, title in candidates:
             if done_now >= args.batch:

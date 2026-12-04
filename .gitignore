@@ -33,4 +33,4 @@ benchmarks/artifacts/
 *.key
 *.pem
 __pycache__/
-.vscode/
+.vscode/batch_*.log
