@@ -161,6 +161,16 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ".chip-row{display:flex;flex-wrap:wrap;gap:7px;}\n"
         ".chip{background:var(--code-bg);border:1px solid var(--border);border-radius:5px;padding:3px 9px;font-family:ui-monospace,monospace;font-size:12px;}\n"
         ".chip.bad{border-color:var(--crimson);color:var(--crimson);}\n"
+        ".rej-diag{margin:18px 0 22px;border:1px solid var(--border);border-top:3px solid var(--crimson);background:var(--surface);padding:18px 20px;}\n"
+        ".rej-hdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}\n"
+        ".rej-stamp{padding:3px 9px;border:1.5px solid var(--crimson);color:var(--crimson);font-size:10.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;}\n"
+        ".rej-title{font-size:14px;font-weight:700;color:var(--ink);}\n"
+        ".rej-desc{font-size:13px;color:var(--ink);line-height:1.55;margin-bottom:12px;}\n"
+        ".rej-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:12px;}\n"
+        ".rej-box{border:1px solid var(--border);background:var(--bg);padding:10px 12px;}\n"
+        ".rej-k{font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}\n"
+        ".rej-v{font-family:ui-monospace,monospace;font-size:12px;font-weight:600;color:var(--ink);word-break:break-word;}\n"
+        ".rej-log{background:var(--code-bg);border:1px solid var(--border);padding:10px 12px;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.45;white-space:pre-wrap;max-height:180px;overflow:auto;color:var(--ink);}\n"
         ".dag-stage{display:flex;flex-direction:column;background:var(--surface);}\n"
         ".dag-stage.fs,.dag-stage:fullscreen{position:fixed;inset:0;z-index:9999;width:100vw;height:100vh;padding:16px;background:var(--bg);}\n"
         ".dag-stage.fs .dag-wrap,.dag-stage:fullscreen .dag-wrap{flex:1;height:auto;min-height:0;}\n"
@@ -263,6 +273,107 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
             in->ladder->tier_counts[TARSKI_TIER_SUMMIT]);
     }
     fputs("</section>\n", fp);
+
+        /* Mandatory Rejection Diagnostics panel for every non-verified proof */
+    if (verdict != TARSKI_VERDICT_VERIFIED && verdict != TARSKI_VERDICT_AUDIT_ONLY) {
+        const char *r_title = "Verification Rejected";
+        const char *r_desc = "This proof did not pass TARSKI verification.";
+        bool lean_passed = false;
+        if (in->gauntlet) {
+            for (uint32_t ki = 0u; ki < in->gauntlet->kernel_count; ++ki) {
+                if (strcmp(in->gauntlet->kernels[ki].name, "leanchecker") == 0 &&
+                    in->gauntlet->kernels[ki].status == TARSKI_KERNEL_PASS) {
+                    lean_passed = true;
+                }
+            }
+        }
+        if (verdict == TARSKI_VERDICT_REJECTED_AXIOM) {
+            r_title = "Proof-Side Failure — Unapproved Axiom or Sorry in Target Cone";
+            r_desc = "The target theorem's dependency cone uses one or more forbidden axioms outside Lean's standard foundational trio (propext, Classical.choice, Quot.sound).";
+        } else if (verdict == TARSKI_VERDICT_REJECTED_KERNEL) {
+            r_title = "Kernel Consensus Failure — Independent Typecheckers Disagreed";
+            if (lean_passed && in->audit->forbidden_axiom_count == 0u) {
+                r_desc = "Zero forbidden axioms or sorry stubs were found, and leanchecker passed. Rejection was triggered because one or more strict independent kernels rejected the exported cone (for example due to native_decide / Lean.ofReduceBool, kernel-subset limits, or toolchain export syntax) rather than a smuggled axiom.";
+            } else {
+                r_desc = "One or more independent kernels failed, timed out, or errored while typechecking the target cone.";
+            }
+        } else if (verdict == TARSKI_VERDICT_REJECTED_SPEC) {
+            r_title = "Specification Mismatch — Theorem Statement Diverged";
+            r_desc = "The exported theorem's type AST hash does not match the registered specification hash.";
+        } else if (verdict == TARSKI_VERDICT_REJECTED_TARGET) {
+            r_title = "Target Declaration Not Found";
+            r_desc = "The requested target theorem was not present in the exported Lean 4 environment.";
+        }
+
+        fputs("<section class=\"rej-diag\">\n  <div class=\"rej-hdr\"><span class=\"rej-stamp\">", fp);
+        write_html_escaped(fp, tarski_verdict_str(verdict));
+        fputs("</span><span class=\"rej-title\">", fp);
+        write_html_escaped(fp, r_title);
+        fputs("</span></div>\n  <p class=\"rej-desc\">", fp);
+        write_html_escaped(fp, r_desc);
+        fputs("</p>\n  <div class=\"rej-grid\">\n", fp);
+
+        fputs("    <div class=\"rej-box\"><div class=\"rej-k\">Forbidden Axioms</div><div class=\"rej-v\">", fp);
+        if (in->audit->forbidden_axiom_count == 0u) {
+            fputs("None detected (0)", fp);
+        } else {
+            for (uint32_t ai = 0u; ai < in->audit->forbidden_axiom_count; ++ai) {
+                if (ai > 0u) fputs(", ", fp);
+                write_html_escaped(fp, tarski_dag_node_name(in->dag, in->audit->forbidden_axioms[ai]));
+            }
+        }
+        fputs("</div></div>\n", fp);
+
+        fputs("    <div class=\"rej-box\"><div class=\"rej-k\">Passing Kernels</div><div class=\"rej-v\">", fp);
+        bool any_p = false;
+        if (in->gauntlet) {
+            for (uint32_t ki = 0u; ki < in->gauntlet->kernel_count; ++ki) {
+                if (in->gauntlet->kernels[ki].status == TARSKI_KERNEL_PASS) {
+                    if (any_p) fputs(", ", fp);
+                    write_html_escaped(fp, in->gauntlet->kernels[ki].name);
+                    any_p = true;
+                }
+            }
+        }
+        if (!any_p) fputs("None", fp);
+        fputs("</div></div>\n", fp);
+
+        fputs("    <div class=\"rej-box\"><div class=\"rej-k\">Failing / Timed-Out Kernels</div><div class=\"rej-v\" style=\"color:var(--crimson)\">", fp);
+        bool any_f = false;
+        if (in->gauntlet) {
+            for (uint32_t ki = 0u; ki < in->gauntlet->kernel_count; ++ki) {
+                const TarskiKernelReport *kr = &in->gauntlet->kernels[ki];
+                if (kr->status == TARSKI_KERNEL_FAIL || kr->status == TARSKI_KERNEL_TIMEOUT || kr->status == TARSKI_KERNEL_ERROR) {
+                    if (any_f) fputs(", ", fp);
+                    write_html_escaped(fp, kr->name);
+                    fprintf(fp, " (%s, exit %d)", tarski_kernel_status_str(kr->status), kr->exit_code);
+                    any_f = true;
+                }
+            }
+        }
+        if (!any_f) fputs("None", fp);
+        fputs("</div></div>\n  </div>\n", fp);
+
+        bool any_snip = false;
+        if (in->gauntlet) {
+            for (uint32_t ki = 0u; ki < in->gauntlet->kernel_count; ++ki) {
+                const TarskiKernelReport *kr = &in->gauntlet->kernels[ki];
+                if ((kr->status == TARSKI_KERNEL_FAIL || kr->status == TARSKI_KERNEL_TIMEOUT || kr->status == TARSKI_KERNEL_ERROR) &&
+                    kr->output_snippet[0] != '\0') {
+                    if (!any_snip) {
+                        fputs("  <div class=\"rej-log\">", fp);
+                        any_snip = true;
+                    } else {
+                        fputs("\n", fp);
+                    }
+                    fprintf(fp, "[%s | exit %d] ", kr->name, kr->exit_code);
+                    write_html_escaped(fp, kr->output_snippet);
+                }
+            }
+            if (any_snip) fputs("</div>\n", fp);
+        }
+        fputs("</section>\n", fp);
+    }
 
     fputs(
         "<div class=\"tabs\">\n"
