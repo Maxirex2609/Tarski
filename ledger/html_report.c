@@ -216,7 +216,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "      <path d=\"M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z\"/>\n"
         "      <path d=\"M136 2 H139.2 V22 H136 Z\"/>\n"
         "    </svg>\n"
-        "    <span class=\"brand-sub\">Formal Verification Audit &middot; v1.3.0</span>\n  </div>\n"
+        "    <span class=\"brand-sub\">Formal Verification Audit &middot; v1.0</span>\n  </div>\n"
         "  <div class=\"hdr-right\">\n"
         "    <span class=\"pill ", fp);
     fputs(vcls, fp);
@@ -225,6 +225,8 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     fputs(
         "</span>\n"
         "    <button class=\"btn\" type=\"button\" onclick=\"downloadReceipt()\">Download Receipt (.json)</button>\n"
+        "    <a class=\"btn\" href=\"/\" onclick=\"if(window.opener&&!window.opener.closed){window.opener.focus();window.close();return false;}\">&larr; Studio</a>\n"
+        "    <button class=\"btn\" onclick=\"location.reload()\">Refresh</button>\n"
         "    <button class=\"btn\" onclick=\"toggleTheme()\">Toggle Theme</button>\n"
         "  </div>\n</header>\n<main>\n", fp);
 
@@ -592,7 +594,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "const a=document.createElement('a');a.href=u;a.download=slug+'.receipt.json';document.body.appendChild(a);a.click();a.remove();"
         "setTimeout(()=>URL.revokeObjectURL(u),1500);}\n", fp);
     fputs(
-        "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');if(dagReady){cacheDagTheme();scheduleDraw();}}\n"
+        "(function(){try{const th=localStorage.getItem('tarski-theme');if(th)document.documentElement.setAttribute('data-theme',th);}catch(e){}})();function toggleTheme(){const h=document.documentElement;const nx=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',nx);try{localStorage.setItem('tarski-theme',nx);}catch(e){}if(dagReady){cacheDagTheme();scheduleDraw();}}\n"
         "function copyHash(btn,val){navigator.clipboard&&navigator.clipboard.writeText(val);const v=btn.querySelector('.hp-v');const old=v.textContent;v.textContent='Copied';setTimeout(()=>v.textContent=old,900);}\n"
         "function showTab(id,el){document.querySelectorAll('main > section[id^=tab-]').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='dag'){if(!dagReady)initDag();drawDag();}}\n"
         "function closeInspector(){selectedId=null;document.getElementById('inspector').classList.remove('open');if(dagReady)scheduleDraw();}\n"

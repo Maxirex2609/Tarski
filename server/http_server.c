@@ -508,8 +508,8 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "      <path d=\"M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z\"/>\n"
     "      <path d=\"M136 2 H139.2 V22 H136 Z\"/>\n"
     "    </svg>\n"
-    "    <span class=\"sub\">Verification Studio &middot; v1.3.0</span>\n  </div>\n"
-    "  <button class=\"btn ghost\" type=\"button\" onclick=\"toggleTheme()\">Toggle Theme</button>\n</header>\n"
+    "    <span class=\"sub\">Verification Studio &middot; v1.0</span>\n  </div>\n"
+    "  <div style=\"display:flex;gap:8px;align-items:center\"><button class=\"btn ghost\" type=\"button\" onclick=\"refreshActiveTab()\">Refresh</button><button class=\"btn ghost\" type=\"button\" onclick=\"toggleTheme()\">Toggle Theme</button></div>\n</header>\n"
     "<main>\n  <div class=\"tabs\">\n"
     "    <button id=\"tbtn-audit\" class=\"tab active\" type=\"button\" onclick=\"showTab('audit',this)\">Audit Studio</button>\n"
     "    <button id=\"tbtn-hof\" class=\"tab\" type=\"button\" onclick=\"showTab('hof',this)\">Hall of Fame (25/25)</button>\n"
@@ -637,8 +637,8 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "<script>\n"
     "let auditMode='repo',pollTimer=null,runTimer=null,runStartMs=0,pollFails=0,liveItems=[],liveFilter='ALL';function cleanUrl(v){const s=String(v||'').trim();const m=s.match(/\\((https?:\\/\\/[^)\\s]+)\\)/)||s.match(/(https?:\\/\\/[^\\s\\]\"'<>]+)/);return m?m[1].replace(/[.,;]+$/,''):s;}\n"
     "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}\n"
-    "function toggleTheme(){const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');}\n"
-    "function showTab(id,el){document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));const t=document.getElementById('tab-'+id);if(t)t.classList.add('active');document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');if(id==='hof')loadHof();if(id==='live')loadLive();if(id==='explain')initExplainTab();}\n"
+    "let activeTab='audit';(function(){try{const th=localStorage.getItem('tarski-theme');if(th)document.documentElement.setAttribute('data-theme',th);}catch(e){}})();function toggleTheme(){const h=document.documentElement;const nx=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',nx);try{localStorage.setItem('tarski-theme',nx);}catch(e){}}function refreshActiveTab(){if(activeTab==='hof')loadHof();else if(activeTab==='live')loadLive();else if(activeTab==='explain'){expInited=false;initExplainTab();}else{location.reload();}}\n"
+    "function showTab(id,el){activeTab=id;try{if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);}catch(e){}document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));const t=document.getElementById('tab-'+id);if(t)t.classList.add('active');document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');else{const b=document.querySelector('.tab[onclick*="\''+id+'\'"]');if(b)b.classList.add('active');}if(id==='hof')loadHof();if(id==='live')loadLive();if(id==='explain')initExplainTab();}window.addEventListener('DOMContentLoaded',()=>{const h=(location.hash||'').replace('#','');if(h&&document.getElementById('tab-'+h))showTab(h,null);});\n"
     "function setAuditMode(m){auditMode=m;document.getElementById('m-repo').classList.toggle('active',m==='repo');document.getElementById('m-snip').classList.toggle('active',m==='snippet');document.getElementById('mode-repo').classList.toggle('hidden',m!=='repo');document.getElementById('mode-snippet').classList.toggle('hidden',m!=='snippet');}\n"
     "async function postJson(url,obj){const r=await fetch(url,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});return r.json();}\n"
     "function showAuditErr(msg){if(runTimer){clearInterval(runTimer);runTimer=null;}const e=document.getElementById('a-err');e.textContent=msg;e.classList.remove('hidden');document.getElementById('a-prog').classList.add('hidden');}\n"
@@ -1554,7 +1554,7 @@ int tarski_http_serve(const char *host, uint16_t port) {
     }
 
     printf("============================================================\n");
-    printf("TARSKI v1.3.0 VERIFICATION STUDIO\n");
+    printf("TARSKI v1.0 VERIFICATION STUDIO\n");
     printf("============================================================\n");
     printf("  Listening : http://%s:%u/\n", bind_host, (unsigned int)port);
     printf("  Endpoints : GET /, GET /api/health, GET /api/status,\n");

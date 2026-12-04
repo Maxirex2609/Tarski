@@ -33,7 +33,7 @@ static uint64_t now_ms(void) {
 
 static void print_usage(const char *prog) {
     fprintf(stderr,
-        "TARSKI v1.3.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
+        "TARSKI v1.0 — Zero-Trust Lean 4 Verification, Pre-Flight Fuzzer & Proof Decompiler\n\n"
         "Usage:\n"
         "  %s audit <repo_path> --target <TheoremName> [options]\n"
         "  %s batch --repo <path> --targets-file <file> --out-dir <dir> [--fast] [--jobs N] [--skip-build]\n"
@@ -178,7 +178,7 @@ static int run_batch_cli(int argc, char **argv) {
     int rc = tarski_batch_run(&bcfg, &sum);
 
     printf("============================================================\n");
-    printf("TARSKI v1.3.0 BATCH AUDIT SUMMARY\n");
+    printf("TARSKI v1.0 BATCH AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %u total (%u verified, %u rejected, %u errors)\n",
            "Results", sum.count, sum.verified_count, sum.rejected_count, sum.error_count);
@@ -273,7 +273,7 @@ static int run_explain_cli(int argc, char **argv) {
 
     const char *eff_model = (model && model[0]) ? model : TARSKI_DEFAULT_GEMINI_MODEL;
     printf("============================================================\n");
-    printf("TARSKI v1.3.0 PROOF EXPLAINER (NON-VERIFIED LAYER)\n");
+    printf("TARSKI v1.0 PROOF EXPLAINER (NON-VERIFIED LAYER)\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Input Ladder", ladder_path);
     printf("  %-18s: %s\n", "Output JSON", out_path);
@@ -830,7 +830,7 @@ int main(int argc, char **argv) {
     const char *target_sig = audit.target_found ? tarski_sig_get(&sigs, audit.target_node) : NULL;
 
     printf("============================================================\n");
-    printf("TARSKI v1.3.0 AUDIT SUMMARY\n");
+    printf("TARSKI v1.0 AUDIT SUMMARY\n");
     printf("============================================================\n");
     printf("  %-18s: %s\n", "Verdict", tarski_verdict_str(verdict));
     printf("  %-18s: %s\n", "Target", target);
