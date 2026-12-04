@@ -132,18 +132,16 @@ release: $(BUILD_DIR)
 
 launcher:
 	$(MINGW_CC) -std=c17 -Wall -Wextra -Werror -O2 -mwindows -o tarski-studio.exe launcher/tarski_studio_win.c -lws2_32 -lshell32
-	@WIN_PROF=$$(cmd.exe /c echo %USERPROFILE% 2>/dev/null | tr -d '\r'); \
-	if [ -n "$$WIN_PROF" ]; then \
-		DESK=$$(wslpath -u "$$WIN_PROF")/Desktop; \
-		if [ -d "$$DESK" ]; then \
-			cp tarski-studio.exe "$$DESK/tarski-studio.exe"; \
-			printf '@echo off\r\nstart "" "%%~dp0tarski-studio.exe" --report\r\n' > "$$DESK/Tarski Last Certificate.bat"; \
-			echo "Installed tarski-studio.exe and 'Tarski Last Certificate.bat' -> $$DESK"; \
-		else \
-			echo "Built ./tarski-studio.exe (Desktop folder not found at $$DESK)"; \
-		fi; \
+	@DESK=""; \
+	for d in /mnt/c/Users/*/OneDrive/Desktop /mnt/c/Users/*/Desktop; do \
+		if [ -d "$$d" ]; then DESK="$$d"; break; fi; \
+	done; \
+	if [ -n "$$DESK" ]; then \
+		cp tarski-studio.exe "$$DESK/tarski-studio.exe"; \
+		printf '@echo off\r\nstart "" "%%~dp0tarski-studio.exe" --report\r\n' > "$$DESK/Tarski Last Certificate.bat"; \
+		echo "Installed tarski-studio.exe and 'Tarski Last Certificate.bat' -> $$DESK"; \
 	else \
-		echo "Built ./tarski-studio.exe"; \
+		echo "Built ./tarski-studio.exe (no Windows Desktop folder detected under /mnt/c/Users)"; \
 	fi
 
 clean:
