@@ -161,6 +161,8 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ".chip-row{display:flex;flex-wrap:wrap;gap:7px;}\n"
         ".chip{background:var(--code-bg);border:1px solid var(--border);border-radius:5px;padding:3px 9px;font-family:ui-monospace,monospace;font-size:12px;}\n"
         ".chip.bad{border-color:var(--crimson);color:var(--crimson);}\n"
+        , fp);
+    fputs(
         ".rej-diag{margin:18px 0 22px;border:1px solid var(--border);border-top:3px solid var(--crimson);background:var(--surface);padding:18px 20px;}\n"
         ".rej-hdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}\n"
         ".rej-stamp{padding:3px 9px;border:1.5px solid var(--crimson);color:var(--crimson);font-size:10.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;}\n"
