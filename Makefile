@@ -131,7 +131,9 @@ release: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_batch
 
 launcher:
-	$(MINGW_CC) -std=c17 -Wall -Wextra -Werror -O2 -mwindows -o tarski-studio.exe launcher/tarski_studio_win.c -lws2_32 -lshell32
+	mkdir -p build
+	x86_64-w64-mingw32-windres launcher/tarski.rc -O coff -o build/tarski_res.o
+	$(MINGW_CC) -std=c17 -Wall -Wextra -Werror -O2 -mwindows -o tarski-studio.exe launcher/tarski_studio_win.c build/tarski_res.o -lws2_32 -lshell32
 	@DESK=""; \
 	for d in /mnt/c/Users/*/OneDrive/Desktop /mnt/c/Users/*/Desktop; do \
 		if [ -d "$$d" ]; then DESK="$$d"; break; fi; \
