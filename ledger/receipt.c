@@ -489,7 +489,7 @@ bool tarski_receipt_verify_file(
     }
     if (fseek(fp, 0, SEEK_END) != 0) { fclose(fp); return false; }
     long sz = ftell(fp);
-    if (sz <= 0 || sz > 64L * 1024L * 1024L) {
+    if (sz <= 0 || sz > 1024L * 1024L * 1024L) {
         fclose(fp);
         if (out_reason) snprintf(out_reason, 256, "invalid receipt file size");
         return false;

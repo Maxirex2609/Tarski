@@ -506,7 +506,8 @@ static void infer_module_name(const char *target, char *out_mod, size_t cap) {
 static bool lake_env_has_tool(const char *repo_path, const char *tool_name) {
     if (!tool_name || tool_name[0] == '\0') return false;
     const char *const argv[] = { "lake", "env", "which", tool_name, NULL };
-    TarskiExecSpec spec = { argv, repo_path, NULL, 5000u, 0u, 0u };
+    if (tarski_tool_available(tool_name)) return true;
+    TarskiExecSpec spec = { argv, repo_path, NULL, 30000u, 0u, 0u };
     TarskiExecResult res;
     return tarski_exec_sandboxed(&spec, &res) && res.status == TARSKI_KERNEL_PASS;
 }

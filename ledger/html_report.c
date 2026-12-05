@@ -74,6 +74,18 @@ static void write_embedded_receipt_script(FILE *fp, const TarskiReceiptInput *in
         (void)unlink(tmp_path);
         return;
     }
+    if (fseek(rf, 0, SEEK_END) != 0) {
+        fclose(rf);
+        (void)unlink(tmp_path);
+        return;
+    }
+    long rsz = ftell(rf);
+    if (rsz <= 0 || rsz > 4L * 1024L * 1024L) {
+        fclose(rf);
+        (void)unlink(tmp_path);
+        return;
+    }
+    rewind(rf);
     fputs("<script id=\"tarski-receipt-json\" type=\"application/json\">\n", fp);
     int prev = 0;
     int ch;
@@ -472,7 +484,20 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         fputs("    <p style=\"font-size:13px;color:var(--muted);margin-bottom:14px\">No plain-English explanation attached yet. Run <code>tarski explain tarski.ladder.json</code> with a configured API key to generate an executive overview and step intuition.</p>\n", fp);
     }
     if (in->ladder && in->ladder->step_count > 0u) {
-        for (uint32_t i = 0u; i < in->ladder->step_count; ++i) {
+        const uint32_t total_steps = in->ladder->step_count;
+        const uint32_t max_head = 150u;
+        const uint32_t max_tail = 350u;
+        const bool ladder_capped = (total_steps > max_head + max_tail);
+        if (ladder_capped) {
+            fprintf(fp, "    <p style=\"font-size:13px;color:var(--muted);margin-bottom:14px\">Large proof cone: displaying %u foundational and summit steps out of <strong>%u</strong> total load-bearing steps for browser speed. Full ladder is saved in <code>tarski.ladder.json</code>.</p>\n",
+                    max_head + max_tail, total_steps);
+        }
+        for (uint32_t i = 0u; i < total_steps; ++i) {
+            if (ladder_capped && i == max_head) {
+                fprintf(fp, "    <div class=\"step-card\" style=\"text-align:center;color:var(--muted);font-size:13px\">... %u intermediate steps omitted from HTML preview (preserved in <code>tarski.ladder.json</code>) ...</div>\n",
+                        total_steps - max_head - max_tail);
+                i = total_steps - max_tail;
+            }
             const TarskiLadderStep *st = &in->ladder->steps[i];
             const char *nm = tarski_dag_node_name(in->dag, st->node_id);
             const char *nsig = in->sigs ? tarski_sig_get(in->sigs, st->node_id) : NULL;
@@ -556,32 +581,101 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "</aside>\n", fp);
 
     write_embedded_receipt_script(fp, in);
+    const uint32_t max_dag_nodes = 1800u;
+    const uint32_t max_dag_edges = 6000u;
+    const bool dag_capped = (in->audit->pruned_node_count > max_dag_nodes && in->dag->node_count > 0u);
+    uint8_t *dag_keep = NULL;
+    if (dag_capped) {
+        uint32_t ncnt = in->dag->node_count;
+        uint32_t ecnt = in->audit->pruned_edge_count;
+        dag_keep = (uint8_t *)calloc(ncnt, 1u);
+        uint32_t *deg = (uint32_t *)calloc(ncnt + 1u, sizeof(uint32_t));
+        uint32_t *adj = ecnt > 0u ? (uint32_t *)malloc((size_t)ecnt * 2u * sizeof(uint32_t)) : NULL;
+        uint32_t *q = (uint32_t *)malloc(max_dag_nodes * sizeof(uint32_t));
+        if (dag_keep && deg && (ecnt == 0u || adj) && q) {
+            for (uint32_t i = 0u; i < ecnt; ++i) {
+                uint32_t u = in->audit->pruned_edges[i].from;
+                uint32_t v = in->audit->pruned_edges[i].to;
+                if (u < ncnt && v < ncnt) { deg[u + 1u]++; deg[v + 1u]++; }
+            }
+            for (uint32_t i = 0u; i < ncnt; ++i) deg[i + 1u] += deg[i];
+            uint32_t *cur = (uint32_t *)malloc(ncnt * sizeof(uint32_t));
+            if (cur) {
+                memcpy(cur, deg, ncnt * sizeof(uint32_t));
+                for (uint32_t i = 0u; i < ecnt; ++i) {
+                    uint32_t u = in->audit->pruned_edges[i].from;
+                    uint32_t v = in->audit->pruned_edges[i].to;
+                    if (u < ncnt && v < ncnt) {
+                        adj[cur[u]++] = v;
+                        adj[cur[v]++] = u;
+                    }
+                }
+                uint32_t qh = 0u, qt = 0u;
+                uint32_t seed = (in->audit->target_found && in->audit->target_node < ncnt)
+                                    ? in->audit->target_node
+                                    : in->audit->pruned_nodes[0];
+                if (seed < ncnt) { dag_keep[seed] = 1u; q[qt++] = seed; }
+                while (qh < qt && qt < max_dag_nodes) {
+                    uint32_t u = q[qh++];
+                    for (uint32_t e = deg[u]; e < deg[u + 1u] && qt < max_dag_nodes; ++e) {
+                        uint32_t v = adj[e];
+                        if (!dag_keep[v]) { dag_keep[v] = 1u; q[qt++] = v; }
+                    }
+                }
+                free(cur);
+            }
+        }
+        free(deg);
+        free(adj);
+        free(q);
+    }
+
     fputs("<script>\nconst DAG_DATA = {\n  nodes: [\n", fp);
+    bool first_node = true;
     for (uint32_t i = 0u; i < in->audit->pruned_node_count; ++i) {
         uint32_t nid = in->audit->pruned_nodes[i];
+        if (dag_keep && (nid >= in->dag->node_count || !dag_keep[nid])) continue;
         const char *nm = tarski_dag_node_name(in->dag, nid);
         const char *nsig = in->sigs ? tarski_sig_get(in->sigs, nid) : NULL;
         const TarskiExplainEntry *ex = in->explain ? tarski_explain_find(in->explain, nm) : NULL;
+        if (!first_node) fputs(",\n", fp);
+        first_node = false;
         fprintf(fp, "    {id:%u,name:", nid);
         write_js_json_str(fp, nm);
         fputs(",kind:", fp);
         write_js_json_str(fp, tarski_decl_kind_str(in->dag->node_kind[nid]));
         fprintf(fp, ",flags:%u,isTarget:%s,sig:", in->dag->node_flags[nid],
                 (in->audit->target_found && nid == in->audit->target_node) ? "true" : "false");
-        write_js_json_str(fp, nsig ? nsig : "");
+        if (dag_capped && nsig && strlen(nsig) > 384u) {
+            char short_sig[388];
+            snprintf(short_sig, sizeof(short_sig), "%.380s...", nsig);
+            write_js_json_str(fp, short_sig);
+        } else {
+            write_js_json_str(fp, nsig ? nsig : "");
+        }
         if (ex) {
             fputs(",ai1:", fp); write_js_json_str(fp, ex->level_1_first_principles);
             fputs(",ai2:", fp); write_js_json_str(fp, ex->level_2_conceptual);
         }
-        fputs((i + 1u < in->audit->pruned_node_count) ? "},\n" : "}\n", fp);
+        fputc('}', fp);
     }
-    fputs("  ],\n  edges: [\n", fp);
+    fputs("\n  ],\n  edges: [\n", fp);
+    bool first_edge = true;
+    uint32_t emitted_edges = 0u;
     for (uint32_t i = 0u; i < in->audit->pruned_edge_count; ++i) {
-        fprintf(fp, "    {from:%u,to:%u}%s\n",
-                in->audit->pruned_edges[i].from, in->audit->pruned_edges[i].to,
-                (i + 1u < in->audit->pruned_edge_count) ? "," : "");
+        uint32_t u = in->audit->pruned_edges[i].from;
+        uint32_t v = in->audit->pruned_edges[i].to;
+        if (dag_keep) {
+            if (u >= in->dag->node_count || v >= in->dag->node_count || !dag_keep[u] || !dag_keep[v]) continue;
+            if (emitted_edges >= max_dag_edges) break;
+        }
+        if (!first_edge) fputs(",\n", fp);
+        first_edge = false;
+        fprintf(fp, "    {from:%u,to:%u}", u, v);
+        emitted_edges++;
     }
-    fputs("  ]\n};\n", fp);
+    fputs("\n  ]\n};\n", fp);
+    free(dag_keep);
 
     fputs(
         "async function downloadReceipt(){"
