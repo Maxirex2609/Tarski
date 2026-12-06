@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "ledger/html_report.h"
+#include "build/web_assets.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -194,7 +195,29 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         ".dag-btn:hover{border-color:var(--ink);}\n"
         ".dag-btn.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}\n"
         ".dag-btn.fs-btn{border-color:var(--crimson);color:var(--crimson);}\n"
-        ".dag-wrap{position:relative;border:1px solid var(--border);border-radius:0;background:var(--bg);overflow:hidden;height:560px;}\n"
+        ".dag-wrap{position:relative;border:1px solid var(--border);border-radius:0;background:#050507;overflow:hidden;height:600px;}\n"
+        ".dag-wrap canvas{position:absolute;inset:0;display:block;}\n"
+        ".dag-ign-bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:7px 10px;border:1px solid var(--border);background:var(--bg);flex-wrap:wrap;font-size:11.5px;}\n"
+        ".dag-ign-bar input[type=range]{accent-color:var(--crimson);cursor:pointer;}\n"
+        "", fp);
+    fputs(
+        ".viz-shell{border:1px solid var(--border);background:#050507;color:#e2e8f0;}\n"
+        ".viz-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid rgba(148,163,184,0.16);flex-wrap:wrap;}\n"
+        ".viz-badge{display:inline-block;font-family:ui-monospace,monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#f59e0b;border:1px solid rgba(245,158,11,0.45);padding:3px 8px;margin-bottom:8px;}\n"
+        ".viz-title{margin:0 0 4px 0;font-size:18px;color:#f8fafc;}\n"
+        ".viz-sub{margin:0;font-size:12.5px;color:#94a3b8;max-width:680px;}\n"
+        ".viz-actions{display:flex;gap:8px;}\n"
+        ".viz-body{display:grid;grid-template-columns:1fr 290px;min-height:480px;}\n"
+        "@media(max-width:860px){.viz-body{grid-template-columns:1fr;}}\n"
+        ".viz-stage{position:relative;min-height:460px;background:#050507;overflow:hidden;}\n"
+        ".viz-canvas{display:block;width:100%;height:100%;cursor:grab;}\n"
+        ".viz-hud{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:14px;padding:8px 12px;background:rgba(5,5,7,0.84);border:1px solid rgba(148,163,184,0.22);font-family:ui-monospace,monospace;font-size:11.5px;color:#cbd5e1;pointer-events:none;}\n"
+        ".viz-panel{padding:14px 16px;border-left:1px solid rgba(148,163,184,0.16);background:#090a0f;display:flex;flex-direction:column;gap:12px;}\n"
+        ".viz-panel.collapsed{display:none;}\n"
+        ".viz-ctrl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#cbd5e1;}\n"
+        ".viz-ctrl-top{display:flex;justify-content:space-between;}\n"
+        ".viz-ctrl input[type=range]{width:100%;accent-color:#e11d48;}\n"
+        ".viz-note{font-size:11.5px;line-height:1.5;color:#94a3b8;border-top:1px solid rgba(148,163,184,0.14);padding-top:10px;}\n"
         ".dag-hud{position:absolute;right:10px;bottom:10px;display:flex;gap:10px;align-items:center;padding:5px 10px;border:1px solid var(--border);background:var(--surface);font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);pointer-events:none;font-variant-numeric:tabular-nums;}\n"
         ".dag-tip{position:absolute;pointer-events:none;z-index:15;max-width:300px;padding:8px 10px;border:1px solid var(--border);border-left:3px solid var(--crimson);background:var(--surface);color:var(--ink);font-size:11.5px;display:none;}\n"
         ".ins-deps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;}\n"
@@ -397,6 +420,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "  <button class=\"tab\" onclick=\"showTab('dag',this)\">Interactive Proof DAG</button>\n"
         "  <button class=\"tab\" onclick=\"showTab('ladder',this)\">First-Principles Ladder</button>\n"
         "  <button class=\"tab\" onclick=\"showTab('attribution',this)\">Human Attribution</button>\n"
+        "  <button class=\"tab\" onclick=\"showTab('viz',this)\">Visual Reality <span style=\"font-size:9px;opacity:0.75;margin-left:3px;color:#f59e0b\">SANDBOX</span></button>\n"
         "</div>\n", fp);
 
     fputs("<section id=\"tab-consensus\">\n  <div class=\"card\">\n    <h2>Multi-Kernel Verification Matrix</h2>\n", fp);
@@ -445,22 +469,28 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     fputs(
         "<section id=\"tab-dag\" class=\"hidden\">\n  <div class=\"card\">\n"
         "    <div id=\"dag-stage\" class=\"dag-stage\">\n"
-        "      <div style=\"display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px\"><h2 style=\"margin:0\">Interactive Proof DAG (Sugiyama Layer Layout)</h2><span style=\"font-size:11.5px;color:var(--muted)\">Drag nodes or canvas &middot; Scroll zoom &middot; Click to trace cone &middot; Double-click to focus &middot; F fullscreen</span></div>\n"
+        "      <div style=\"display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px\"><h2 style=\"margin:0\">Interactive Proof DAG (Truth Layer &middot; WebGL2)</h2><span style=\"font-size:11.5px;color:var(--muted)\">Hover/Click to spotlight cone &middot; Press / to search &middot; Scroll zoom &middot; F fullscreen</span></div>\n"
         "      <div class=\"dag-toolbar\">\n"
-        "        <input id=\"dag-search\" type=\"text\" placeholder=\"Filter or press Enter to jump to declaration...\" oninput=\"drawDag()\" onkeydown=\"if(event.key==='Enter')jumpSearchNode()\">\n"
+        "        <input id=\"dag-search\" type=\"text\" placeholder=\"Press / to fuzzy-search declarations (Enter to fly-to)...\" oninput=\"drawDag()\" onkeydown=\"if(event.key==='Enter')jumpSearchNode()\">\n"
         "        <button class=\"dag-btn active\" data-kf=\"all\" onclick=\"setDagKind('all',this)\">All</button>\n"
         "        <button class=\"dag-btn\" data-kf=\"thm\" onclick=\"setDagKind('thm',this)\">Theorems</button>\n"
         "        <button class=\"dag-btn\" data-kf=\"def\" onclick=\"setDagKind('def',this)\">Defs</button>\n"
         "        <button class=\"dag-btn\" data-kf=\"ax\" onclick=\"setDagKind('ax',this)\">Axioms</button>\n"
-        "        <button class=\"dag-btn\" onclick=\"zoomDag(1.22)\" title=\"Zoom In (+)\">+</button>\n"
-        "        <button class=\"dag-btn\" onclick=\"zoomDag(0.82)\" title=\"Zoom Out (-)\">&minus;</button>\n"
-        "        <button class=\"dag-btn\" onclick=\"fitDagView()\">Fit All</button>\n"
+        "        <button class=\"dag-btn\" onclick=\"toggleSpineOnly(this)\">Spine Only</button>\n"
+        "        <button class=\"dag-btn\" onclick=\"focusCriticalSpine()\">Focus Spine</button>\n"
         "        <button class=\"dag-btn\" onclick=\"focusTargetNode()\">Target</button>\n"
+        "        <button class=\"dag-btn\" onclick=\"zoomDag(1.25)\">+</button>\n"
+        "        <button class=\"dag-btn\" onclick=\"zoomDag(0.8)\">&minus;</button>\n"
         "        <button class=\"dag-btn\" onclick=\"resetDagView()\">Reset</button>\n"
-        "        <button id=\"dag-pal-btn\" class=\"dag-btn\" onclick=\"cycleDagPalette()\">Plasma</button>\n"
         "        <button id=\"dag-fs-btn\" class=\"dag-btn fs-btn\" onclick=\"toggleDagFullscreen()\">Fullscreen</button>\n"
         "      </div>\n"
-        "      <div class=\"dag-wrap\"><canvas id=\"dag-canvas\"></canvas><div id=\"dag-tip\" class=\"dag-tip\"></div><div id=\"dag-hud\" class=\"dag-hud\">100%</div></div>\n"
+        "      <div class=\"dag-ign-bar\">\n"
+        "        <button id=\"dag-ign-btn\" class=\"dag-btn fs-btn\" onclick=\"toggleIgnition()\">Play Ignition</button>\n"
+        "        <input id=\"dag-ign-scrub\" type=\"range\" min=\"0\" max=\"100\" value=\"100\" style=\"flex:1;min-width:120px\" oninput=\"scrubIgnition(this.value)\">\n"
+        "        <span id=\"dag-depth-val\" class=\"mono\" style=\"color:var(--muted)\">Depth</span>\n"
+        "        <input id=\"dag-depth\" type=\"range\" min=\"0\" max=\"10\" value=\"10\" style=\"width:130px\" oninput=\"setDagDepth(this.value)\">\n"
+        "      </div>\n"
+        "      <div class=\"dag-wrap\"><canvas id=\"dag-canvas\"></canvas><canvas id=\"dag-hud-canvas\"></canvas><div id=\"dag-tip\" class=\"dag-tip\"></div><div id=\"dag-hud\" class=\"dag-hud\">WebGL2</div></div>\n"
         "    </div>\n"
         "  </div>\n</section>\n", fp);
 
@@ -570,7 +600,8 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     } else {
         fputs("  <div class=\"card\"><p style=\"color:var(--muted)\">Attribution data not computed.</p></div>\n", fp);
     }
-    fputs("</section>\n</main>\n", fp);
+    fputs("</section>\n", fp);
+    fputs("<section id=\"tab-viz\" class=\"hidden\">\n  <div id=\"viz-mount\"></div>\n</section>\n</main>\n", fp);
 
     fputs(
         "<aside id=\"inspector\" class=\"inspector\">\n"
@@ -690,122 +721,16 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
     fputs(
         "(function(){try{const th=localStorage.getItem('tarski-theme');if(th)document.documentElement.setAttribute('data-theme',th);}catch(e){}})();function toggleTheme(){const h=document.documentElement;const nx=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',nx);try{localStorage.setItem('tarski-theme',nx);}catch(e){}if(dagReady){cacheDagTheme();scheduleDraw();}}\n"
         "function copyHash(btn,val){navigator.clipboard&&navigator.clipboard.writeText(val);const v=btn.querySelector('.hp-v');const old=v.textContent;v.textContent='Copied';setTimeout(()=>v.textContent=old,900);}\n"
-        "function showTab(id,el){document.querySelectorAll('main > section[id^=tab-]').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='dag'){if(!dagReady)initDag();drawDag();}}\n"
+        "function showTab(id,el){document.querySelectorAll('main > section[id^=tab-]').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='dag'){initDag();drawDag();}if(id==='viz'){initViz();}}\n"
         "function closeInspector(){selectedId=null;document.getElementById('inspector').classList.remove('open');if(dagReady)scheduleDraw();}\n"
         "function openInspector(n){selectedId=n.id;document.getElementById('ins-name').textContent=n.name;const up=(dagDeps.get(n.id)||[]).map(id=>dagNodeMap.get(id)).filter(Boolean);const dn=(dagRev.get(n.id)||[]).map(id=>dagNodeMap.get(id)).filter(Boolean);document.getElementById('ins-meta').innerHTML='<span class=\"tier-badge\">'+n.kind+'</span>'+(n.isTarget?' <span class=\"pill ok\">Target</span>':'')+' <span style=\"font-size:11.5px;color:var(--muted);margin-left:6px\">'+up.length+' deps &middot; '+dn.length+' dependents</span>';document.getElementById('ins-sig').textContent=n.sig||'(signature unavailable)';let extra='';if(up.length){extra+='<div style=\"font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:10px\">Depends On ('+up.length+')</div><div class=\"ins-deps\">'+up.slice(0,24).map(x=>'<button type=\"button\" class=\"ins-dep\" onclick=\"focusNodeById('+x.id+')\">'+x.name+'</button>').join('')+'</div>';}if(dn.length){extra+='<div style=\"font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:6px\">Used By ('+dn.length+')</div><div class=\"ins-deps\">'+dn.slice(0,24).map(x=>'<button type=\"button\" class=\"ins-dep\" onclick=\"focusNodeById('+x.id+')\">'+x.name+'</button>').join('')+'</div>';}document.getElementById('ins-ai').innerHTML=(n.ai1?('<div class=\"ai-box\"><div class=\"ai-tag\">UNVERIFIED_AI_EXPLANATION</div><p style=\"font-size:13px;margin-bottom:6px\">'+n.ai1+'</p><p style=\"font-size:12px;color:var(--muted)\">'+n.ai2+'</p></div>'):'')+extra;document.getElementById('inspector').classList.add('open');if(dagReady)scheduleDraw();}\n", fp);
 
-    fputs(
-        "let dagReady=false,layoutNodes=[],dagNodeMap=new Map(),dagDeps=new Map(),dagRev=new Map(),camX=0,camY=0,camZ=1,tCamX=0,tCamY=0,tCamZ=1,dragging=false,dragNode=null,dragMoved=false,dragX=0,dragY=0,hoverId=null,selectedId=null,activeId=null,focusAlpha=0,dagKind='all',cw=0,ch=0,cdpr=1,dagTheme=null,cachedFocus=-1,cachedUp=null,cachedDn=null,activeEdges=[],particles=[],lastFpsT=0,fpsFrames=0,fpsVal=120,palIdx=0,simT=0;\n"
-        "const PALS=[{name:'Plasma',bg:'#05070d',up:'#00f5d4',up2:'#38bdf8',dn:'#ff2a85',base:'#1e3a5f',node:'#0b1220',core:'#ffffff',add:true},{name:'Crimson',bg:'#070508',up:'#10b981',up2:'#34d399',dn:'#ff1744',base:'#2e1c24',node:'#120b0e',core:'#fff5f5',add:true},{name:'Editorial',bg:'',up:'#116b4a',up2:'#0f766e',dn:'#c80815',base:'',node:'',core:'#141413',add:false}];\n"
-        "function cacheDagTheme(){const st=getComputedStyle(document.documentElement);dagTheme={bg:st.getPropertyValue('--bg').trim()||'#faf9f6',ink:st.getPropertyValue('--ink').trim()||'#141413',surf:st.getPropertyValue('--surface').trim()||'#fff',brd:st.getPropertyValue('--border').trim()||'#d6d3cd',mut:st.getPropertyValue('--muted').trim()||'#666',cri:st.getPropertyValue('--crimson').trim()||'#c80815',eme:st.getPropertyValue('--emerald').trim()||'#116b4a'};}\n"
-        "function cycleDagPalette(){palIdx=(palIdx+1)%PALS.length;const b=document.getElementById('dag-pal-btn');if(b)b.textContent=PALS[palIdx].name;}\n"
-        "function scheduleDraw(){}\n"
-        "function screenToWorld(c,cx,cy){const r=c.getBoundingClientRect();return {x:(cx-r.left-r.width/2-camX)/camZ,y:(cy-r.top-camY)/camZ};}\n"
-        "function nearestNode(wx,wy,maxScreenPx){const mr=maxScreenPx/Math.max(0.05,camZ);let best=null,bd=mr*mr;for(let i=layoutNodes.length-1;i>=0;--i){const n=layoutNodes[i];if(Math.abs(wx-n.x)<=n.w/2&&Math.abs(wy-n.y)<=n.h/2)return n;const dx=wx-n.x,dy=wy-n.y,d2=dx*dx+dy*dy;if(d2<bd){bd=d2;best=n;}}return best;}\n"
-        "function collectCone(startId,adj){const res=new Set([startId]);const q=[startId];for(let qi=0;qi<q.length;++qi){const u=q[qi];const arr=adj.get(u);if(!arr)continue;for(let j=0;j<arr.length;++j){const v=arr[j];if(!res.has(v)){res.add(v);q.push(v);}}}return res;}\n"
-        "function setDagKind(k,el){dagKind=k;document.querySelectorAll('.dag-btn[data-kf]').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');}\n"
-        "function kindMatch(n){if(dagKind==='all')return true;const k=n._kl;if(dagKind==='thm')return k===1;if(dagKind==='ax')return k===2;return k===0;}\n"
-        , fp);
-    fputs(
-        "function focusNodeById(id){const n=dagNodeMap.get(id);const c=document.getElementById('dag-canvas');if(!n||!c)return;const r=c.getBoundingClientRect();tCamZ=Math.max(tCamZ,0.95);tCamX=-n.x*tCamZ;tCamY=r.height/2-n.y*tCamZ;openInspector(n);}\n"
-        "function focusTargetNode(){const t=layoutNodes.find(n=>n.isTarget)||layoutNodes[0];if(t)focusNodeById(t.id);}\n"
-        "function jumpSearchNode(){const q=(document.getElementById('dag-search').value||'').trim().toLowerCase();if(!q)return;const m=layoutNodes.find(n=>n._nl.includes(q));if(m)focusNodeById(m.id);}\n"
-        "function zoomDag(f){const c=document.getElementById('dag-canvas');if(!c)return;const r=c.getBoundingClientRect();const nz=Math.max(0.06,Math.min(3.5,tCamZ*f));const cy=r.height/2;tCamY=cy-(cy-tCamY)*(nz/tCamZ);tCamX=tCamX*(nz/tCamZ);tCamZ=nz;}\n"
-        "function fitDagView(snap){const c=document.getElementById('dag-canvas');if(!c||!layoutNodes.length)return;const r=c.getBoundingClientRect();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<layoutNodes.length;++i){const n=layoutNodes[i];if(n.x-n.w/2<x0)x0=n.x-n.w/2;if(n.x+n.w/2>x1)x1=n.x+n.w/2;if(n.y-n.h/2<y0)y0=n.y-n.h/2;if(n.y+n.h/2>y1)y1=n.y+n.h/2;}const gw=Math.max(200,x1-x0+100),gh=Math.max(120,y1-y0+100);tCamZ=Math.max(0.06,Math.min(1.25,Math.min(r.width/gw,r.height/gh)));tCamX=-((x0+x1)/2)*tCamZ;tCamY=(r.height-(y0+y1)*tCamZ)/2;if(snap){camX=tCamX;camY=tCamY;camZ=tCamZ;}}\n"
-        "function resetDagView(){selectedId=null;hoverId=null;cachedFocus=-1;document.getElementById('dag-search').value='';setDagKind('all',document.querySelector('.dag-btn[data-kf=all]'));fitDagView(false);}\n"
-        "function syncFsBtn(){const st=document.getElementById('dag-stage'),b=document.getElementById('dag-fs-btn');if(!st||!b)return;const on=!!(document.fullscreenElement===st||st.classList.contains('fs'));b.textContent=on?'Exit Fullscreen':'Fullscreen';cw=0;ch=0;setTimeout(()=>{if(dagReady)fitDagView(false);},50);}\n"
-        "function toggleDagFullscreen(){const st=document.getElementById('dag-stage');if(!st)return;if(document.fullscreenElement===st){document.exitFullscreen().catch(()=>{});st.classList.remove('fs');syncFsBtn();return;}if(st.classList.contains('fs')){st.classList.remove('fs');syncFsBtn();return;}if(st.requestFullscreen){st.requestFullscreen().then(syncFsBtn).catch(()=>{st.classList.add('fs');syncFsBtn();});}else{st.classList.add('fs');syncFsBtn();}}\n", fp);
-
-    fputs(
-        "function rebuildParticles(edges){\n"
-        "  particles=[];const lim=Math.min(260,Math.max(40,edges.length*2));\n"
-        "  if(!edges.length)return;\n"
-        "  for(let i=0;i<lim;++i){const e=edges[i%edges.length];particles.push({e,t:Math.random(),sp:0.18+Math.random()*0.34,sz:1.6+Math.random()*1.8});}\n"
-        "}\n"
-        "function initDag(){\n"
-        "  dagReady=true;cacheDagTheme();const byId=new Map();DAG_DATA.nodes.forEach(n=>byId.set(n.id,n));\n"
-        "  dagDeps=new Map();dagRev=new Map();DAG_DATA.nodes.forEach(n=>{dagDeps.set(n.id,[]);dagRev.set(n.id,[]);});\n"
-        "  DAG_DATA.edges.forEach(e=>{if(dagDeps.has(e.from)&&byId.has(e.to)){dagDeps.get(e.from).push(e.to);dagRev.get(e.to).push(e.from);}});\n"
-        "  const layer=new Map();const vis=new Set();\n"
-        "  function depth(id){if(layer.has(id))return layer.get(id);if(vis.has(id))return 0;vis.add(id);let d=0;(dagDeps.get(id)||[]).forEach(t=>{d=Math.max(d,depth(t)+1);});layer.set(id,d);return d;}\n"
-        "  DAG_DATA.nodes.forEach(n=>depth(n.id));\n"
-        "  const buckets=new Map();DAG_DATA.nodes.forEach(n=>{const l=layer.get(n.id)||0;if(!buckets.has(l))buckets.set(l,[]);buckets.get(l).push(n);});\n"
-        "  const keys=[...buckets.keys()].sort((a,b)=>a-b);const pos=new Map();layoutNodes=[];dagNodeMap=new Map();\n"
-        "  keys.forEach((l,li)=>{const arr=buckets.get(l);if(li>0){arr.sort((a,b)=>{const da=dagDeps.get(a.id)||[],db=dagDeps.get(b.id)||[];let sa=0,sb=0;for(let i=0;i<da.length;++i){const p=pos.get(da[i]);if(p)sa+=p.x;}for(let i=0;i<db.length;++i){const p=pos.get(db[i]);if(p)sb+=p.x;}return sa/Math.max(1,da.length)-sb/Math.max(1,db.length);});}\n"
-        "    arr.forEach((n,idx)=>{const x=(idx-(arr.length-1)/2)*215;const y=(keys.length-1-li)*108+64;pos.set(n.id,{x,y});const ks=String(n.kind||'').toLowerCase();const kl=(ks.includes('thm')||ks.includes('theorem')||ks.includes('lemma'))?1:(ks.includes('ax')?2:0);const lbl=n.name.length>22?'\\u2026'+n.name.slice(-21):n.name;const deg=(dagDeps.get(n.id)||[]).length+(dagRev.get(n.id)||[]).length;const ln={...n,x,y,w:184,h:44,_nl:n.name.toLowerCase(),_kl:kl,_lbl:lbl,_deg:deg};layoutNodes.push(ln);dagNodeMap.set(n.id,ln);});\n"
-        "  });\n"
-        "  DAG_DATA.edges.forEach(e=>{e._a=dagNodeMap.get(e.from);e._b=dagNodeMap.get(e.to);});\n"
-        "  rebuildParticles(DAG_DATA.edges.slice(0,220));\n", fp);
-
-    fputs(
-        "  const c=document.getElementById('dag-canvas'),tip=document.getElementById('dag-tip');\n"
-        "  c.addEventListener('mousedown',e=>{const w=screenToWorld(c,e.clientX,e.clientY);dragNode=nearestNode(w.x,w.y,20);dragging=true;dragMoved=false;dragX=e.clientX;dragY=e.clientY;tip.style.display='none';});\n"
-        "  window.addEventListener('mouseup',()=>{dragging=false;dragNode=null;});\n"
-        "  window.addEventListener('mousemove',e=>{if(dragging){const dx=e.clientX-dragX,dy=e.clientY-dragY;if(Math.abs(dx)+Math.abs(dy)>3)dragMoved=true;if(dragNode){dragNode.x+=dx/camZ;dragNode.y+=dy/camZ;}else{tCamX+=dx;tCamY+=dy;}dragX=e.clientX;dragY=e.clientY;return;}\n"
-        "    const r=c.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(hoverId!==null){hoverId=null;tip.style.display='none';}return;}\n"
-        "    const w=screenToWorld(c,e.clientX,e.clientY);const h=nearestNode(w.x,w.y,30);const nid=h?h.id:null;c.style.cursor=h?'pointer':'grab';\n"
-        "    if(h){tip.style.display='block';tip.style.left=Math.min(r.width-310,Math.max(8,e.clientX-r.left+14))+'px';tip.style.top=Math.min(r.height-76,Math.max(8,e.clientY-r.top+14))+'px';if(nid!==hoverId)tip.innerHTML='<div style=\"font-family:ui-monospace,monospace;font-weight:700;word-break:break-all\">'+h.name+'</div><div style=\"color:var(--muted);margin-top:2px\">'+h.kind+' &middot; '+(dagDeps.get(h.id)||[]).length+' deps &middot; '+(dagRev.get(h.id)||[]).length+' used by</div>';}else{tip.style.display='none';}\n"
-        "    hoverId=nid;\n"
-        "  });\n"
-        "  c.addEventListener('wheel',e=>{e.preventDefault();const r=c.getBoundingClientRect();const mx=e.clientX-r.left-r.width/2,my=e.clientY-r.top;const f=e.deltaY<0?1.16:0.86;const nz=Math.max(0.06,Math.min(3.5,tCamZ*f));tCamX=mx-(mx-tCamX)*(nz/tCamZ);tCamY=my-(my-tCamY)*(nz/tCamZ);tCamZ=nz;},{passive:false});\n"
-        "  c.addEventListener('click',e=>{if(dragMoved)return;const w=screenToWorld(c,e.clientX,e.clientY);const hit=nearestNode(w.x,w.y,26);if(hit)openInspector(hit);else closeInspector();});\n"
-        "  c.addEventListener('dblclick',e=>{const w=screenToWorld(c,e.clientX,e.clientY);const hit=nearestNode(w.x,w.y,26);if(hit)focusNodeById(hit.id);});\n"
-        "  document.addEventListener('fullscreenchange',syncFsBtn);\n"
-        "  window.addEventListener('resize',()=>{cw=0;ch=0;});\n"
-        "  window.addEventListener('keydown',e=>{if(document.getElementById('tab-dag').classList.contains('hidden'))return;if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='f'||e.key==='F'){e.preventDefault();toggleDagFullscreen();}else if(e.key==='r'||e.key==='R'){resetDagView();}else if(e.key==='+'||e.key==='='){zoomDag(1.25);}else if(e.key==='-'){zoomDag(0.8);}else if(e.key==='Escape'){const st=document.getElementById('dag-stage');if(st&&st.classList.contains('fs')){st.classList.remove('fs');syncFsBtn();}else closeInspector();}});\n"
-        "  fitDagView(true);\n"
-        "  (function loop(ts){drawDag(ts);requestAnimationFrame(loop);})(performance.now());\n"
-        "}\n", fp);
-
-    fputs(
-        "function drawDag(ts){\n"
-        "  if(document.getElementById('tab-dag').classList.contains('hidden'))return;\n"
-        "  const c=document.getElementById('dag-canvas');if(!c)return;\n"
-        "  const dpr=Math.min(2,window.devicePixelRatio||1),rect=c.getBoundingClientRect();if(rect.width<10||rect.height<10)return;\n"
-        "  const rw=Math.round(rect.width),rh=Math.round(rect.height);\n"
-        "  if(rw!==cw||rh!==ch||dpr!==cdpr){cw=rw;ch=rh;cdpr=dpr;c.width=rw*dpr;c.height=rh*dpr;}\n"
-        "  if(!dagTheme)cacheDagTheme();\n"
-        "  const dt=0.016;simT+=dt;\n"
-        "  camX+=(tCamX-camX)*0.22;camY+=(tCamY-camY)*0.22;camZ+=(tCamZ-camZ)*0.22;\n"
-        "  const wantFocus=(hoverId!==null)?hoverId:selectedId;\n"
-        "  if(wantFocus!==null){activeId=wantFocus;focusAlpha=Math.min(1,focusAlpha+0.14);}else{focusAlpha=Math.max(0,focusAlpha-0.08);if(focusAlpha<=0.01)activeId=null;}\n"
-        "  if(activeId!==cachedFocus){cachedFocus=activeId;cachedUp=activeId!==null?collectCone(activeId,dagDeps):null;cachedDn=activeId!==null?collectCone(activeId,dagRev):null;activeEdges=[];if(activeId!==null){const ed=DAG_DATA.edges;for(let i=0;i<ed.length;++i){const e=ed[i];if(!e._a||!e._b)continue;const u=cachedUp.has(e.from)&&cachedUp.has(e.to),d=cachedDn.has(e.from)&&cachedDn.has(e.to);if(u||d)activeEdges.push({e,isUp:u});}rebuildParticles(activeEdges.slice(0,260).map(x=>x.e));}else{rebuildParticles(DAG_DATA.edges.slice(0,220));}}\n"
-        "  const pal=PALS[palIdx],t=dagTheme,ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);\n"
-        "  ctx.fillStyle=pal.bg||t.bg;ctx.fillRect(0,0,rw,rh);\n"
-        "  const q=(document.getElementById('dag-search').value||'').toLowerCase();\n"
-        "  const vx0=(-rw/2-camX)/camZ-240,vx1=(rw/2-camX)/camZ+240,vy0=-camY/camZ-120,vy1=(rh-camY)/camZ+120;\n"
-        "  ctx.save();ctx.translate(rw/2+camX,camY);ctx.scale(camZ,camZ);\n"
-        "  const edges=DAG_DATA.edges,useCurve=(edges.length<900&&camZ>0.35);\n"
-        "  ctx.globalCompositeOperation=pal.add?'lighter':'source-over';\n"
-        "  ctx.strokeStyle=pal.base||t.brd;ctx.lineWidth=Math.max(0.8,1.0/Math.max(0.4,camZ));ctx.globalAlpha=pal.add?(0.26*(1-0.65*focusAlpha)):(0.45*(1-0.7*focusAlpha));ctx.beginPath();\n"
-        "  const step=edges.length>6000&&camZ<0.25?2:1;\n"
-        "  for(let i=0;i<edges.length;i+=step){const e=edges[i],a=e._a,b=e._b;if(!a||!b)continue;if((a.x<vx0&&b.x<vx0)||(a.x>vx1&&b.x>vx1)||(a.y<vy0&&b.y<vy0)||(a.y>vy1&&b.y>vy1))continue;const y0=a.y+20,y1=b.y-20;ctx.moveTo(a.x,y0);if(useCurve){const ym=(y0+y1)*0.5;ctx.bezierCurveTo(a.x,ym,b.x,ym,b.x,y1);}else{ctx.lineTo(b.x,y1);}}\n"
-        "  ctx.stroke();\n"
-        "  if(activeId!==null&&focusAlpha>0.02){\n"
-        "    for(let pass=0;pass<2;++pass){ctx.strokeStyle=pass===0?pal.up:pal.dn;ctx.lineWidth=(pass===0?1.8:2.1)/Math.max(0.35,Math.sqrt(camZ));ctx.globalAlpha=focusAlpha*(pal.add?0.55:0.88);ctx.beginPath();for(let i=0;i<activeEdges.length;++i){const ae=activeEdges[i];if((pass===0)!==ae.isUp)continue;const a=ae.e._a,b=ae.e._b;if((a.x<vx0&&b.x<vx0)||(a.x>vx1&&b.x>vx1)||(a.y<vy0&&b.y<vy0)||(a.y>vy1&&b.y>vy1))continue;const y0=a.y+20,y1=b.y-20,ym=(y0+y1)*0.5;ctx.moveTo(a.x,y0);ctx.bezierCurveTo(a.x,ym,b.x,ym,b.x,y1);}ctx.stroke();}\n"
-        "  }\n"
-        , fp);
-    fputs(
-        "  for(let i=0;i<particles.length;++i){const pt=particles[i];pt.t=(pt.t+pt.sp*dt)%1;const a=pt.e._a,b=pt.e._b;if(!a||!b)continue;const u=1-pt.t,y0=a.y+20,y1=b.y-20,ym=(y0+y1)*0.5;const px=u*u*u*a.x+3*u*u*pt.t*a.x+3*u*pt.t*pt.t*b.x+pt.t*pt.t*pt.t*b.x;const py=u*u*u*y0+3*u*u*pt.t*ym+3*u*pt.t*pt.t*ym+pt.t*pt.t*pt.t*y1;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;const pr=pt.sz/Math.max(0.28,Math.sqrt(camZ));ctx.globalAlpha=pal.add?0.85:0.7;ctx.fillStyle=(activeId!==null&&cachedDn&&cachedDn.has(pt.e.from)&&cachedDn.has(pt.e.to))?pal.dn:pal.up;ctx.beginPath();ctx.arc(px,py,pr,0,6.283);ctx.fill();}\n"
-        "  ctx.globalCompositeOperation='source-over';\n"
-        "  const showCards=(camZ>=0.32),showText=(camZ>=0.46);if(showText){ctx.textAlign='center';}\n"
-        "  for(let i=0;i<layoutNodes.length;++i){const n=layoutNodes[i];if(n.x<vx0||n.x>vx1||n.y<vy0||n.y>vy1)continue;const sm=(!q||n._nl.includes(q))&&kindMatch(n);const inUp=cachedUp&&cachedUp.has(n.id),inDn=cachedDn&&cachedDn.has(n.id);const inF=activeId===null||inUp||inDn;const isSel=(n.id===selectedId||n.id===hoverId);ctx.globalAlpha=sm?(inF?1:(1-0.8*focusAlpha)):0.12;\n"
-        "    if(!showCards){\n"
-        "      const rad=(isSel?7:(n.isTarget?6.5:Math.min(5.2,2.1+Math.sqrt(n._deg)*0.45)))/Math.max(0.2,Math.sqrt(camZ));\n"
-        "      ctx.fillStyle=isSel?pal.core:(n.isTarget?pal.up:((n.flags&4)?pal.dn:(inUp?pal.up:(inDn?pal.dn:(pal.add?pal.up2:t.ink)))));\n"
-        "      ctx.beginPath();ctx.arc(n.x,n.y,rad,0,6.283);ctx.fill();\n"
-        "    }else{\n"
-        "      const x0=n.x-92,y0=n.y-22;ctx.fillStyle=pal.node||t.surf;ctx.fillRect(x0,y0,184,44);\n"
-        "      ctx.strokeStyle=isSel?pal.core:(n.isTarget?pal.up:((n.flags&4)?pal.dn:(inUp?pal.up:(inDn?pal.dn:(pal.base||t.brd)))));ctx.lineWidth=isSel?2.4:(n.isTarget?2.0:1.1);ctx.strokeRect(x0,y0,184,44);\n"
-        "      if(n.isTarget||(n.flags&4)||isSel){ctx.fillStyle=isSel?pal.core:(n.isTarget?pal.up:pal.dn);ctx.fillRect(x0,y0,3.5,44);}\n"
-        "      if(showText){ctx.fillStyle=pal.add?'#eef2ff':t.ink;ctx.font='600 11px ui-monospace,monospace';ctx.fillText(n._lbl,n.x,n.y-2);ctx.fillStyle=pal.add?'#94a3b8':t.mut;ctx.font='10px sans-serif';ctx.fillText(n.kind,n.x,n.y+13);}\n"
-        "    }\n"
-        "  }\n"
-        "  ctx.globalAlpha=1;ctx.restore();\n"
-        "  if(ts){fpsFrames++;if(ts-lastFpsT>=500){fpsVal=Math.min(240,Math.round(fpsFrames*1000/(ts-lastFpsT)));fpsFrames=0;lastFpsT=ts;}}\n"
-        "  const hud=document.getElementById('dag-hud');if(hud)hud.textContent=fpsVal+' FPS  |  '+Math.round(camZ*100)+'%  |  '+layoutNodes.length+' nodes  |  '+edges.length+' edges';\n"
-        "}\n"
-        "</script>\n</body>\n</html>\n", fp);
+    fputs("let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;vizMounted=true;const tgt=(DAG_DATA.nodes.find(n=>n.isTarget)||DAG_DATA.nodes[0]||{});const spec=window.TarskiViz.classifyLean((tgt.name||'')+' '+(tgt.sig||''));window.TarskiViz.mount(document.getElementById('viz-mount'),spec);}\n", fp);
+    fputs("</script>\n<script>\n", fp);
+    (void)fwrite(TARSKI_DAG_GL_JS, 1u, TARSKI_DAG_GL_JS_LEN, fp);
+    fputs("\n</script>\n<script>\n", fp);
+    (void)fwrite(TARSKI_VIZ_JS, 1u, TARSKI_VIZ_JS_LEN, fp);
+    fputs("\n</script>\n</body>\n</html>\n", fp);
 
     bool ok = !ferror(fp);
     if (fclose(fp) != 0) ok = false;

@@ -31,7 +31,10 @@ all: release
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-debug: $(BUILD_DIR)
+$(BUILD_DIR)/web_assets.h: web/tarski-dag-gl.js web/tarski-viz.js scripts/gen_web_assets.py | $(BUILD_DIR)
+	python3 scripts/gen_web_assets.py
+
+debug: $(BUILD_DIR) $(BUILD_DIR)/web_assets.h
 	$(CC) $(CFLAGS_DEBUG) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_DEBUG) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_DEBUG) $(SIG_SRCS) tests/test_env_loader.c -o $(BUILD_DIR)/test_env_loader
@@ -64,7 +67,7 @@ debug: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_server
 	./$(BUILD_DIR)/test_batch
 
-asan: $(BUILD_DIR)
+asan: $(BUILD_DIR) $(BUILD_DIR)/web_assets.h
 	$(CC) $(CFLAGS_ASAN) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_ASAN) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_ASAN) $(SIG_SRCS) tests/test_env_loader.c -o $(BUILD_DIR)/test_env_loader
@@ -97,7 +100,7 @@ asan: $(BUILD_DIR)
 	./$(BUILD_DIR)/test_server
 	./$(BUILD_DIR)/test_batch
 
-release: $(BUILD_DIR)
+release: $(BUILD_DIR) $(BUILD_DIR)/web_assets.h
 	$(CC) $(CFLAGS_TEST_RELEASE) $(CORE_SRCS) tests/test_core.c -o $(BUILD_DIR)/test_core
 	$(CC) $(CFLAGS_TEST_RELEASE) $(NDJSON_SRCS) tests/test_ndjson.c -o $(BUILD_DIR)/test_ndjson
 	$(CC) $(CFLAGS_TEST_RELEASE) $(SIG_SRCS) tests/test_env_loader.c -o $(BUILD_DIR)/test_env_loader

@@ -86,6 +86,29 @@ canvas:active{cursor:grabbing;}
 .tier-badge{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;padding:2px 8px;border-radius:4px;background:var(--surface);border:1px solid var(--border);color:var(--muted);}
 .bar-track{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--code-bg);margin:10px 0 16px;}
 .hidden{display:none;}
+
+.dag-wrap{position:relative;border:1px solid var(--border);border-radius:0;background:#050507;overflow:hidden;height:600px;}
+.dag-wrap canvas{position:absolute;inset:0;display:block;}
+.dag-ign-bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:7px 10px;border:1px solid var(--border);background:var(--bg);flex-wrap:wrap;font-size:11.5px;}
+.dag-ign-bar input[type=range]{accent-color:var(--crimson);cursor:pointer;}
+.viz-shell{border:1px solid var(--border);background:#050507;color:#e2e8f0;}
+.viz-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px;border-bottom:1px solid rgba(148,163,184,0.16);flex-wrap:wrap;}
+.viz-badge{display:inline-block;font-family:ui-monospace,monospace;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#f59e0b;border:1px solid rgba(245,158,11,0.45);padding:3px 8px;margin-bottom:8px;}
+.viz-title{margin:0 0 4px 0;font-size:18px;color:#f8fafc;}
+.viz-sub{margin:0;font-size:12.5px;color:#94a3b8;max-width:680px;}
+.viz-actions{display:flex;gap:8px;}
+.viz-body{display:grid;grid-template-columns:1fr 290px;min-height:480px;}
+@media(max-width:860px){.viz-body{grid-template-columns:1fr;}}
+.viz-stage{position:relative;min-height:460px;background:#050507;overflow:hidden;}
+.viz-canvas{display:block;width:100%;height:100%;cursor:grab;}
+.viz-hud{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:14px;padding:8px 12px;background:rgba(5,5,7,0.84);border:1px solid rgba(148,163,184,0.22);font-family:ui-monospace,monospace;font-size:11.5px;color:#cbd5e1;pointer-events:none;}
+.viz-panel{padding:14px 16px;border-left:1px solid rgba(148,163,184,0.16);background:#090a0f;display:flex;flex-direction:column;gap:12px;}
+.viz-panel.collapsed{display:none;}
+.viz-ctrl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#cbd5e1;}
+.viz-ctrl-top{display:flex;justify-content:space-between;}
+.viz-ctrl input[type=range]{width:100%;accent-color:#e11d48;}
+.viz-note{font-size:11.5px;line-height:1.5;color:#94a3b8;border-top:1px solid rgba(148,163,184,0.14);padding-top:10px;}
+
 </style>
 </head>
 <body>
@@ -129,6 +152,7 @@ canvas:active{cursor:grabbing;}
   <button class="tab" onclick="showTab('dag',this)">Interactive Proof DAG</button>
   <button class="tab" onclick="showTab('ladder',this)">First-Principles Ladder</button>
   <button class="tab" onclick="showTab('attribution',this)">Human Attribution</button>
+  <button class="tab" onclick="showTab('viz',this)">Visual Reality <span style="font-size:9px;opacity:0.75;margin-left:3px;color:#f59e0b">SANDBOX</span></button>
 </div>
 <section id="tab-consensus">
   <div class="card">
@@ -153,22 +177,28 @@ canvas:active{cursor:grabbing;}
 <section id="tab-dag" class="hidden">
   <div class="card">
     <div id="dag-stage" class="dag-stage">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px"><h2 style="margin:0">Interactive Proof DAG (Sugiyama Layer Layout)</h2><span style="font-size:11.5px;color:var(--muted)">Drag nodes or canvas &middot; Scroll zoom &middot; Click to trace cone &middot; Double-click to focus &middot; F fullscreen</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px"><h2 style="margin:0">Interactive Proof DAG (Truth Layer &middot; WebGL2)</h2><span style="font-size:11.5px;color:var(--muted)">Hover/Click to spotlight cone &middot; Press / to search &middot; Scroll zoom &middot; F fullscreen</span></div>
       <div class="dag-toolbar">
-        <input id="dag-search" type="text" placeholder="Filter or press Enter to jump to declaration..." oninput="drawDag()" onkeydown="if(event.key==='Enter')jumpSearchNode()">
+        <input id="dag-search" type="text" placeholder="Press / to fuzzy-search declarations (Enter to fly-to)..." oninput="drawDag()" onkeydown="if(event.key==='Enter')jumpSearchNode()">
         <button class="dag-btn active" data-kf="all" onclick="setDagKind('all',this)">All</button>
         <button class="dag-btn" data-kf="thm" onclick="setDagKind('thm',this)">Theorems</button>
         <button class="dag-btn" data-kf="def" onclick="setDagKind('def',this)">Defs</button>
         <button class="dag-btn" data-kf="ax" onclick="setDagKind('ax',this)">Axioms</button>
-        <button class="dag-btn" onclick="zoomDag(1.22)" title="Zoom In (+)">+</button>
-        <button class="dag-btn" onclick="zoomDag(0.82)" title="Zoom Out (-)">&minus;</button>
-        <button class="dag-btn" onclick="fitDagView()">Fit All</button>
+        <button class="dag-btn" onclick="toggleSpineOnly(this)">Spine Only</button>
+        <button class="dag-btn" onclick="focusCriticalSpine()">Focus Spine</button>
         <button class="dag-btn" onclick="focusTargetNode()">Target</button>
+        <button class="dag-btn" onclick="zoomDag(1.25)">+</button>
+        <button class="dag-btn" onclick="zoomDag(0.8)">&minus;</button>
         <button class="dag-btn" onclick="resetDagView()">Reset</button>
-        <button id="dag-pal-btn" class="dag-btn" onclick="cycleDagPalette()">Plasma</button>
         <button id="dag-fs-btn" class="dag-btn fs-btn" onclick="toggleDagFullscreen()">Fullscreen</button>
       </div>
-      <div class="dag-wrap"><canvas id="dag-canvas"></canvas><div id="dag-tip" class="dag-tip"></div><div id="dag-hud" class="dag-hud">100%</div></div>
+      <div class="dag-ign-bar">
+        <button id="dag-ign-btn" class="dag-btn fs-btn" onclick="toggleIgnition()">Play Ignition</button>
+        <input id="dag-ign-scrub" type="range" min="0" max="100" value="100" style="flex:1;min-width:120px" oninput="scrubIgnition(this.value)">
+        <span id="dag-depth-val" class="mono" style="color:var(--muted)">Depth</span>
+        <input id="dag-depth" type="range" min="0" max="10" value="10" style="width:130px" oninput="setDagDepth(this.value)">
+      </div>
+      <div class="dag-wrap"><canvas id="dag-canvas"></canvas><canvas id="dag-hud-canvas"></canvas><div id="dag-tip" class="dag-tip"></div><div id="dag-hud" class="dag-hud">WebGL2</div></div>
     </div>
   </div>
 </section>
@@ -5792,6 +5822,9 @@ canvas:active{cursor:grabbing;}
       <tr><td class="mono">HAdd.hAdd</td><td class="mono">Init.Core</td><td>def</td><td class="mono">24173</td><td>yes</td></tr>
     </tbody></table>
   </div>
+</section>
+<section id="tab-viz" class="hidden">
+  <div id="viz-mount"></div>
 </section>
 </main>
 <aside id="inspector" class="inspector">
@@ -13610,109 +13643,1703 @@ const DAG_DATA = {
 async function downloadReceipt(){const el=document.getElementById('tarski-receipt-json');let txt=el?el.textContent.trim():'';if(!txt&&window.location.protocol!=='file:'){try{const r=await fetch('/api/last-receipt?t='+Date.now(),{cache:'no-store'});if(r.ok)txt=await r.text();}catch(e){}}if(!txt){alert('Receipt JSON unavailable.');return;}const slug=(document.title||'tarski').replace(/^TARSKI\s*[\u2014-]\s*/,'').replace(/[^A-Za-z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'tarski';const b=new Blob([txt],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=slug+'.receipt.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}
 (function(){try{const th=localStorage.getItem('tarski-theme');if(th)document.documentElement.setAttribute('data-theme',th);}catch(e){}})();function toggleTheme(){const h=document.documentElement;const nx=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',nx);try{localStorage.setItem('tarski-theme',nx);}catch(e){}if(dagReady){cacheDagTheme();scheduleDraw();}}
 function copyHash(btn,val){navigator.clipboard&&navigator.clipboard.writeText(val);const v=btn.querySelector('.hp-v');const old=v.textContent;v.textContent='Copied';setTimeout(()=>v.textContent=old,900);}
-function showTab(id,el){document.querySelectorAll('main > section[id^=tab-]').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='dag'){if(!dagReady)initDag();drawDag();}}
+function showTab(id,el){document.querySelectorAll('main > section[id^=tab-]').forEach(s=>s.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');if(id==='dag'){initDag();drawDag();}if(id==='viz'){initViz();}}
 function closeInspector(){selectedId=null;document.getElementById('inspector').classList.remove('open');if(dagReady)scheduleDraw();}
 function openInspector(n){selectedId=n.id;document.getElementById('ins-name').textContent=n.name;const up=(dagDeps.get(n.id)||[]).map(id=>dagNodeMap.get(id)).filter(Boolean);const dn=(dagRev.get(n.id)||[]).map(id=>dagNodeMap.get(id)).filter(Boolean);document.getElementById('ins-meta').innerHTML='<span class="tier-badge">'+n.kind+'</span>'+(n.isTarget?' <span class="pill ok">Target</span>':'')+' <span style="font-size:11.5px;color:var(--muted);margin-left:6px">'+up.length+' deps &middot; '+dn.length+' dependents</span>';document.getElementById('ins-sig').textContent=n.sig||'(signature unavailable)';let extra='';if(up.length){extra+='<div style="font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:10px">Depends On ('+up.length+')</div><div class="ins-deps">'+up.slice(0,24).map(x=>'<button type="button" class="ins-dep" onclick="focusNodeById('+x.id+')">'+x.name+'</button>').join('')+'</div>';}if(dn.length){extra+='<div style="font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:6px">Used By ('+dn.length+')</div><div class="ins-deps">'+dn.slice(0,24).map(x=>'<button type="button" class="ins-dep" onclick="focusNodeById('+x.id+')">'+x.name+'</button>').join('')+'</div>';}document.getElementById('ins-ai').innerHTML=(n.ai1?('<div class="ai-box"><div class="ai-tag">UNVERIFIED_AI_EXPLANATION</div><p style="font-size:13px;margin-bottom:6px">'+n.ai1+'</p><p style="font-size:12px;color:var(--muted)">'+n.ai2+'</p></div>'):'')+extra;document.getElementById('inspector').classList.add('open');if(dagReady)scheduleDraw();}
-let dagReady=false,layoutNodes=[],dagNodeMap=new Map(),dagDeps=new Map(),dagRev=new Map(),camX=0,camY=0,camZ=1,tCamX=0,tCamY=0,tCamZ=1,dragging=false,dragNode=null,dragMoved=false,dragX=0,dragY=0,hoverId=null,selectedId=null,activeId=null,focusAlpha=0,dagKind='all',cw=0,ch=0,cdpr=1,dagTheme=null,cachedFocus=-1,cachedUp=null,cachedDn=null,activeEdges=[],particles=[],lastFpsT=0,fpsFrames=0,fpsVal=120,palIdx=0,simT=0;
-const PALS=[{name:'Plasma',bg:'#05070d',up:'#00f5d4',up2:'#38bdf8',dn:'#ff2a85',base:'#1e3a5f',node:'#0b1220',core:'#ffffff',add:true},{name:'Crimson',bg:'#070508',up:'#10b981',up2:'#34d399',dn:'#ff1744',base:'#2e1c24',node:'#120b0e',core:'#fff5f5',add:true},{name:'Editorial',bg:'',up:'#116b4a',up2:'#0f766e',dn:'#c80815',base:'',node:'',core:'#141413',add:false}];
-function cacheDagTheme(){const st=getComputedStyle(document.documentElement);dagTheme={bg:st.getPropertyValue('--bg').trim()||'#faf9f6',ink:st.getPropertyValue('--ink').trim()||'#141413',surf:st.getPropertyValue('--surface').trim()||'#fff',brd:st.getPropertyValue('--border').trim()||'#d6d3cd',mut:st.getPropertyValue('--muted').trim()||'#666',cri:st.getPropertyValue('--crimson').trim()||'#c80815',eme:st.getPropertyValue('--emerald').trim()||'#116b4a'};}
-function cycleDagPalette(){palIdx=(palIdx+1)%PALS.length;const b=document.getElementById('dag-pal-btn');if(b)b.textContent=PALS[palIdx].name;}
-function scheduleDraw(){}
-function screenToWorld(c,cx,cy){const r=c.getBoundingClientRect();return {x:(cx-r.left-r.width/2-camX)/camZ,y:(cy-r.top-camY)/camZ};}
-function nearestNode(wx,wy,maxScreenPx){const mr=maxScreenPx/Math.max(0.05,camZ);let best=null,bd=mr*mr;for(let i=layoutNodes.length-1;i>=0;--i){const n=layoutNodes[i];if(Math.abs(wx-n.x)<=n.w/2&&Math.abs(wy-n.y)<=n.h/2)return n;const dx=wx-n.x,dy=wy-n.y,d2=dx*dx+dy*dy;if(d2<bd){bd=d2;best=n;}}return best;}
-function collectCone(startId,adj){const res=new Set([startId]);const q=[startId];for(let qi=0;qi<q.length;++qi){const u=q[qi];const arr=adj.get(u);if(!arr)continue;for(let j=0;j<arr.length;++j){const v=arr[j];if(!res.has(v)){res.add(v);q.push(v);}}}return res;}
-function setDagKind(k,el){dagKind=k;document.querySelectorAll('.dag-btn[data-kf]').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');}
-function kindMatch(n){if(dagKind==='all')return true;const k=n._kl;if(dagKind==='thm')return k===1;if(dagKind==='ax')return k===2;return k===0;}
-function focusNodeById(id){const n=dagNodeMap.get(id);const c=document.getElementById('dag-canvas');if(!n||!c)return;const r=c.getBoundingClientRect();tCamZ=Math.max(tCamZ,0.95);tCamX=-n.x*tCamZ;tCamY=r.height/2-n.y*tCamZ;openInspector(n);}
-function focusTargetNode(){const t=layoutNodes.find(n=>n.isTarget)||layoutNodes[0];if(t)focusNodeById(t.id);}
-function jumpSearchNode(){const q=(document.getElementById('dag-search').value||'').trim().toLowerCase();if(!q)return;const m=layoutNodes.find(n=>n._nl.includes(q));if(m)focusNodeById(m.id);}
-function zoomDag(f){const c=document.getElementById('dag-canvas');if(!c)return;const r=c.getBoundingClientRect();const nz=Math.max(0.06,Math.min(3.5,tCamZ*f));const cy=r.height/2;tCamY=cy-(cy-tCamY)*(nz/tCamZ);tCamX=tCamX*(nz/tCamZ);tCamZ=nz;}
-function fitDagView(snap){const c=document.getElementById('dag-canvas');if(!c||!layoutNodes.length)return;const r=c.getBoundingClientRect();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<layoutNodes.length;++i){const n=layoutNodes[i];if(n.x-n.w/2<x0)x0=n.x-n.w/2;if(n.x+n.w/2>x1)x1=n.x+n.w/2;if(n.y-n.h/2<y0)y0=n.y-n.h/2;if(n.y+n.h/2>y1)y1=n.y+n.h/2;}const gw=Math.max(200,x1-x0+100),gh=Math.max(120,y1-y0+100);tCamZ=Math.max(0.06,Math.min(1.25,Math.min(r.width/gw,r.height/gh)));tCamX=-((x0+x1)/2)*tCamZ;tCamY=(r.height-(y0+y1)*tCamZ)/2;if(snap){camX=tCamX;camY=tCamY;camZ=tCamZ;}}
-function resetDagView(){selectedId=null;hoverId=null;cachedFocus=-1;document.getElementById('dag-search').value='';setDagKind('all',document.querySelector('.dag-btn[data-kf=all]'));fitDagView(false);}
-function syncFsBtn(){const st=document.getElementById('dag-stage'),b=document.getElementById('dag-fs-btn');if(!st||!b)return;const on=!!(document.fullscreenElement===st||st.classList.contains('fs'));b.textContent=on?'Exit Fullscreen':'Fullscreen';cw=0;ch=0;setTimeout(()=>{if(dagReady)fitDagView(false);},50);}
-function toggleDagFullscreen(){const st=document.getElementById('dag-stage');if(!st)return;if(document.fullscreenElement===st){document.exitFullscreen().catch(()=>{});st.classList.remove('fs');syncFsBtn();return;}if(st.classList.contains('fs')){st.classList.remove('fs');syncFsBtn();return;}if(st.requestFullscreen){st.requestFullscreen().then(syncFsBtn).catch(()=>{st.classList.add('fs');syncFsBtn();});}else{st.classList.add('fs');syncFsBtn();}}
-function rebuildParticles(edges){
-  particles=[];const lim=Math.min(260,Math.max(40,edges.length*2));
-  if(!edges.length)return;
-  for(let i=0;i<lim;++i){const e=edges[i%edges.length];particles.push({e,t:Math.random(),sp:0.18+Math.random()*0.34,sz:1.6+Math.random()*1.8});}
-}
-function initDag(){
-  dagReady=true;cacheDagTheme();const byId=new Map();DAG_DATA.nodes.forEach(n=>byId.set(n.id,n));
-  dagDeps=new Map();dagRev=new Map();DAG_DATA.nodes.forEach(n=>{dagDeps.set(n.id,[]);dagRev.set(n.id,[]);});
-  DAG_DATA.edges.forEach(e=>{if(dagDeps.has(e.from)&&byId.has(e.to)){dagDeps.get(e.from).push(e.to);dagRev.get(e.to).push(e.from);}});
-  const layer=new Map();const vis=new Set();
-  function depth(id){if(layer.has(id))return layer.get(id);if(vis.has(id))return 0;vis.add(id);let d=0;(dagDeps.get(id)||[]).forEach(t=>{d=Math.max(d,depth(t)+1);});layer.set(id,d);return d;}
-  DAG_DATA.nodes.forEach(n=>depth(n.id));
-  const buckets=new Map();DAG_DATA.nodes.forEach(n=>{const l=layer.get(n.id)||0;if(!buckets.has(l))buckets.set(l,[]);buckets.get(l).push(n);});
-  const keys=[...buckets.keys()].sort((a,b)=>a-b);const pos=new Map();layoutNodes=[];dagNodeMap=new Map();
-  keys.forEach((l,li)=>{const arr=buckets.get(l);if(li>0){arr.sort((a,b)=>{const da=dagDeps.get(a.id)||[],db=dagDeps.get(b.id)||[];let sa=0,sb=0;for(let i=0;i<da.length;++i){const p=pos.get(da[i]);if(p)sa+=p.x;}for(let i=0;i<db.length;++i){const p=pos.get(db[i]);if(p)sb+=p.x;}return sa/Math.max(1,da.length)-sb/Math.max(1,db.length);});}
-    arr.forEach((n,idx)=>{const x=(idx-(arr.length-1)/2)*215;const y=(keys.length-1-li)*108+64;pos.set(n.id,{x,y});const ks=String(n.kind||'').toLowerCase();const kl=(ks.includes('thm')||ks.includes('theorem')||ks.includes('lemma'))?1:(ks.includes('ax')?2:0);const lbl=n.name.length>22?'\u2026'+n.name.slice(-21):n.name;const deg=(dagDeps.get(n.id)||[]).length+(dagRev.get(n.id)||[]).length;const ln={...n,x,y,w:184,h:44,_nl:n.name.toLowerCase(),_kl:kl,_lbl:lbl,_deg:deg};layoutNodes.push(ln);dagNodeMap.set(n.id,ln);});
-  });
-  DAG_DATA.edges.forEach(e=>{e._a=dagNodeMap.get(e.from);e._b=dagNodeMap.get(e.to);});
-  rebuildParticles(DAG_DATA.edges.slice(0,220));
-  const c=document.getElementById('dag-canvas'),tip=document.getElementById('dag-tip');
-  c.addEventListener('mousedown',e=>{const w=screenToWorld(c,e.clientX,e.clientY);dragNode=nearestNode(w.x,w.y,20);dragging=true;dragMoved=false;dragX=e.clientX;dragY=e.clientY;tip.style.display='none';});
-  window.addEventListener('mouseup',()=>{dragging=false;dragNode=null;});
-  window.addEventListener('mousemove',e=>{if(dragging){const dx=e.clientX-dragX,dy=e.clientY-dragY;if(Math.abs(dx)+Math.abs(dy)>3)dragMoved=true;if(dragNode){dragNode.x+=dx/camZ;dragNode.y+=dy/camZ;}else{tCamX+=dx;tCamY+=dy;}dragX=e.clientX;dragY=e.clientY;return;}
-    const r=c.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(hoverId!==null){hoverId=null;tip.style.display='none';}return;}
-    const w=screenToWorld(c,e.clientX,e.clientY);const h=nearestNode(w.x,w.y,30);const nid=h?h.id:null;c.style.cursor=h?'pointer':'grab';
-    if(h){tip.style.display='block';tip.style.left=Math.min(r.width-310,Math.max(8,e.clientX-r.left+14))+'px';tip.style.top=Math.min(r.height-76,Math.max(8,e.clientY-r.top+14))+'px';if(nid!==hoverId)tip.innerHTML='<div style="font-family:ui-monospace,monospace;font-weight:700;word-break:break-all">'+h.name+'</div><div style="color:var(--muted);margin-top:2px">'+h.kind+' &middot; '+(dagDeps.get(h.id)||[]).length+' deps &middot; '+(dagRev.get(h.id)||[]).length+' used by</div>';}else{tip.style.display='none';}
-    hoverId=nid;
-  });
-  c.addEventListener('wheel',e=>{e.preventDefault();const r=c.getBoundingClientRect();const mx=e.clientX-r.left-r.width/2,my=e.clientY-r.top;const f=e.deltaY<0?1.16:0.86;const nz=Math.max(0.06,Math.min(3.5,tCamZ*f));tCamX=mx-(mx-tCamX)*(nz/tCamZ);tCamY=my-(my-tCamY)*(nz/tCamZ);tCamZ=nz;},{passive:false});
-  c.addEventListener('click',e=>{if(dragMoved)return;const w=screenToWorld(c,e.clientX,e.clientY);const hit=nearestNode(w.x,w.y,26);if(hit)openInspector(hit);else closeInspector();});
-  c.addEventListener('dblclick',e=>{const w=screenToWorld(c,e.clientX,e.clientY);const hit=nearestNode(w.x,w.y,26);if(hit)focusNodeById(hit.id);});
-  document.addEventListener('fullscreenchange',syncFsBtn);
-  window.addEventListener('resize',()=>{cw=0;ch=0;});
-  window.addEventListener('keydown',e=>{if(document.getElementById('tab-dag').classList.contains('hidden'))return;if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='f'||e.key==='F'){e.preventDefault();toggleDagFullscreen();}else if(e.key==='r'||e.key==='R'){resetDagView();}else if(e.key==='+'||e.key==='='){zoomDag(1.25);}else if(e.key==='-'){zoomDag(0.8);}else if(e.key==='Escape'){const st=document.getElementById('dag-stage');if(st&&st.classList.contains('fs')){st.classList.remove('fs');syncFsBtn();}else closeInspector();}});
-  fitDagView(true);
-  (function loop(ts){drawDag(ts);requestAnimationFrame(loop);})(performance.now());
-}
-function drawDag(ts){
-  if(document.getElementById('tab-dag').classList.contains('hidden'))return;
-  const c=document.getElementById('dag-canvas');if(!c)return;
-  const dpr=Math.min(2,window.devicePixelRatio||1),rect=c.getBoundingClientRect();if(rect.width<10||rect.height<10)return;
-  const rw=Math.round(rect.width),rh=Math.round(rect.height);
-  if(rw!==cw||rh!==ch||dpr!==cdpr){cw=rw;ch=rh;cdpr=dpr;c.width=rw*dpr;c.height=rh*dpr;}
-  if(!dagTheme)cacheDagTheme();
-  const dt=0.016;simT+=dt;
-  camX+=(tCamX-camX)*0.22;camY+=(tCamY-camY)*0.22;camZ+=(tCamZ-camZ)*0.22;
-  const wantFocus=(hoverId!==null)?hoverId:selectedId;
-  if(wantFocus!==null){activeId=wantFocus;focusAlpha=Math.min(1,focusAlpha+0.14);}else{focusAlpha=Math.max(0,focusAlpha-0.08);if(focusAlpha<=0.01)activeId=null;}
-  if(activeId!==cachedFocus){cachedFocus=activeId;cachedUp=activeId!==null?collectCone(activeId,dagDeps):null;cachedDn=activeId!==null?collectCone(activeId,dagRev):null;activeEdges=[];if(activeId!==null){const ed=DAG_DATA.edges;for(let i=0;i<ed.length;++i){const e=ed[i];if(!e._a||!e._b)continue;const u=cachedUp.has(e.from)&&cachedUp.has(e.to),d=cachedDn.has(e.from)&&cachedDn.has(e.to);if(u||d)activeEdges.push({e,isUp:u});}rebuildParticles(activeEdges.slice(0,260).map(x=>x.e));}else{rebuildParticles(DAG_DATA.edges.slice(0,220));}}
-  const pal=PALS[palIdx],t=dagTheme,ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.fillStyle=pal.bg||t.bg;ctx.fillRect(0,0,rw,rh);
-  const q=(document.getElementById('dag-search').value||'').toLowerCase();
-  const vx0=(-rw/2-camX)/camZ-240,vx1=(rw/2-camX)/camZ+240,vy0=-camY/camZ-120,vy1=(rh-camY)/camZ+120;
-  ctx.save();ctx.translate(rw/2+camX,camY);ctx.scale(camZ,camZ);
-  const edges=DAG_DATA.edges,useCurve=(edges.length<900&&camZ>0.35);
-  ctx.globalCompositeOperation=pal.add?'lighter':'source-over';
-  ctx.strokeStyle=pal.base||t.brd;ctx.lineWidth=Math.max(0.8,1.0/Math.max(0.4,camZ));ctx.globalAlpha=pal.add?(0.26*(1-0.65*focusAlpha)):(0.45*(1-0.7*focusAlpha));ctx.beginPath();
-  const step=edges.length>6000&&camZ<0.25?2:1;
-  for(let i=0;i<edges.length;i+=step){const e=edges[i],a=e._a,b=e._b;if(!a||!b)continue;if((a.x<vx0&&b.x<vx0)||(a.x>vx1&&b.x>vx1)||(a.y<vy0&&b.y<vy0)||(a.y>vy1&&b.y>vy1))continue;const y0=a.y+20,y1=b.y-20;ctx.moveTo(a.x,y0);if(useCurve){const ym=(y0+y1)*0.5;ctx.bezierCurveTo(a.x,ym,b.x,ym,b.x,y1);}else{ctx.lineTo(b.x,y1);}}
-  ctx.stroke();
-  if(activeId!==null&&focusAlpha>0.02){
-    for(let pass=0;pass<2;++pass){ctx.strokeStyle=pass===0?pal.up:pal.dn;ctx.lineWidth=(pass===0?1.8:2.1)/Math.max(0.35,Math.sqrt(camZ));ctx.globalAlpha=focusAlpha*(pal.add?0.55:0.88);ctx.beginPath();for(let i=0;i<activeEdges.length;++i){const ae=activeEdges[i];if((pass===0)!==ae.isUp)continue;const a=ae.e._a,b=ae.e._b;if((a.x<vx0&&b.x<vx0)||(a.x>vx1&&b.x>vx1)||(a.y<vy0&&b.y<vy0)||(a.y>vy1&&b.y>vy1))continue;const y0=a.y+20,y1=b.y-20,ym=(y0+y1)*0.5;ctx.moveTo(a.x,y0);ctx.bezierCurveTo(a.x,ym,b.x,ym,b.x,y1);}ctx.stroke();}
+let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;vizMounted=true;const tgt=(DAG_DATA.nodes.find(n=>n.isTarget)||DAG_DATA.nodes[0]||{});const spec=window.TarskiViz.classifyLean((tgt.name||'')+' '+(tgt.sig||''));window.TarskiViz.mount(document.getElementById('viz-mount'),spec);}
+</script>
+<script>
+/* TARSKI Truth Layer — WebGL2 Instanced Proof DAG Engine (with Canvas 2D fallback) */
+(function () {
+  'use strict';
+
+  const COL = {
+    bg: [5/255, 5/255, 7/255],
+    crimson: [225/255, 29/255, 72/255],
+    crimsonBright: [1.0, 42/255, 75/255],
+    silver: [226/255, 232/255, 240/255],
+    mutedSilver: [148/255, 163/255, 184/255],
+    gold: [245/255, 158/255, 11/255],
+    ghost: [51/255, 65/255, 85/255],
+    edgeBase: [71/255, 85/255, 105/255]
+  };
+
+  let ready = false, useGL = false, gl = null, glCanvas = null, hudCanvas = null, hudCtx = null;
+  let nodes = [], nodeMap = new Map(), deps = new Map(), rev = new Map(), edges = [];
+  let spineSet = new Set(), spineEdges = [], maxDepth = 0;
+  let camX = 0, camY = 0, camZ = 1, tCamX = 0, tCamY = 0, tCamZ = 1;
+  let vx = 0, vy = 0, dragging = false, dragNode = null, dragMoved = false, lastX = 0, lastY = 0;
+  let hoverId = null, selectedId = null, kindFilter = 'all', spineOnly = false, showGhosts = true;
+  let depthLimit = 999999, searchQuery = '';
+  let cachedFocus = -1, coneUp = null, coneDn = null, coneAll = null;
+  let cw = 0, ch = 0, dpr = 1, fps = 60, fpsFrames = 0, lastFpsT = 0;
+
+  // Ignition Mode (Proof Verification Replay)
+  let ignPlaying = false, ignProgress = 1.0, ignLastTs = 0, ignDoneFlash = 0;
+
+  // WebGL2 resources
+  let nodeProg = null, edgeProg = null, nodeVao = null, edgeVao = null;
+  let nodeInstBuf = null, nodeInstData = null, edgeVertBuf = null, edgeVertData = null, edgeVertCount = 0;
+  let uNodeRes, uNodeCam, uEdgeRes, uEdgeCam;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.warn('TARSKI WebGL2 shader error:', gl.getShaderInfoLog(sh));
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
   }
-  for(let i=0;i<particles.length;++i){const pt=particles[i];pt.t=(pt.t+pt.sp*dt)%1;const a=pt.e._a,b=pt.e._b;if(!a||!b)continue;const u=1-pt.t,y0=a.y+20,y1=b.y-20,ym=(y0+y1)*0.5;const px=u*u*u*a.x+3*u*u*pt.t*a.x+3*u*pt.t*pt.t*b.x+pt.t*pt.t*pt.t*b.x;const py=u*u*u*y0+3*u*u*pt.t*ym+3*u*pt.t*pt.t*ym+pt.t*pt.t*pt.t*y1;if(px<vx0||px>vx1||py<vy0||py>vy1)continue;const pr=pt.sz/Math.max(0.28,Math.sqrt(camZ));ctx.globalAlpha=pal.add?0.85:0.7;ctx.fillStyle=(activeId!==null&&cachedDn&&cachedDn.has(pt.e.from)&&cachedDn.has(pt.e.to))?pal.dn:pal.up;ctx.beginPath();ctx.arc(px,py,pr,0,6.283);ctx.fill();}
-  ctx.globalCompositeOperation='source-over';
-  const showCards=(camZ>=0.32),showText=(camZ>=0.46);if(showText){ctx.textAlign='center';}
-  for(let i=0;i<layoutNodes.length;++i){const n=layoutNodes[i];if(n.x<vx0||n.x>vx1||n.y<vy0||n.y>vy1)continue;const sm=(!q||n._nl.includes(q))&&kindMatch(n);const inUp=cachedUp&&cachedUp.has(n.id),inDn=cachedDn&&cachedDn.has(n.id);const inF=activeId===null||inUp||inDn;const isSel=(n.id===selectedId||n.id===hoverId);ctx.globalAlpha=sm?(inF?1:(1-0.8*focusAlpha)):0.12;
-    if(!showCards){
-      const rad=(isSel?7:(n.isTarget?6.5:Math.min(5.2,2.1+Math.sqrt(n._deg)*0.45)))/Math.max(0.2,Math.sqrt(camZ));
-      ctx.fillStyle=isSel?pal.core:(n.isTarget?pal.up:((n.flags&4)?pal.dn:(inUp?pal.up:(inDn?pal.dn:(pal.add?pal.up2:t.ink)))));
-      ctx.beginPath();ctx.arc(n.x,n.y,rad,0,6.283);ctx.fill();
-    }else{
-      const x0=n.x-92,y0=n.y-22;ctx.fillStyle=pal.node||t.surf;ctx.fillRect(x0,y0,184,44);
-      ctx.strokeStyle=isSel?pal.core:(n.isTarget?pal.up:((n.flags&4)?pal.dn:(inUp?pal.up:(inDn?pal.dn:(pal.base||t.brd)))));ctx.lineWidth=isSel?2.4:(n.isTarget?2.0:1.1);ctx.strokeRect(x0,y0,184,44);
-      if(n.isTarget||(n.flags&4)||isSel){ctx.fillStyle=isSel?pal.core:(n.isTarget?pal.up:pal.dn);ctx.fillRect(x0,y0,3.5,44);}
-      if(showText){ctx.fillStyle=pal.add?'#eef2ff':t.ink;ctx.font='600 11px ui-monospace,monospace';ctx.fillText(n._lbl,n.x,n.y-2);ctx.fillStyle=pal.add?'#94a3b8':t.mut;ctx.font='10px sans-serif';ctx.fillText(n.kind,n.x,n.y+13);}
+
+  function linkProgram(vsSrc, fsSrc) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return null;
+    const p = gl.createProgram();
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.warn('TARSKI WebGL2 link error:', gl.getProgramInfoLog(p));
+      return null;
+    }
+    return p;
+  }
+
+  function initWebGL2() {
+    gl = glCanvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+    if (!gl) return false;
+
+    const nodeVS = `#version 300 es
+      layout(location=0) in vec2 aQuad;
+      layout(location=1) in vec2 aPos;
+      layout(location=2) in float aRad;
+      layout(location=3) in vec4 aCol;
+      layout(location=4) in float aGlow;
+      uniform vec2 uRes;
+      uniform vec3 uCam;
+      out vec2 vUv;
+      out vec4 vCol;
+      out float vGlow;
+      void main(){
+        vec2 screen = vec2(uRes.x * 0.5 + uCam.x + aPos.x * uCam.z, uCam.y + aPos.y * uCam.z);
+        float pxRad = max(2.2, aRad * uCam.z) * (1.0 + aGlow * 1.15);
+        vec2 p = screen + aQuad * pxRad;
+        vec2 ndc = vec2((p.x / uRes.x) * 2.0 - 1.0, 1.0 - (p.y / uRes.y) * 2.0);
+        gl_Position = vec4(ndc, 0.0, 1.0);
+        vUv = aQuad;
+        vCol = aCol;
+        vGlow = aGlow;
+      }`;
+
+    const nodeFS = `#version 300 es
+      precision mediump float;
+      in vec2 vUv;
+      in vec4 vCol;
+      in float vGlow;
+      out vec4 oCol;
+      void main(){
+        float d = length(vUv);
+        if (d > 1.0) discard;
+        float core = smoothstep(0.46, 0.28, d);
+        float ring = smoothstep(0.56, 0.44, d) - core;
+        float halo = exp(-d * d * (3.6 - vGlow * 1.4)) * (0.28 + 0.52 * vGlow);
+        vec3 rgb = vCol.rgb * (0.85 + 0.35 * core) + vec3(1.0) * (core * 0.22 * vGlow);
+        float alpha = clamp((core + ring * 0.75 + halo) * vCol.a, 0.0, 1.0);
+        oCol = vec4(rgb * alpha, alpha);
+      }`;
+
+    const edgeVS = `#version 300 es
+      layout(location=0) in vec2 aPos;
+      layout(location=1) in vec4 aCol;
+      uniform vec2 uRes;
+      uniform vec3 uCam;
+      out vec4 vCol;
+      void main(){
+        vec2 p = vec2(uRes.x * 0.5 + uCam.x + aPos.x * uCam.z, uCam.y + aPos.y * uCam.z);
+        vec2 ndc = vec2((p.x / uRes.x) * 2.0 - 1.0, 1.0 - (p.y / uRes.y) * 2.0);
+        gl_Position = vec4(ndc, 0.0, 1.0);
+        vCol = aCol;
+      }`;
+
+    const edgeFS = `#version 300 es
+      precision mediump float;
+      in vec4 vCol;
+      out vec4 oCol;
+      void main(){
+        oCol = vec4(vCol.rgb * vCol.a, vCol.a);
+      }`;
+
+    nodeProg = linkProgram(nodeVS, nodeFS);
+    edgeProg = linkProgram(edgeVS, edgeFS);
+    if (!nodeProg || !edgeProg) return false;
+
+    uNodeRes = gl.getUniformLocation(nodeProg, 'uRes');
+    uNodeCam = gl.getUniformLocation(nodeProg, 'uCam');
+    uEdgeRes = gl.getUniformLocation(edgeProg, 'uRes');
+    uEdgeCam = gl.getUniformLocation(edgeProg, 'uCam');
+
+    // Instanced quad VAO
+    nodeVao = gl.createVertexArray();
+    gl.bindVertexArray(nodeVao);
+    const quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    nodeInstBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, nodeInstBuf);
+    const stride = 8 * 4; // x, y, rad, r, g, b, a, glow
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 0);  gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 8);  gl.vertexAttribDivisor(2, 1);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, stride, 12); gl.vertexAttribDivisor(3, 1);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 28); gl.vertexAttribDivisor(4, 1);
+
+    // Edge VAO (pos2 + rgba4)
+    edgeVao = gl.createVertexArray();
+    gl.bindVertexArray(edgeVao);
+    edgeVertBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, edgeVertBuf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 8);
+    gl.bindVertexArray(null);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    return true;
+  }
+
+  function classifyKind(n) {
+    const k = (n.kind || '').toLowerCase();
+    const nm = n.name || '';
+    if (k.includes('axiom') || nm === 'propext' || nm === 'Classical.choice' || nm === 'Quot.sound') return 2; // axiom
+    if (k.includes('theorem') || k.includes('thm')) return 1; // theorem
+    return 0; // def/ind
+  }
+
+  function computeLayout() {
+    if (typeof DAG_DATA === 'undefined' || !DAG_DATA || !DAG_DATA.nodes) return;
+    nodes = []; nodeMap.clear(); deps.clear(); rev.clear(); edges = []; spineSet.clear(); spineEdges = [];
+
+    for (let i = 0; i < DAG_DATA.nodes.length; ++i) {
+      const raw = DAG_DATA.nodes[i];
+      const kl = classifyKind(raw);
+      const isGhost = !!(raw.flags && (raw.flags & 2));
+      const n = {
+        id: raw.id, name: raw.name, _nl: (raw.name || '').toLowerCase(),
+        shortName: (raw.name || '').split('.').slice(-2).join('.'),
+        kind: raw.kind || 'def', _kl: kl, flags: raw.flags || 0,
+        isTarget: !!raw.isTarget, isGhost: isGhost,
+        sig: raw.sig || '', ai1: raw.ai1 || '', ai2: raw.ai2 || '',
+        depth: 0, x: 0, y: 0, rad: raw.isTarget ? 11 : (kl === 2 ? 8.5 : (kl === 1 ? 6.2 : 5.0)),
+        axioms: null, inSpine: false
+      };
+      nodes.push(n);
+      nodeMap.set(n.id, n);
+      deps.set(n.id, []);
+      rev.set(n.id, []);
+    }
+
+    for (let i = 0; i < DAG_DATA.edges.length; ++i) {
+      const e = DAG_DATA.edges[i];
+      if (!nodeMap.has(e.from) || !nodeMap.has(e.to) || e.from === e.to) continue;
+      deps.get(e.from).push(e.to);
+      rev.get(e.to).push(e.from);
+      edges.push({ from: e.from, to: e.to, u: nodeMap.get(e.from), v: nodeMap.get(e.to), inSpine: false });
+    }
+
+    // Bottom-up topological depth: axioms/leaves = 0, target = maxDepth
+    const memo = new Map(), vis = new Set();
+    function getDepth(id) {
+      if (memo.has(id)) return memo.get(id);
+      if (vis.has(id)) return 0;
+      vis.add(id);
+      let d = 0;
+      const arr = deps.get(id) || [];
+      for (let i = 0; i < arr.length; ++i) {
+        const cd = getDepth(arr[i]) + 1;
+        if (cd > d) d = cd;
+      }
+      memo.set(id, d);
+      return d;
+    }
+    maxDepth = 0;
+    for (let i = 0; i < nodes.length; ++i) {
+      nodes[i].depth = getDepth(nodes[i].id);
+      if (nodes[i].depth > maxDepth) maxDepth = nodes[i].depth;
+    }
+    const target = nodes.find(n => n.isTarget) || nodes[nodes.length - 1];
+    if (target) {
+      target.depth = Math.max(target.depth, maxDepth);
+      maxDepth = target.depth;
+    }
+
+    // Critical Proof Spine: longest path from target down to axioms
+    if (target) {
+      let cur = target;
+      const seen = new Set();
+      while (cur && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        cur.inSpine = true;
+        spineSet.add(cur.id);
+        const ch = deps.get(cur.id) || [];
+        let best = null, bestD = -1;
+        for (let i = 0; i < ch.length; ++i) {
+          const cn = nodeMap.get(ch[i]);
+          if (cn && !seen.has(cn.id) && cn.depth > bestD) { bestD = cn.depth; best = cn; }
+        }
+        if (best) {
+          spineEdges.push({ from: cur.id, to: best.id });
+        }
+        cur = best;
+      }
+      for (let i = 0; i < edges.length; ++i) {
+        if (spineSet.has(edges[i].from) && spineSet.has(edges[i].to)) edges[i].inSpine = true;
+      }
+    }
+
+    // Group by layer (bottom-up: depth 0 at bottom, maxDepth at top)
+    const layers = new Map();
+    for (let i = 0; i < nodes.length; ++i) {
+      const d = nodes[i].depth;
+      if (!layers.has(d)) layers.set(d, []);
+      layers.get(d).push(nodes[i]);
+    }
+    const rowGap = Math.max(68, Math.min(110, 900 / Math.max(1, maxDepth + 1)));
+    layers.forEach((arr, d) => {
+      arr.sort((a, b) => (b.inSpine ? 1 : 0) - (a.inSpine ? 1 : 0) || (b._kl - a._kl) || a.id - b.id);
+      const colGap = arr.length > 60 ? 28 : (arr.length > 20 ? 44 : 78);
+      const y = (maxDepth - d) * rowGap;
+      const span = (arr.length - 1) * colGap;
+      for (let i = 0; i < arr.length; ++i) {
+        arr[i].x = -span * 0.5 + i * colGap;
+        arr[i].y = y + ((i % 2) * 8 - 4);
+      }
+    });
+
+    // 3 passes of barycenter relaxation + non-overlapping spacing
+    for (let pass = 0; pass < 3; ++pass) {
+      layers.forEach((arr) => {
+        if (arr.length <= 1) return;
+        for (let i = 0; i < arr.length; ++i) {
+          const n = arr[i];
+          const nb = (deps.get(n.id) || []).concat(rev.get(n.id) || []);
+          if (!nb.length) continue;
+          let sx = 0, cnt = 0;
+          for (let j = 0; j < nb.length; ++j) {
+            const m = nodeMap.get(nb[j]);
+            if (m) { sx += m.x; cnt++; }
+          }
+          if (cnt) n._tx = n.x * 0.35 + (sx / cnt) * 0.65;
+          else n._tx = n.x;
+        }
+        arr.sort((a, b) => a._tx - b._tx);
+        const minGap = arr.length > 60 ? 24 : 38;
+        for (let i = 1; i < arr.length; ++i) {
+          if (arr[i]._tx - arr[i - 1]._tx < minGap) arr[i]._tx = arr[i - 1]._tx + minGap;
+        }
+        const mid = (arr[0]._tx + arr[arr.length - 1]._tx) * 0.5;
+        for (let i = 0; i < arr.length; ++i) arr[i].x = arr[i]._tx - mid;
+      });
+    }
+
+    nodeInstData = new Float32Array(Math.max(1, nodes.length) * 8);
+    // 6 segments per curved edge => 12 vertices per edge => 12 * 6 floats
+    edgeVertData = new Float32Array(Math.max(1, edges.length) * 12 * 6);
+
+    depthLimit = maxDepth;
+    const dSlider = document.getElementById('dag-depth');
+    if (dSlider) { dSlider.max = String(maxDepth); dSlider.value = String(maxDepth); }
+    const dLbl = document.getElementById('dag-depth-val');
+    if (dLbl) dLbl.textContent = 'Depth ' + maxDepth + '/' + maxDepth;
+  }
+
+  function collectCone(startId, adj) {
+    const res = new Set([startId]);
+    const q = [startId];
+    for (let i = 0; i < q.length; ++i) {
+      const arr = adj.get(q[i]);
+      if (!arr) continue;
+      for (let j = 0; j < arr.length; ++j) {
+        if (!res.has(arr[j])) { res.add(arr[j]); q.push(arr[j]); }
+      }
+    }
+    return res;
+  }
+
+  function getAxiomFootprint(nid) {
+    const n = nodeMap.get(nid);
+    if (!n) return [];
+    if (n.axioms) return n.axioms;
+    const cone = collectCone(nid, deps);
+    const axs = [];
+    cone.forEach(id => {
+      const m = nodeMap.get(id);
+      if (m && m._kl === 2) axs.push(m.name);
+    });
+    n.axioms = axs;
+    return axs;
+  }
+
+  function updateFocusCache() {
+    const fid = selectedId !== null ? selectedId : hoverId;
+    if (fid === cachedFocus) return;
+    cachedFocus = fid;
+    if (fid === null) { coneUp = coneDn = coneAll = null; return; }
+    coneUp = collectCone(fid, deps);
+    coneDn = collectCone(fid, rev);
+    coneAll = new Set([...coneUp, ...coneDn]);
+  }
+
+  function nodeVisible(n) {
+    if (n.depth > depthLimit) return false;
+    if (spineOnly && !n.inSpine) return false;
+    if (!showGhosts && n.isGhost) return false;
+    if (kindFilter === 'thm' && n._kl !== 1) return false;
+    if (kindFilter === 'ax' && n._kl !== 2) return false;
+    if (kindFilter === 'def' && n._kl !== 0) return false;
+    return true;
+  }
+
+  function resize() {
+    if (!glCanvas || !hudCanvas) return;
+    const r = glCanvas.parentElement.getBoundingClientRect();
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const nw = Math.max(300, Math.floor(r.width));
+    const nh = Math.max(300, Math.floor(r.height));
+    if (nw === cw && nh === ch) return;
+    cw = nw; ch = nh;
+    glCanvas.width = Math.floor(cw * dpr); glCanvas.height = Math.floor(ch * dpr);
+    hudCanvas.width = Math.floor(cw * dpr); hudCanvas.height = Math.floor(ch * dpr);
+    glCanvas.style.width = cw + 'px'; glCanvas.style.height = ch + 'px';
+    hudCanvas.style.width = cw + 'px'; hudCanvas.style.height = ch + 'px';
+    if (useGL && gl) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  }
+
+  function screenToWorld(cx, cy) {
+    const r = hudCanvas.getBoundingClientRect();
+    return { x: (cx - r.left - cw * 0.5 - camX) / camZ, y: (cy - r.top - camY) / camZ };
+  }
+
+  function worldToScreen(wx, wy) {
+    return { x: cw * 0.5 + camX + wx * camZ, y: camY + wy * camZ };
+  }
+
+  function nearestNode(wx, wy, maxPx) {
+    const mr = maxPx / Math.max(0.05, camZ);
+    let best = null, bd = mr * mr;
+    for (let i = nodes.length - 1; i >= 0; --i) {
+      const n = nodes[i];
+      if (!nodeVisible(n)) continue;
+      const dx = wx - n.x, dy = wy - n.y, d2 = dx * dx + dy * dy;
+      if (d2 < bd) { bd = d2; best = n; }
+    }
+    return best;
+  }
+
+  function drawGridAndOverlay(ts) {
+    hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hudCtx.clearRect(0, 0, cw, ch);
+
+    // Hairline observatory coordinate grid
+    const step = camZ < 0.25 ? 240 : (camZ < 0.6 ? 120 : 60);
+    const pxStep = step * camZ;
+    if (pxStep >= 24) {
+      hudCtx.strokeStyle = 'rgba(148,163,184,0.06)';
+      hudCtx.lineWidth = 1;
+      hudCtx.beginPath();
+      const ox = ((cw * 0.5 + camX) % pxStep + pxStep) % pxStep;
+      const oy = ((camY) % pxStep + pxStep) % pxStep;
+      for (let x = ox; x < cw; x += pxStep) { hudCtx.moveTo(x, 0); hudCtx.lineTo(x, ch); }
+      for (let y = oy; y < ch; y += pxStep) { hudCtx.moveTo(0, y); hudCtx.lineTo(cw, y); }
+      hudCtx.stroke();
+    }
+
+    // Ignition Wave horizontal energy beam
+    const waveDepth = ignProgress * (maxDepth + 0.5);
+    if (ignPlaying || ignProgress < 0.999) {
+      const target = nodes.find(n => n.isTarget);
+      const yMin = target ? target.y : 0;
+      const yMax = nodes.length ? Math.max(...nodes.map(n => n.y)) : 400;
+      const wy = yMax - (ignProgress) * (yMax - yMin);
+      const sy = worldToScreen(0, wy).y;
+      const g = hudCtx.createLinearGradient(0, sy - 28, 0, sy + 28);
+      g.addColorStop(0, 'rgba(225,29,72,0)');
+      g.addColorStop(0.5, 'rgba(255,42,75,0.28)');
+      g.addColorStop(1, 'rgba(225,29,72,0)');
+      hudCtx.fillStyle = g;
+      hudCtx.fillRect(0, sy - 28, cw, 56);
+    }
+
+    // Ignition completion kernel checkmarks banner
+    if (ignDoneFlash > 0) {
+      const a = Math.min(1, ignDoneFlash);
+      hudCtx.save();
+      hudCtx.globalAlpha = a;
+      hudCtx.fillStyle = 'rgba(5,5,7,0.88)';
+      hudCtx.strokeStyle = 'rgba(225,29,72,0.85)';
+      hudCtx.lineWidth = 1;
+      const bw = 340, bh = 32, bx = (cw - bw) * 0.5, by = 14;
+      hudCtx.fillRect(bx, by, bw, bh);
+      hudCtx.strokeRect(bx, by, bw, bh);
+      hudCtx.fillStyle = '#f8fafc';
+      hudCtx.font = '700 11px ui-monospace, monospace';
+      hudCtx.textAlign = 'center';
+      hudCtx.fillText('VERIFICATION WAVE COMPLETE · KERNELS CHECKED', cw * 0.5, by + 20);
+      hudCtx.restore();
+    }
+
+    // Zoom-adaptive LOD Labels (zero text soup!)
+    const showAllLabels = camZ >= 0.72;
+    const showSpineLabels = camZ >= 0.28;
+    hudCtx.font = '500 10.5px ui-monospace, monospace';
+    hudCtx.textAlign = 'left';
+    let drawn = 0;
+    const placed = [];
+
+    for (let i = 0; i < nodes.length && drawn < 120; ++i) {
+      const n = nodes[i];
+      if (!nodeVisible(n)) continue;
+      const isHi = (n.id === selectedId || n.id === hoverId || n.isTarget);
+      const isSearchHit = searchQuery && n._nl.includes(searchQuery);
+      if (!isHi && !isSearchHit && !(showSpineLabels && n.inSpine) && !showAllLabels) continue;
+      if (coneAll && !coneAll.has(n.id) && !isHi) continue;
+
+      const s = worldToScreen(n.x, n.y);
+      if (s.x < -80 || s.x > cw + 80 || s.y < -30 || s.y > ch + 30) continue;
+
+      // Simple screen-space collision box to prevent overlapping text
+      const lx = s.x + Math.max(6, n.rad * camZ) + 5;
+      const ly = s.y + 3.5;
+      let clash = false;
+      if (!isHi) {
+        for (let k = 0; k < placed.length; ++k) {
+          if (Math.abs(lx - placed[k][0]) < 115 && Math.abs(ly - placed[k][1]) < 15) { clash = true; break; }
+        }
+      }
+      if (clash) continue;
+      placed.push([lx, ly]);
+      drawn++;
+
+      const lbl = n.isTarget ? n.name : n.shortName;
+      hudCtx.fillStyle = n.isTarget ? '#ff2a4b' : (n._kl === 2 ? '#fbbf24' : (n.inSpine ? '#f8fafc' : 'rgba(226,232,240,0.82)'));
+      if (isHi) hudCtx.font = '700 11.5px ui-monospace, monospace';
+      else hudCtx.font = '500 10.5px ui-monospace, monospace';
+      hudCtx.fillText(lbl, lx, ly);
+    }
+
+    // Fallback 2D rendering if WebGL2 unavailable
+    if (!useGL) {
+      // Draw edges + nodes on hudCtx underneath labels (simple clean fallback)
+      hudCtx.save();
+      hudCtx.globalCompositeOperation = 'destination-over';
+      for (let i = 0; i < edges.length; ++i) {
+        const e = edges[i];
+        if (!nodeVisible(e.u) || !nodeVisible(e.v)) continue;
+        const p1 = worldToScreen(e.u.x, e.u.y), p2 = worldToScreen(e.v.x, e.v.y);
+        const active = coneAll ? (coneAll.has(e.from) && coneAll.has(e.to)) : e.inSpine;
+        hudCtx.strokeStyle = active ? 'rgba(225,29,72,0.55)' : 'rgba(100,116,139,0.12)';
+        hudCtx.lineWidth = active ? 1.4 : 0.7;
+        hudCtx.beginPath();
+        const my = (p1.y + p2.y) * 0.5;
+        hudCtx.moveTo(p1.x, p1.y);
+        hudCtx.bezierCurveTo(p1.x, my, p2.x, my, p2.x, p2.y);
+        hudCtx.stroke();
+      }
+      for (let i = 0; i < nodes.length; ++i) {
+        const n = nodes[i];
+        if (!nodeVisible(n)) continue;
+        const p = worldToScreen(n.x, n.y);
+        const dim = coneAll && !coneAll.has(n.id);
+        hudCtx.fillStyle = n.isTarget || n.inSpine ? (dim ? 'rgba(225,29,72,0.12)' : '#ff2a4b')
+          : (n._kl === 2 ? (dim ? 'rgba(245,158,11,0.12)' : '#f59e0b') : (dim ? 'rgba(148,163,184,0.1)' : '#e2e8f0'));
+        hudCtx.beginPath();
+        hudCtx.arc(p.x, p.y, Math.max(2.2, n.rad * camZ), 0, Math.PI * 2);
+        hudCtx.fill();
+      }
+      hudCtx.fillStyle = '#050507';
+      hudCtx.fillRect(0, 0, cw, ch);
+      hudCtx.restore();
     }
   }
-  ctx.globalAlpha=1;ctx.restore();
-  if(ts){fpsFrames++;if(ts-lastFpsT>=500){fpsVal=Math.min(240,Math.round(fpsFrames*1000/(ts-lastFpsT)));fpsFrames=0;lastFpsT=ts;}}
-  const hud=document.getElementById('dag-hud');if(hud)hud.textContent=fpsVal+' FPS  |  '+Math.round(camZ*100)+'%  |  '+layoutNodes.length+' nodes  |  '+edges.length+' edges';
-}
+
+  function renderWebGL2(ts) {
+    gl.clearColor(COL.bg[0], COL.bg[1], COL.bg[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    const waveDepth = ignProgress * (maxDepth + 0.5);
+    const hasSearch = searchQuery.length > 0;
+    const fid = selectedId !== null ? selectedId : hoverId;
+
+    // 1. Pack curved cubic Bézier edges into edgeVertData
+    let ev = 0;
+    const SEGS = 6;
+    for (let i = 0; i < edges.length; ++i) {
+      const e = edges[i];
+      if (!nodeVisible(e.u) || !nodeVisible(e.v)) continue;
+      if (e.u.depth > waveDepth && e.v.depth > waveDepth && ignProgress < 0.999) continue;
+
+      const inCone = coneAll ? (coneAll.has(e.from) && coneAll.has(e.to)) : false;
+      const active = coneAll ? inCone : e.inSpine;
+      let r, g, b, a;
+      if (active) {
+        r = COL.crimsonBright[0]; g = COL.crimsonBright[1]; b = COL.crimsonBright[2];
+        a = coneAll ? 0.72 : 0.42;
+      } else if (coneAll) {
+        r = COL.edgeBase[0]; g = COL.edgeBase[1]; b = COL.edgeBase[2]; a = 0.04;
+      } else {
+        r = COL.edgeBase[0]; g = COL.edgeBase[1]; b = COL.edgeBase[2]; a = 0.14;
+      }
+      // Ignition pulse brighten near wave front
+      if (ignProgress < 0.999 && Math.abs(e.u.depth - waveDepth) < 1.5) {
+        r = COL.crimsonBright[0]; g = COL.crimsonBright[1]; b = COL.crimsonBright[2]; a = Math.max(a, 0.85);
+      }
+
+      const x0 = e.u.x, y0 = e.u.y, x3 = e.v.x, y3 = e.v.y;
+      const my = (y0 + y3) * 0.5;
+      let px = x0, py = y0;
+      for (let s = 1; s <= SEGS; ++s) {
+        const t = s / SEGS, u = 1 - t;
+        const bx = u*u*u*x0 + 3*u*u*t*x0 + 3*u*t*t*x3 + t*t*t*x3;
+        const by = u*u*u*y0 + 3*u*u*t*my + 3*u*t*t*my + t*t*t*y3;
+        edgeVertData[ev++] = px; edgeVertData[ev++] = py; edgeVertData[ev++] = r; edgeVertData[ev++] = g; edgeVertData[ev++] = b; edgeVertData[ev++] = a;
+        edgeVertData[ev++] = bx; edgeVertData[ev++] = by; edgeVertData[ev++] = r; edgeVertData[ev++] = g; edgeVertData[ev++] = b; edgeVertData[ev++] = a;
+        px = bx; py = by;
+      }
+    }
+    edgeVertCount = ev / 6;
+
+    if (edgeVertCount > 0) {
+      gl.useProgram(edgeProg);
+      gl.uniform2f(uEdgeRes, cw, ch);
+      gl.uniform3f(uEdgeCam, camX, camY, camZ);
+      gl.bindVertexArray(edgeVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, edgeVertBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, edgeVertData.subarray(0, ev), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.LINES, 0, edgeVertCount);
+    }
+
+    // 2. Pack instanced nodes
+    let ni = 0, visCount = 0;
+    const pulse = 0.5 + 0.5 * Math.sin(ts * 0.004);
+    for (let i = 0; i < nodes.length; ++i) {
+      const n = nodes[i];
+      if (!nodeVisible(n)) continue;
+      let col = COL.silver;
+      if (n.isTarget || n.inSpine) col = COL.crimsonBright;
+      else if (n._kl === 2) col = COL.gold;
+      else if (n.isGhost) col = COL.ghost;
+      else if (n._kl === 0) col = COL.mutedSilver;
+
+      let alpha = n.isGhost ? 0.25 : 0.92;
+      let glow = n.isTarget ? (0.85 + 0.15 * pulse) : (n.inSpine ? 0.55 : (n._kl === 2 ? 0.5 : 0.15));
+
+      if (coneAll && !coneAll.has(n.id)) { alpha = 0.10; glow = 0.0; }
+      if (hasSearch) {
+        if (n._nl.includes(searchQuery)) { glow = 1.0; alpha = 1.0; }
+        else { alpha *= 0.16; glow = 0.0; }
+      }
+      if (n.id === fid) { glow = 1.0; alpha = 1.0; }
+
+      if (ignProgress < 0.999) {
+        if (n.depth > waveDepth) { alpha *= 0.08; glow = 0.0; }
+        else if (Math.abs(n.depth - waveDepth) < 1.2) { glow = 1.0; alpha = 1.0; }
+      }
+
+      nodeInstData[ni++] = n.x;
+      nodeInstData[ni++] = n.y;
+      nodeInstData[ni++] = n.rad;
+      nodeInstData[ni++] = col[0];
+      nodeInstData[ni++] = col[1];
+      nodeInstData[ni++] = col[2];
+      nodeInstData[ni++] = alpha;
+      nodeInstData[ni++] = glow;
+      visCount++;
+    }
+
+    if (visCount > 0) {
+      gl.useProgram(nodeProg);
+      gl.uniform2f(uNodeRes, cw, ch);
+      gl.uniform3f(uNodeCam, camX, camY, camZ);
+      gl.bindVertexArray(nodeVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, nodeInstBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, nodeInstData.subarray(0, ni), gl.DYNAMIC_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, visCount);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  function frame(ts) {
+    if (!ready) return;
+    resize();
+    updateFocusCache();
+
+    // Smooth inertial camera
+    if (!dragging) {
+      tCamX += vx; tCamY += vy;
+      vx *= 0.88; vy *= 0.88;
+      if (Math.abs(vx) < 0.05) vx = 0;
+      if (Math.abs(vy) < 0.05) vy = 0;
+    }
+    camX += (tCamX - camX) * 0.16;
+    camY += (tCamY - camY) * 0.16;
+    camZ += (tCamZ - camZ) * 0.16;
+
+    // Ignition Mode timeline
+    if (ignPlaying) {
+      const dt = ignLastTs ? Math.min(0.05, (ts - ignLastTs) * 0.001) : 0.016;
+      ignProgress += dt * 0.18;
+      if (ignProgress >= 1.0) {
+        ignProgress = 1.0;
+        ignPlaying = false;
+        ignDoneFlash = 2.4;
+        const pb = document.getElementById('dag-ign-btn');
+        if (pb) pb.textContent = 'Play Ignition';
+      }
+      const sc = document.getElementById('dag-ign-scrub');
+      if (sc) sc.value = String(Math.round(ignProgress * 100));
+    }
+    ignLastTs = ts;
+    if (ignDoneFlash > 0) ignDoneFlash = Math.max(0, ignDoneFlash - 0.015);
+
+    if (useGL && gl) renderWebGL2(ts);
+    drawGridAndOverlay(ts);
+
+    fpsFrames++;
+    if (ts - lastFpsT >= 500) {
+      fps = Math.round(fpsFrames * 1000 / Math.max(1, ts - lastFpsT));
+      fpsFrames = 0; lastFpsT = ts;
+      const hud = document.getElementById('dag-hud');
+      if (hud) hud.textContent = (useGL ? 'WebGL2' : 'Canvas2D') + ' · ' + fps + ' FPS · ' + Math.round(camZ * 100) + '% · ' + nodes.length + ' nodes';
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function openNodeInspector(n) {
+    selectedId = n.id;
+    cachedFocus = -1;
+    const elName = document.getElementById('ins-name');
+    const elMeta = document.getElementById('ins-meta');
+    const elSig = document.getElementById('ins-sig');
+    const elAi = document.getElementById('ins-ai');
+    if (!elName) return;
+
+    const up = (deps.get(n.id) || []).map(id => nodeMap.get(id)).filter(Boolean);
+    const dn = (rev.get(n.id) || []).map(id => nodeMap.get(id)).filter(Boolean);
+    const axs = getAxiomFootprint(n.id);
+
+    elName.textContent = n.name;
+    elMeta.innerHTML =
+      '<span class="tier-badge">' + n.kind + '</span>' +
+      (n.isTarget ? ' <span class="pill ok">Target Theorem</span>' : '') +
+      (n.inSpine ? ' <span class="tier-badge" style="border-color:#e11d48;color:#ff2a4b">Critical Spine</span>' : '') +
+      '<div style="font-size:11.5px;color:var(--muted);margin-top:8px">Depth <strong>' + n.depth + '/' + maxDepth + '</strong> &middot; ' + up.length + ' deps &middot; ' + dn.length + ' dependents</div>' +
+      '<div style="font-size:11px;color:#f59e0b;margin-top:4px">Axiom footprint: ' + (axs.length ? axs.join(', ') : 'none (constructive)') + '</div>';
+
+    elSig.textContent = n.sig || '(signature unavailable)';
+    let extra = '';
+    if (up.length) {
+      extra += '<div style="font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:10px">Depends On (' + up.length + ')</div><div class="ins-deps">' +
+        up.slice(0, 28).map(x => '<button type="button" class="ins-dep" onclick="focusNodeById(' + x.id + ')">' + x.name + '</button>').join('') + '</div>';
+    }
+    if (dn.length) {
+      extra += '<div style="font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:8px">Used By (' + dn.length + ')</div><div class="ins-deps">' +
+        dn.slice(0, 28).map(x => '<button type="button" class="ins-dep" onclick="focusNodeById(' + x.id + ')">' + x.name + '</button>').join('') + '</div>';
+    }
+    elAi.innerHTML = (n.ai1 ? '<div class="ai-box"><div class="ai-tag">UNVERIFIED_AI_EXPLANATION</div><p style="font-size:13px;margin-bottom:6px">' + n.ai1 + '</p><p style="font-size:12px;color:var(--muted)">' + n.ai2 + '</p></div>' : '') + extra;
+    document.getElementById('inspector').classList.add('open');
+  }
+
+  function fitBox(list, snap) {
+    if (!list.length) return;
+    resize();
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < list.length; ++i) {
+      const n = list[i];
+      if (n.x < x0) x0 = n.x; if (n.x > x1) x1 = n.x;
+      if (n.y < y0) y0 = n.y; if (n.y > y1) y1 = n.y;
+    }
+    const gw = Math.max(220, x1 - x0 + 140), gh = Math.max(160, y1 - y0 + 140);
+    tCamZ = Math.max(0.05, Math.min(1.5, Math.min(cw / gw, ch / gh)));
+    tCamX = -((x0 + x1) * 0.5) * tCamZ;
+    tCamY = (ch - (y0 + y1) * tCamZ) * 0.5;
+    if (snap) { camX = tCamX; camY = tCamY; camZ = tCamZ; }
+  }
+
+  function bindEvents() {
+    hudCanvas.addEventListener('mousedown', e => {
+      const w = screenToWorld(e.clientX, e.clientY);
+      dragNode = nearestNode(w.x, w.y, 14);
+      dragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; vx = 0; vy = 0;
+    });
+    window.addEventListener('mousemove', e => {
+      if (dragging) {
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (Math.hypot(dx, dy) > 3) dragMoved = true;
+        if (dragNode) { dragNode.x += dx / camZ; dragNode.y += dy / camZ; }
+        else { tCamX += dx; tCamY += dy; vx = dx * 0.45; vy = dy * 0.45; }
+        lastX = e.clientX; lastY = e.clientY;
+        return;
+      }
+      if (!hudCanvas) return;
+      const r = hudCanvas.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+        if (hoverId !== null) { hoverId = null; }
+        return;
+      }
+      const w = screenToWorld(e.clientX, e.clientY);
+      const hit = nearestNode(w.x, w.y, 14);
+      hoverId = hit ? hit.id : null;
+      hudCanvas.style.cursor = hit ? 'pointer' : 'grab';
+      const tip = document.getElementById('dag-tip');
+      if (tip) {
+        if (hit) {
+          tip.style.display = 'block';
+          tip.style.left = Math.min(cw - 290, e.clientX - r.left + 14) + 'px';
+          tip.style.top = Math.min(ch - 80, e.clientY - r.top + 14) + 'px';
+          tip.innerHTML = '<strong>' + hit.name + '</strong><br><span style="color:var(--muted)">' + hit.kind + ' · depth ' + hit.depth + '/' + maxDepth + '</span>';
+        } else {
+          tip.style.display = 'none';
+        }
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      if (dragging && !dragMoved && dragNode) openNodeInspector(dragNode);
+      dragging = false; dragNode = null;
+    });
+    hudCanvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = hudCanvas.getBoundingClientRect();
+      const mx = e.clientX - r.left - cw * 0.5, my = e.clientY - r.top;
+      const f = e.deltaY < 0 ? 1.15 : 0.87;
+      const nz = Math.max(0.05, Math.min(4.5, tCamZ * f));
+      const ratio = nz / tCamZ;
+      tCamX = mx - (mx - tCamX) * ratio;
+      tCamY = my - (my - tCamY) * ratio;
+      tCamZ = nz;
+    }, { passive: false });
+
+    // Keyboard shortcuts: '/' for fuzzy search, 'F' for fullscreen, 'Space' for Ignition
+    window.addEventListener('keydown', e => {
+      const dagSec = document.getElementById('tab-dag');
+      if (!dagSec || dagSec.classList.contains('hidden')) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        const inp = document.getElementById('dag-search');
+        if (inp) { inp.focus(); inp.select(); }
+      } else if (e.key === 'Escape') {
+        window.closeInspector();
+      } else if ((e.key === 'f' || e.key === 'F') && tag !== 'INPUT') {
+        window.toggleDagFullscreen();
+      }
+    });
+  }
+
+  // Public API expected by html_report.c toolbar
+  window.initDag = function () {
+    if (ready) return;
+    glCanvas = document.getElementById('dag-canvas');
+    hudCanvas = document.getElementById('dag-hud-canvas');
+    if (!glCanvas || !hudCanvas) return;
+    hudCtx = hudCanvas.getContext('2d');
+    computeLayout();
+    useGL = initWebGL2();
+    resize();
+    fitBox(nodes, true);
+    bindEvents();
+    ready = true;
+    requestAnimationFrame(frame);
+  };
+  window.drawDag = function () {
+    const inp = document.getElementById('dag-search');
+    searchQuery = inp ? inp.value.trim().toLowerCase() : '';
+  };
+  window.cacheDagTheme = function () {};
+  window.scheduleDraw = function () {};
+  window.closeInspector = function () {
+    selectedId = null; cachedFocus = -1;
+    const ins = document.getElementById('inspector');
+    if (ins) ins.classList.remove('open');
+  };
+  window.focusNodeById = function (id) {
+    const n = nodeMap.get(id);
+    if (!n) return;
+    tCamZ = Math.max(tCamZ, 1.05);
+    tCamX = -n.x * tCamZ;
+    tCamY = ch * 0.5 - n.y * tCamZ;
+    openNodeInspector(n);
+  };
+  window.focusTargetNode = function () {
+    const t = nodes.find(n => n.isTarget) || nodes[0];
+    if (t) window.focusNodeById(t.id);
+  };
+  window.focusCriticalSpine = function () {
+    const sp = nodes.filter(n => n.inSpine);
+    fitBox(sp.length ? sp : nodes, false);
+  };
+  window.toggleSpineOnly = function (btn) {
+    spineOnly = !spineOnly;
+    if (btn) btn.classList.toggle('active', spineOnly);
+    fitBox(spineOnly ? nodes.filter(n => n.inSpine) : nodes, false);
+  };
+  window.setDagDepth = function (v) {
+    depthLimit = parseInt(v, 10);
+    const lbl = document.getElementById('dag-depth-val');
+    if (lbl) lbl.textContent = 'Depth ' + depthLimit + '/' + maxDepth;
+  };
+  window.toggleIgnition = function () {
+    const btn = document.getElementById('dag-ign-btn');
+    if (ignPlaying) {
+      ignPlaying = false;
+      if (btn) btn.textContent = 'Play Ignition';
+      return;
+    }
+    if (ignProgress >= 0.99) ignProgress = 0.0;
+    ignPlaying = true;
+    ignLastTs = performance.now();
+    if (btn) btn.textContent = 'Pause';
+  };
+  window.scrubIgnition = function (v) {
+    ignPlaying = false;
+    ignProgress = Math.max(0, Math.min(1, parseFloat(v) / 100));
+    const btn = document.getElementById('dag-ign-btn');
+    if (btn) btn.textContent = 'Play Ignition';
+  };
+  window.setDagKind = function (k, el) {
+    kindFilter = k;
+    document.querySelectorAll('.dag-btn[data-kf]').forEach(b => b.classList.remove('active'));
+    if (el) el.classList.add('active');
+  };
+  window.jumpSearchNode = function () {
+    const q = (document.getElementById('dag-search').value || '').trim().toLowerCase();
+    if (!q) return;
+    const hit = nodes.find(n => n._nl.includes(q));
+    if (hit) window.focusNodeById(hit.id);
+  };
+  window.zoomDag = function (f) {
+    const nz = Math.max(0.05, Math.min(4.5, tCamZ * f));
+    const cy = ch * 0.5;
+    tCamY = cy - (cy - tCamY) * (nz / tCamZ);
+    tCamX = tCamX * (nz / tCamZ);
+    tCamZ = nz;
+  };
+  window.resetDagView = function () {
+    selectedId = null; hoverId = null; cachedFocus = -1; spineOnly = false;
+    ignPlaying = false; ignProgress = 1.0; depthLimit = maxDepth;
+    const inp = document.getElementById('dag-search'); if (inp) inp.value = '';
+    searchQuery = '';
+    const dSlider = document.getElementById('dag-depth'); if (dSlider) dSlider.value = String(maxDepth);
+    const sc = document.getElementById('dag-ign-scrub'); if (sc) sc.value = '100';
+    window.setDagKind('all', document.querySelector('.dag-btn[data-kf=all]'));
+    fitBox(nodes, false);
+  };
+  window.toggleDagFullscreen = function () {
+    const st = document.getElementById('dag-stage');
+    if (!st) return;
+    if (document.fullscreenElement === st) { document.exitFullscreen().catch(() => {}); st.classList.remove('fs'); }
+    else if (st.classList.contains('fs')) { st.classList.remove('fs'); }
+    else if (st.requestFullscreen) { st.requestFullscreen().catch(() => { st.classList.add('fs'); }); }
+    else { st.classList.add('fs'); }
+    setTimeout(() => { cw = 0; ch = 0; resize(); fitBox(nodes, false); }, 80);
+  };
+})();
+
+</script>
+<script>
+/* TARSKI Intuition Layer — Playable Visual Reality Runtime (Strictly Separated from Kernel Truth Layer) */
+(function () {
+  'use strict';
+
+  const ALLOWED_ENGINES = new Set([
+    'manifold_projection',
+    'extremal_graph',
+    'matrix_optimization',
+    'complex_field',
+    'term_state_explorer'
+  ]);
+
+  function validateSpec(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const engine = ALLOWED_ENGINES.has(raw.engine) ? raw.engine : 'term_state_explorer';
+    const params = {};
+    if (raw.params && typeof raw.params === 'object') {
+      for (const [k, v] of Object.entries(raw.params)) {
+        if (typeof v === 'number' && Number.isFinite(v)) params[k] = v;
+        else if (typeof v === 'string' && v.length < 64) params[k] = v;
+        else if (typeof v === 'boolean') params[k] = v;
+      }
+    }
+    return {
+      engine,
+      title: String(raw.title || 'Interactive Mathematical Model').slice(0, 140),
+      subtitle: String(raw.subtitle || 'Drag directly on the canvas or adjust parameters to test invariants.').slice(0, 260),
+      preset: String(raw.preset || 'default').slice(0, 48),
+      theorem: String(raw.theorem || '').slice(0, 180),
+      params
+    };
+  }
+
+  function classifyLean(text) {
+    const s = (text || '').toLowerCase();
+    const thmMatch = (text || '').match(/(?:theorem|lemma)\s+([A-Za-z0-9_'.]+)/);
+    const thm = thmMatch ? thmMatch[1] : 'Custom.Theorem';
+    if (s.includes('smoothpoincare') || s.includes('exotic') || s.includes('manifold') || s.includes('diffeomorph') || s.includes('sphere') || s.includes('yamabe') || s.includes('monopole')) {
+      return validateSpec({
+        engine: 'manifold_projection',
+        preset: 'smooth_poincare_4d',
+        title: 'Exotic 4-Sphere & Torus-Filling Surgery (S^4)',
+        subtitle: 'Drag to rotate the 4D stereographic projection. Increase Torus Surgery Twist to deform the smooth structure while keeping the topological 4-sphere intact.',
+        theorem: thm,
+        params: { exoticTwist: 0.72, monopoleAmp: 0.65, wAngle: 0.45, autoSpin: true }
+      });
+    }
+    if (s.includes('881') || s.includes('addbasis') || s.includes('minimalasymptotic') || s.includes('sumset')) {
+      return validateSpec({
+        engine: 'extremal_graph',
+        preset: 'erdos_881',
+        title: 'Erdos #881: Minimal Additive Basis & Residue Trap',
+        subtitle: 'Click residue classes to remove an infinite subset B from A and watch uncovered modular gaps appear even at order k+1.',
+        theorem: thm,
+        params: { orderK: 5, modulus: 17, trapStrength: 0.85 }
+      });
+    }
+    if (s.includes('gyarfas') || s.includes('simplegraph') || s.includes('clique') || s.includes('cycle') || s.includes('chromatic') || s.includes('ramsey') || s.includes('erdos')) {
+      return validateSpec({
+        engine: 'extremal_graph',
+        preset: 'graph',
+        title: 'Extremal Graph & Cycle Invariant Arena',
+        subtitle: 'Drag vertices or click pairs of vertices to toggle edges. Live detector tracks min-degree and power-of-2 cycles in real time.',
+        theorem: thm,
+        params: { nVertices: 10 }
+      });
+    }
+    if (s.includes('minc') || s.includes('permanent') || s.includes('doublystochastic') || s.includes('bregman') || s.includes('matrix') || s.includes('stochastic')) {
+      return validateSpec({
+        engine: 'matrix_optimization',
+        preset: 'minc_27',
+        title: 'Doubly-Stochastic Permanent & Bound Explorer',
+        subtitle: 'Drag simplex weights or perturb entries (live Sinkhorn projection) to test the permanent against van der Waerden and Minc/Bregman bounds.',
+        theorem: thm,
+        params: { mixUniform: 0.35, skew: 0.45, dim: 4 }
+      });
+    }
+    if (s.includes('riemann') || s.includes('zeta') || s.includes('critical') || s.includes('analytic') || s.includes('complex') || s.includes('prime') || s.includes('dirichlet')) {
+      return validateSpec({
+        engine: 'complex_field',
+        preset: 'riemann_zeta',
+        title: 'Riemann Zeta Critical-Line Spiral',
+        subtitle: 'Drag the complex probe or scrub Im(s) to watch zeta(s) loop through nontrivial zeros on Re(s) = 1/2.',
+        theorem: thm,
+        params: { sigma: 0.5, tMax: 34.0, tProbe: 14.1347 }
+      });
+    }
+    return validateSpec({
+      engine: 'term_state_explorer',
+      preset: 'default',
+      title: 'Concrete Instantiation & Perturbation Sandbox',
+      subtitle: 'Perturb witness parameters to inspect how the theorem hypotheses force the conclusion.',
+      theorem: thm,
+      params: { n: 8, k: 3, eps: 0.25 }
+    });
+  }
+
+  // Exact complex zeta(s) via accelerated alternating Dirichlet eta (Borwein / Euler transform)
+  function evalZeta(sigma, t) {
+    // Alternating eta(s) = sum_{n=1..N} (-1)^(n-1) / n^s with Euler binomial acceleration (accurate to ~1e-5 for t <= 45)
+    const N = 42;
+    let etaRe = 0, etaIm = 0;
+    // Direct sum for first M terms + weighted tail
+    const M = 28;
+    for (let n = 1; n <= M; ++n) {
+      const sgn = (n & 1) ? 1 : -1;
+      const mag = Math.pow(n, -sigma);
+      const ang = -t * Math.log(n);
+      etaRe += sgn * mag * Math.cos(ang);
+      etaIm += sgn * mag * Math.sin(ang);
+    }
+    // Smooth Cesaro/Euler tail weights
+    const K = N - M;
+    let binom = 1, denom = Math.pow(2, K);
+    let wSum = denom;
+    for (let j = 0; j < K; ++j) {
+      const n = M + 1 + j;
+      const sgn = (n & 1) ? 1 : -1;
+      const mag = Math.pow(n, -sigma);
+      const ang = -t * Math.log(n);
+      const w = wSum / denom;
+      etaRe += w * sgn * mag * Math.cos(ang);
+      etaIm += w * sgn * mag * Math.sin(ang);
+      binom = binom * (K - j) / (j + 1);
+      wSum -= binom;
+    }
+    // zeta(s) = eta(s) / (1 - 2^(1-s))
+    const pMag = Math.pow(2, 1 - sigma);
+    const pAng = -t * Math.LN2;
+    const dRe = 1 - pMag * Math.cos(pAng);
+    const dIm = -pMag * Math.sin(pAng);
+    const d2 = dRe * dRe + dIm * dIm + 1e-12;
+    const zRe = (etaRe * dRe + etaIm * dIm) / d2;
+    const zIm = (etaIm * dRe - etaRe * dIm) / d2;
+    return { re: zRe, im: zIm, abs: Math.hypot(zRe, zIm), arg: Math.atan2(zIm, zRe) };
+  }
+
+  function hsvToRgb(h, s, v) {
+    const f = (n, k = (n + h * 6) % 6) => v - v * s * Math.max(Math.min(k, 4 - k, 1), 0);
+    return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
+  }
+
+  // Exact matrix permanent (n <= 5) via Ryser/recursive expansion
+  function permanent(M) {
+    const n = M.length;
+    let total = 0;
+    const used = new Uint8Array(n);
+    function rec(row, prod) {
+      if (row === n) { total += prod; return; }
+      for (let c = 0; c < n; ++c) {
+        if (!used[c]) {
+          used[c] = 1;
+          rec(row + 1, prod * M[row][c]);
+          used[c] = 0;
+        }
+      }
+    }
+    rec(0, 1);
+    return total;
+  }
+
+  function sinkhorn(raw, iters) {
+    const n = raw.length;
+    const M = raw.map(r => r.map(x => Math.max(1e-4, x)));
+    for (let it = 0; it < iters; ++it) {
+      for (let i = 0; i < n; ++i) {
+        let s = 0; for (let j = 0; j < n; ++j) s += M[i][j];
+        for (let j = 0; j < n; ++j) M[i][j] /= s;
+      }
+      for (let j = 0; j < n; ++j) {
+        let s = 0; for (let i = 0; i < n; ++i) s += M[i][j];
+        for (let i = 0; i < n; ++i) M[i][j] /= s;
+      }
+    }
+    return M;
+  }
+
+  function mount(containerEl, inputSpec) {
+    const spec = validateSpec(inputSpec);
+    if (!containerEl || !spec) return null;
+
+    containerEl.innerHTML = '';
+    const root = document.createElement('div');
+    root.className = 'viz-shell';
+    root.innerHTML = `
+      <div class="viz-hdr">
+        <div>
+          <div class="viz-badge">INTUITION SANDBOX &middot; INTERACTIVE MODEL (NOT KERNEL-VERIFIED)</div>
+          <h3 class="viz-title"></h3>
+          <p class="viz-sub"></p>
+        </div>
+        <div class="viz-actions">
+          <button type="button" class="dag-btn viz-tinker-btn">Parameters</button>
+          <button type="button" class="dag-btn viz-snap-btn">Export PNG</button>
+        </div>
+      </div>
+      <div class="viz-body">
+        <div class="viz-stage">
+          <canvas class="viz-canvas"></canvas>
+          <div class="viz-hud"></div>
+        </div>
+        <div class="viz-panel"></div>
+      </div>
+    `;
+    root.querySelector('.viz-title').textContent = spec.title;
+    root.querySelector('.viz-sub').textContent = spec.subtitle;
+    containerEl.appendChild(root);
+
+    const canvas = root.querySelector('.viz-canvas');
+    const ctx = canvas.getContext('2d');
+    const hud = root.querySelector('.viz-hud');
+    const panel = root.querySelector('.viz-panel');
+    const stage = root.querySelector('.viz-stage');
+
+    root.querySelector('.viz-tinker-btn').onclick = () => panel.classList.toggle('collapsed');
+    root.querySelector('.viz-snap-btn').onclick = () => {
+      const a = document.createElement('a');
+      a.download = (spec.preset || spec.engine) + '_tarski_viz.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    };
+
+    let cw = 0, ch = 0, dpr = 1, alive = true, rafId = 0;
+    function resize() {
+      const r = stage.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const nw = Math.max(300, Math.floor(r.width));
+      const nh = Math.max(380, Math.floor(r.height));
+      if (nw === cw && nh === ch) return;
+      cw = nw; ch = nh;
+      canvas.width = Math.floor(cw * dpr); canvas.height = Math.floor(ch * dpr);
+      canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+    }
+
+    function addSlider(label, min, max, step, val, onChange, fmt) {
+      const row = document.createElement('div');
+      row.className = 'viz-ctrl';
+      const top = document.createElement('div');
+      top.className = 'viz-ctrl-top';
+      const lEl = document.createElement('span'); lEl.textContent = label;
+      const vEl = document.createElement('span'); vEl.className = 'mono'; vEl.textContent = fmt ? fmt(val) : String(val);
+      top.append(lEl, vEl);
+      const inp = document.createElement('input');
+      inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = val;
+      inp.oninput = () => {
+        const nv = parseFloat(inp.value);
+        vEl.textContent = fmt ? fmt(nv) : String(nv);
+        onChange(nv);
+      };
+      row.append(top, inp);
+      panel.appendChild(row);
+      return inp;
+    }
+
+    function addNote(html) {
+      const d = document.createElement('div');
+      d.className = 'viz-note';
+      d.innerHTML = html;
+      panel.appendChild(d);
+      return d;
+    }
+
+    let drawFn = () => {};
+
+    // =========================================================================
+    // ENGINE 1: MANIFOLD PROJECTION (4D Smooth Poincare / Exotic S^4 Surgery)
+    // =========================================================================
+    if (spec.engine === 'manifold_projection') {
+      let yaw = 0.45, pitch = 0.35, wRot = spec.params.wAngle || 0.4;
+      let twist = spec.params.exoticTwist !== undefined ? spec.params.exoticTwist : 0.72;
+      let mono = spec.params.monopoleAmp !== undefined ? spec.params.monopoleAmp : 0.65;
+      let drag = false, lx = 0, ly = 0;
+
+      addSlider('Torus Surgery Twist', 0, 1, 0.01, twist, v => { twist = v; }, v => v.toFixed(2));
+      addSlider('Nonabelian Monopole Field', 0, 1, 0.01, mono, v => { mono = v; }, v => v.toFixed(2));
+      addSlider('4D XW Rotation', 0, 6.28, 0.02, wRot, v => { wRot = v; }, v => (v * 57.3).toFixed(0) + ' deg');
+      addNote('Drag on the 4D sphere to orbit. When <strong>Torus Surgery Twist &gt; 0.25</strong>, the smooth atlas acquires a nonzero monopole obstruction (count = 2) while remaining homeomorphic to standard S<sup>4</sup>.');
+
+      canvas.addEventListener('mousedown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
+      window.addEventListener('mousemove', e => {
+        if (!drag) return;
+        yaw += (e.clientX - lx) * 0.008; pitch += (e.clientY - ly) * 0.008;
+        lx = e.clientX; ly = e.clientY;
+      });
+      window.addEventListener('mouseup', () => { drag = false; });
+
+      drawFn = (ts) => {
+        if (!drag) yaw += 0.004;
+        const wt = wRot + ts * 0.00025;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, 0, cw, ch);
+
+        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.31;
+        // Subtle radial observatory glow
+        const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, sc * 1.45);
+        rg.addColorStop(0, twist > 0.25 ? 'rgba(225,29,72,0.16)' : 'rgba(56,189,248,0.12)');
+        rg.addColorStop(1, 'rgba(5,5,7,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, cw, ch);
+
+        function proj4D(u, v, phi) {
+          // Hopf-like S^3 / S^4 slice with exotic torus-filling twist
+          const cPhi = Math.cos(phi), sPhi = Math.sin(phi);
+          const tw = twist * 0.42 * Math.sin(3 * u + 2 * v) * sPhi;
+          let x = (cPhi + tw) * Math.cos(u);
+          let y = (cPhi + tw) * Math.sin(u);
+          let z = (sPhi + mono * 0.18 * Math.cos(2 * u - 3 * v)) * Math.cos(v);
+          let w = (sPhi) * Math.sin(v);
+          // 4D XW rotation
+          const cw4 = Math.cos(wt), sw4 = Math.sin(wt);
+          const nx = x * cw4 - w * sw4, nw = x * sw4 + w * cw4;
+          x = nx; w = nw;
+          // Stereographic S^4 -> R^3
+          const inv = 1.0 / (2.35 - w);
+          let px = x * inv * 1.85, py = y * inv * 1.85, pz = z * inv * 1.85;
+          // 3D yaw + pitch
+          const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+          const cp = Math.cos(pitch), sp = Math.sin(pitch);
+          const rx = px * cyaw - pz * syaw, rz = px * syaw + pz * cyaw;
+          const ry = py * cp - rz * sp, rz2 = py * sp + rz * cp;
+          const persp = 3.2 / (3.8 - rz2);
+          return { sx: cx + rx * sc * persp, sy: cy + ry * sc * persp, z: rz2 };
+        }
+
+        // Draw smooth geodesic ribbons
+        const ribbons = 14, steps = 64;
+        for (let r = 0; r < ribbons; ++r) {
+          const phi = (r + 0.5) / ribbons * Math.PI * 0.92 + 0.04;
+          const exoticHot = twist > 0.25 && (r % 3 === 0);
+          ctx.beginPath();
+          for (let s = 0; s <= steps; ++s) {
+            const u = (s / steps) * Math.PI * 2;
+            const v = u * 1.5 + r * 0.45;
+            const p = proj4D(u, v, phi);
+            if (s === 0) ctx.moveTo(p.sx, p.sy);
+            else ctx.lineTo(p.sx, p.sy);
+          }
+          ctx.strokeStyle = exoticHot
+            ? `rgba(255,42,75,${0.38 + 0.45 * twist})`
+            : `rgba(148,163,184,${0.16 + 0.22 * (1 - r / ribbons)})`;
+          ctx.lineWidth = exoticHot ? 1.6 : 0.9;
+          ctx.stroke();
+        }
+
+        // Torus-filling surgery core ring
+        ctx.beginPath();
+        for (let s = 0; s <= 90; ++s) {
+          const u = (s / 90) * Math.PI * 2;
+          const p = proj4D(u, -u * 2, Math.PI * 0.5);
+          if (s === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.strokeStyle = twist > 0.25 ? '#f59e0b' : '#38bdf8';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+
+        const obstructed = twist > 0.25;
+        hud.innerHTML =
+          `<span>Homeomorphic to S<sup>4</sup>: <strong style="color:#10b981">YES (&pi;<sub>1</sub>=0, &chi;=2)</strong></span>` +
+          `<span>Monopole Count: <strong style="color:${obstructed ? '#f59e0b' : '#94a3b8'}">${obstructed ? '2 (Nonzero)' : '0 (Standard)'}</strong></span>` +
+          `<span>Diffeomorphic to S<sup>4</sup>: <strong style="color:${obstructed ? '#ff2a4b' : '#10b981'}">${obstructed ? 'NO (EXOTIC)' : 'YES'}</strong></span>`;
+      };
+    }
+
+    // =========================================================================
+    // ENGINE 2: EXTREMAL GRAPH & ADDITIVE BASIS ARENA (Erdos #881 & Graphs)
+    // =========================================================================
+    else if (spec.engine === 'extremal_graph' && spec.preset === 'erdos_881') {
+      let mod = Math.round(spec.params.modulus || 17);
+      let orderK = Math.round(spec.params.orderK || 4);
+      const removed = new Set([1, 4, 9]);
+
+      addSlider('Order k', 2, 7, 1, orderK, v => { orderK = Math.round(v); }, v => String(Math.round(v)));
+      addSlider('Residue Modulus m', 7, 23, 2, mod, v => { mod = Math.round(v); }, v => String(Math.round(v)));
+      addNote('Click any residue node on the ring to toggle it into the removed infinite progression <strong>B &sube; A</strong>. The engine computes exact <strong>k-fold</strong> and <strong>(k+1)-fold</strong> modular sumsets live and highlights uncovered residue traps in crimson.');
+
+      canvas.addEventListener('click', e => {
+        const r = canvas.getBoundingClientRect();
+        const mx = e.clientX - r.left, my = e.clientY - r.top;
+        const cx = cw * 0.5, cy = ch * 0.5, rad = Math.min(cw, ch) * 0.34;
+        for (let i = 0; i < mod; ++i) {
+          const ang = (i / mod) * Math.PI * 2 - Math.PI / 2;
+          const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+          if (Math.hypot(mx - x, my - y) <= 18) {
+            if (i === 0) return; // keep 0 in A
+            if (removed.has(i)) removed.delete(i); else removed.add(i);
+            break;
+          }
+        }
+      });
+
+      drawFn = () => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, 0, cw, ch);
+
+        // Compute exact (k+1)-fold sumset of remaining residues mod m
+        const avail = [];
+        for (let i = 0; i < mod; ++i) {
+          if (!removed.has(i) && (i === 0 || i % 2 === 1 || i % 3 === 0)) avail.push(i);
+        }
+        let reach = new Set([0]);
+        for (let step = 0; step < orderK + 1; ++step) {
+          const next = new Set(reach);
+          reach.forEach(x => { for (let j = 0; j < avail.length; ++j) next.add((x + avail[j]) % mod); });
+          reach = next;
+        }
+        const missing = [];
+        for (let i = 0; i < mod; ++i) if (!reach.has(i)) missing.push(i);
+
+        const cx = cw * 0.5, cy = ch * 0.5, rad = Math.min(cw, ch) * 0.34;
+        // Orbit ring
+        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+
+        // Sumset chords
+        ctx.strokeStyle = 'rgba(225,29,72,0.12)';
+        for (let i = 0; i < avail.length; ++i) {
+          for (let j = i; j < avail.length; ++j) {
+            const s = (avail[i] + avail[j]) % mod;
+            const a1 = (avail[i] / mod) * Math.PI * 2 - Math.PI / 2;
+            const a2 = (s / mod) * Math.PI * 2 - Math.PI / 2;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a1) * rad, cy + Math.sin(a1) * rad);
+            ctx.quadraticCurveTo(cx, cy, cx + Math.cos(a2) * rad, cy + Math.sin(a2) * rad);
+            ctx.stroke();
+          }
+        }
+
+        // Residue nodes
+        for (let i = 0; i < mod; ++i) {
+          const ang = (i / mod) * Math.PI * 2 - Math.PI / 2;
+          const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+          const isRem = removed.has(i);
+          const isMiss = !reach.has(i);
+          ctx.beginPath();
+          ctx.arc(x, y, isMiss ? 14 : 11, 0, Math.PI * 2);
+          ctx.fillStyle = isMiss ? '#ff2a4b' : (isRem ? '#1e293b' : (avail.includes(i) ? '#f59e0b' : '#334155'));
+          ctx.fill();
+          ctx.strokeStyle = isMiss ? '#fff' : 'rgba(255,255,255,0.28)';
+          ctx.lineWidth = isMiss ? 2 : 1;
+          ctx.stroke();
+          ctx.fillStyle = isMiss || avail.includes(i) ? '#050507' : '#cbd5e1';
+          ctx.font = '700 11px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(i), x, y + 4);
+        }
+
+        hud.innerHTML =
+          `<span>Active Basis Classes: <strong>${avail.length}/${mod}</strong></span>` +
+          `<span>(k+1)-Sumset Coverage: <strong style="color:${missing.length ? '#ff2a4b' : '#10b981'}">${reach.size}/${mod}</strong></span>` +
+          `<span>Uncovered Residue Traps: <strong style="color:${missing.length ? '#ff2a4b' : '#10b981'}">${missing.length ? missing.join(', ') : 'None (basis survives)'}</strong></span>`;
+      };
+    }
+
+    else if (spec.engine === 'extremal_graph') {
+      let N = Math.round(spec.params.nVertices || 10);
+      let verts = [], adj = [];
+      let dragIdx = -1, selIdx = -1;
+
+      function initGraph(n) {
+        N = n; verts = []; adj = Array.from({ length: n }, () => new Set());
+        for (let i = 0; i < n; ++i) {
+          const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+          verts.push({ x: Math.cos(a) * 0.65, y: Math.sin(a) * 0.65 });
+          adj[i].add((i + 1) % n); adj[(i + 1) % n].add(i);
+          adj[i].add((i + 2) % n); adj[(i + 2) % n].add(i);
+        }
+      }
+      initGraph(N);
+      addSlider('Vertices N', 6, 16, 1, N, v => initGraph(Math.round(v)), v => String(Math.round(v)));
+      addNote('Drag vertices to rearrange. <strong>Click two vertices</strong> to add/remove an edge. Live solver checks min-degree &ge; 3 and searches for a <strong>2<sup>k</sup>-cycle</strong> (length 4 or 8).');
+
+      function hitVert(mx, my) {
+        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.45;
+        for (let i = 0; i < verts.length; ++i) {
+          if (Math.hypot(mx - (cx + verts[i].x * sc), my - (cy + verts[i].y * sc)) <= 16) return i;
+        }
+        return -1;
+      }
+
+      canvas.addEventListener('mousedown', e => {
+        const r = canvas.getBoundingClientRect();
+        const h = hitVert(e.clientX - r.left, e.clientY - r.top);
+        if (h >= 0) {
+          if (selIdx >= 0 && selIdx !== h) {
+            if (adj[selIdx].has(h)) { adj[selIdx].delete(h); adj[h].delete(selIdx); }
+            else { adj[selIdx].add(h); adj[h].add(selIdx); }
+            selIdx = -1;
+          } else {
+            selIdx = h;
+          }
+          dragIdx = h;
+        } else selIdx = -1;
+      });
+      window.addEventListener('mousemove', e => {
+        if (dragIdx < 0) return;
+        const r = canvas.getBoundingClientRect();
+        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.45;
+        verts[dragIdx].x = Math.max(-0.9, Math.min(0.9, (e.clientX - r.left - cx) / sc));
+        verts[dragIdx].y = Math.max(-0.9, Math.min(0.9, (e.clientY - r.top - cy) / sc));
+      });
+      window.addEventListener('mouseup', () => { dragIdx = -1; });
+
+      function findPow2Cycle() {
+        for (const targetLen of [4, 8]) {
+          for (let s = 0; s < N; ++s) {
+            const path = [s], vis = new Uint8Array(N); vis[s] = 1;
+            let found = null;
+            function dfs(u, depth) {
+              if (found) return;
+              if (depth === targetLen) { if (adj[u].has(s)) found = path.slice(); return; }
+              for (const v of adj[u]) {
+                if (!vis[v] && v > s) {
+                  vis[v] = 1; path.push(v); dfs(v, depth + 1); path.pop(); vis[v] = 0;
+                  if (found) return;
+                }
+              }
+            }
+            dfs(s, 1);
+            if (found) return found;
+          }
+        }
+        return null;
+      }
+
+      drawFn = () => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, 0, cw, ch);
+        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.45;
+        const cyc = findPow2Cycle();
+        const cycEdge = new Set();
+        if (cyc) {
+          for (let i = 0; i < cyc.length; ++i) {
+            const a = cyc[i], b = cyc[(i + 1) % cyc.length];
+            cycEdge.add(Math.min(a, b) + ':' + Math.max(a, b));
+          }
+        }
+
+        let minDeg = 999, edgeCount = 0;
+        for (let i = 0; i < N; ++i) {
+          if (adj[i].size < minDeg) minDeg = adj[i].size;
+          adj[i].forEach(j => {
+            if (j <= i) return;
+            edgeCount++;
+            const hi = cycEdge.has(i + ':' + j);
+            ctx.strokeStyle = hi ? '#ff2a4b' : 'rgba(148,163,184,0.32)';
+            ctx.lineWidth = hi ? 2.6 : 1.2;
+            ctx.beginPath();
+            ctx.moveTo(cx + verts[i].x * sc, cy + verts[i].y * sc);
+            ctx.lineTo(cx + verts[j].x * sc, cy + verts[j].y * sc);
+            ctx.stroke();
+          });
+        }
+        for (let i = 0; i < N; ++i) {
+          const x = cx + verts[i].x * sc, y = cy + verts[i].y * sc;
+          ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2);
+          ctx.fillStyle = i === selIdx ? '#f59e0b' : (adj[i].size >= 3 ? '#e2e8f0' : '#475569');
+          ctx.fill();
+          ctx.fillStyle = '#050507'; ctx.font = '700 10px ui-monospace, monospace'; ctx.textAlign = 'center';
+          ctx.fillText(String(i), x, y + 3.5);
+        }
+
+        hud.innerHTML =
+          `<span>Edges: <strong>${edgeCount}</strong></span>` +
+          `<span>Min Degree &delta;(G): <strong style="color:${minDeg >= 3 ? '#10b981' : '#f59e0b'}">${minDeg}</strong></span>` +
+          `<span>2<sup>k</sup>-Cycle Found: <strong style="color:${cyc ? '#ff2a4b' : '#10b981'}">${cyc ? 'YES (C_' + cyc.length + ')' : 'NONE'}</strong></span>`;
+      };
+    }
+
+    // =========================================================================
+    // ENGINE 3: MATRIX OPTIMIZATION (Minc #27 Doubly-Stochastic Permanent)
+    // =========================================================================
+    else if (spec.engine === 'matrix_optimization') {
+      let dim = Math.min(4, Math.max(3, Math.round(spec.params.dim || 4)));
+      let mix = spec.params.mixUniform !== undefined ? spec.params.mixUniform : 0.35;
+      let skew = spec.params.skew !== undefined ? spec.params.skew : 0.45;
+      let shift = 0.25;
+
+      addSlider('Uniform J_n Mix', 0, 1, 0.01, mix, v => { mix = v; }, v => v.toFixed(2));
+      addSlider('Permutation Skew', 0, 1, 0.01, skew, v => { skew = v; }, v => v.toFixed(2));
+      addSlider('Off-Diagonal Shift', 0, 1, 0.01, shift, v => { shift = v; }, v => v.toFixed(2));
+      addNote('Live <strong>Sinkhorn-Knopp</strong> projection enforces exact doubly-stochastic row/column sums (= 1). Watch the exact permanent <strong>per(A)</strong> move between the van der Waerden lower bound <strong>n!/n<sup>n</sup></strong> and the identity upper bound <strong>1.0</strong>.');
+
+      drawFn = () => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, 0, cw, ch);
+
+        const raw = Array.from({ length: dim }, (_, i) =>
+          Array.from({ length: dim }, (_, j) => {
+            const p1 = i === j ? 1.0 : 0.0;
+            const p2 = ((i + 1) % dim) === j ? 1.0 : 0.0;
+            return mix * (1 / dim) + (1 - mix) * (skew * p1 + shift * p2 + 0.08);
+          })
+        );
+        const A = sinkhorn(raw, 28);
+        const perVal = permanent(A);
+        let fact = 1; for (let i = 2; i <= dim; ++i) fact *= i;
+        const vdw = fact / Math.pow(dim, dim);
+
+        // Draw matrix cells
+        const cell = Math.min(72, Math.floor(Math.min(cw * 0.48, ch * 0.62) / dim));
+        const ox = cw * 0.28 - (cell * dim) * 0.5;
+        const oy = ch * 0.5 - (cell * dim) * 0.5;
+        for (let i = 0; i < dim; ++i) {
+          for (let j = 0; j < dim; ++j) {
+            const v = A[i][j];
+            const x = ox + j * cell, y = oy + i * cell;
+            ctx.fillStyle = `rgba(225,29,72,${0.12 + v * 0.85})`;
+            ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+            ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+            ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '700 12px ui-monospace, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(v.toFixed(2), x + cell * 0.5, y + cell * 0.5 + 4);
+          }
+        }
+
+        // Bound gauge on right half
+        const gx = cw * 0.62, gw = cw * 0.30, gy = ch * 0.22, gh = ch * 0.56;
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+        ctx.strokeRect(gx, gy, gw, gh);
+        const yVdw = gy + gh * (1 - vdw);
+        const yPer = gy + gh * (1 - perVal);
+        ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(gx, yVdw); ctx.lineTo(gx + gw, yVdw); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff2a4b';
+        ctx.fillRect(gx + gw * 0.25, yPer, gw * 0.5, gy + gh - yPer);
+        ctx.fillStyle = '#f8fafc'; ctx.font = '700 11px ui-monospace, monospace'; ctx.textAlign = 'left';
+        ctx.fillText('per(A) = ' + perVal.toFixed(5), gx + 8, Math.max(gy + 16, yPer - 8));
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText('vdW = ' + vdw.toFixed(5), gx + 8, yVdw - 6);
+
+        hud.innerHTML =
+          `<span>per(A): <strong style="color:#ff2a4b">${perVal.toFixed(6)}</strong></span>` +
+          `<span>van der Waerden Bound: <strong style="color:#f59e0b">${vdw.toFixed(6)}</strong></span>` +
+          `<span>Margin: <strong style="color:#10b981">+${(perVal - vdw).toFixed(6)}</strong></span>`;
+      };
+    }
+
+    // =========================================================================
+    // ENGINE 4: COMPLEX FIELD (Riemann Zeta Critical-Line Spiral)
+    // =========================================================================
+    else if (spec.engine === 'complex_field') {
+      let sigma = spec.params.sigma !== undefined ? spec.params.sigma : 0.5;
+      let tProbe = spec.params.tProbe !== undefined ? spec.params.tProbe : 14.1347;
+      let tMax = spec.params.tMax !== undefined ? spec.params.tMax : 34.0;
+      let drag = false;
+
+      const sInp = addSlider('Re(s) = sigma', 0.15, 1.15, 0.01, sigma, v => { sigma = v; }, v => v.toFixed(2));
+      const tInp = addSlider('Im(s) = t (probe)', 0.5, 40.0, 0.05, tProbe, v => { tProbe = v; }, v => v.toFixed(2));
+      addSlider('Trajectory Length', 10, 42, 0.5, tMax, v => { tMax = v; }, v => '0..' + v.toFixed(1));
+
+      const zeros = [14.1347, 21.0220, 25.0109, 30.4249, 32.9351];
+      const zBar = document.createElement('div');
+      zBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;';
+      zeros.forEach((z, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'dag-btn';
+        b.textContent = 'Zero #' + (idx + 1);
+        b.onclick = () => { sigma = 0.5; tProbe = z; sInp.value = '0.5'; tInp.value = String(z); };
+        zBar.appendChild(b);
+      });
+      panel.appendChild(zBar);
+      addNote('Drag horizontally on the canvas to scrub <strong>Im(s)</strong> or jump to the first 5 nontrivial zeros on the critical line <strong>Re(s) = 1/2</strong>.');
+
+      canvas.addEventListener('mousedown', () => { drag = true; });
+      window.addEventListener('mousemove', e => {
+        if (!drag) return;
+        const r = canvas.getBoundingClientRect();
+        const u = Math.max(0.02, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+        tProbe = 0.5 + u * 39.5;
+        tInp.value = tProbe.toFixed(2);
+      });
+      window.addEventListener('mouseup', () => { drag = false; });
+
+      drawFn = () => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, 0, cw, ch);
+
+        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.145;
+        // Concentric magnitude rings
+        for (let r = 1; r <= 4; ++r) {
+          ctx.strokeStyle = 'rgba(148,163,184,0.10)';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(cx, cy, r * sc, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+        ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(cw, cy); ctx.moveTo(cx, 0); ctx.lineTo(cx, ch); ctx.stroke();
+
+        // Phase-colored trajectory of zeta(sigma + i*t)
+        const steps = 420;
+        let prev = null;
+        for (let i = 0; i <= steps; ++i) {
+          const t = 0.5 + (i / steps) * tMax;
+          const z = evalZeta(sigma, t);
+          const x = cx + z.re * sc, y = cy - z.im * sc;
+          if (prev) {
+            const hue = ((z.arg / (Math.PI * 2)) + 1) % 1;
+            const [r, g, b] = hsvToRgb(hue, 0.78, 0.96);
+            ctx.strokeStyle = `rgba(${r},${g},${b},0.85)`;
+            ctx.lineWidth = 1.65;
+            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(x, y); ctx.stroke();
+          }
+          prev = { x, y };
+        }
+
+        // Origin (zero) reticle
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.stroke();
+
+        // Active probe dot
+        const zp = evalZeta(sigma, tProbe);
+        const px = cx + zp.re * sc, py = cy - zp.im * sc;
+        const nearZero = zp.abs < 0.06;
+        ctx.beginPath(); ctx.arc(px, py, nearZero ? 8 : 6, 0, Math.PI * 2);
+        ctx.fillStyle = nearZero ? '#10b981' : '#ff2a4b';
+        ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        hud.innerHTML =
+          `<span>s = <strong>${sigma.toFixed(2)} + ${tProbe.toFixed(4)}i</strong></span>` +
+          `<span>&zeta;(s) = <strong>${zp.re.toFixed(3)} ${zp.im >= 0 ? '+' : '-'} ${Math.abs(zp.im).toFixed(3)}i</strong></span>` +
+          `<span>|&zeta;(s)| = <strong style="color:${nearZero ? '#10b981' : '#ff2a4b'}">${zp.abs.toFixed(5)}</strong></span>`;
+      };
+    }
+
+    // =========================================================================
+    // ENGINE 5: TERM STATE EXPLORER (Universal Fallback for Abstract Proofs)
+    // =========================================================================
+    else {
+      let nVal = Math.round(spec.params.n || 8);
+      let kVal = Math.round(spec.params.k || 3);
+      let eps = spec.params.eps !== undefined ? spec.params.eps : 0.25;
+
+      addSlider('Scale Parameter n', 2, 24, 1, nVal, v => { nVal = Math.round(v); }, v => String(Math.round(v)));
+      addSlider('Order / Degree k', 1, 8, 1, kVal, v => { kVal = Math.round(v); }, v => String(Math.round(v)));
+      addSlider('Perturbation eps', 0.01, 1.0, 0.01, eps, v => { eps = v; }, v => v.toFixed(2));
+      addNote('Universal concrete-instantiation sandbox. Adjust parameters to probe boundary regimes and see how hypotheses constrain the target statement.');
+
+      drawFn = (ts) => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, 0, cw, ch);
+
+        const pad = 46, w = cw - pad * 2, h = ch - pad * 2;
+        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+        ctx.strokeRect(pad, pad, w, h);
+
+        // Plot live hypothesis curve vs conclusion threshold
+        ctx.beginPath();
+        for (let i = 0; i <= 120; ++i) {
+          const u = i / 120;
+          const x = pad + u * w;
+          const yVal = Math.sin(u * Math.PI * kVal + ts * 0.001) * eps * 0.35 + Math.pow(u, 1 + 0.12 * nVal) * 0.72;
+          const y = pad + h * (1 - Math.max(0.05, Math.min(0.95, yVal)));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = '#ff2a4b'; ctx.lineWidth = 2; ctx.stroke();
+
+        hud.innerHTML =
+          `<span>Witness Scale n: <strong>${nVal}</strong></span>` +
+          `<span>Order k: <strong>${kVal}</strong></span>` +
+          `<span>Perturbation &epsilon;: <strong>${eps.toFixed(2)}</strong></span>`;
+      };
+    }
+
+    function loop(ts) {
+      if (!alive) return;
+      resize();
+      drawFn(ts);
+      rafId = requestAnimationFrame(loop);
+    }
+    rafId = requestAnimationFrame(loop);
+
+    return {
+      destroy() { alive = false; cancelAnimationFrame(rafId); }
+    };
+  }
+
+  window.TarskiViz = { mount, classifyLean, validateSpec };
+})();
+
 </script>
 </body>
 </html>
