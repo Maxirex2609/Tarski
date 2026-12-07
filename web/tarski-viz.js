@@ -1,10 +1,18 @@
-/* TARSKI Intuition Layer — 120 FPS 3Blue1Brown-Style 3D Mathematical Sandbox (10x Batched + Bulletproof UI) */
+/* TARSKI Intuition Layer — 120 FPS Generalized 3Blue1Brown 3D Mathematical Sandbox */
 (function () {
   'use strict';
 
   const ALLOWED_ENGINES = new Set([
     'manifold_projection', 'extremal_graph', 'matrix_optimization', 'complex_field', 'term_state_explorer'
   ]);
+
+  function getLiveDag() {
+    try {
+      if (typeof DAG_DATA !== 'undefined' && DAG_DATA && DAG_DATA.nodes) return DAG_DATA;
+    } catch (_) {}
+    if (window.DAG_DATA && window.DAG_DATA.nodes) return window.DAG_DATA;
+    return null;
+  }
 
   function qNorm(q) {
     const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
@@ -45,11 +53,11 @@
   }
 
   const MODELS = [
-    { id: 0, key: 'manifold_projection', label: '4D Hopf S³',    eq: 'π: S³ ⊂ ℝ⁴ → S²  ·  Stereographic Clifford Torus Fibers  ·  SO(4) Rotation' },
-    { id: 1, key: 'extremal_graph',      label: 'Basis kA',      eq: 'A + A = {a₁ + a₂}  ·  Minimal Asymptotic Basis & Uncovered Gap Test' },
-    { id: 2, key: 'complex_field',       label: 'Zeta ζ(s)',     eq: 'ζ(σ + it) = η(s) / (1 − 2¹⁻ˢ)  ·  Critical Line Re(s) = ½' },
-    { id: 3, key: 'matrix_optimization', label: 'Birkhoff Π₄',   eq: 'Π₄ = conv{P_σ : σ ∈ S₄}  ·  per((1−λ)J/n + λP) ≥ n!/nⁿ' },
-    { id: 4, key: 'term_state_explorer', label: 'Proof Profile', eq: 'Live 3D Proof Depth–Width–Degree Manifold from DAG_DATA' }
+    { id: 0, key: 'manifold_projection', label: '4D Hopf S³',     eq: 'π: S³ ⊂ ℝ⁴ → S²  ·  Stereographic Clifford Torus Fibers  ·  SO(4) Rotation' },
+    { id: 1, key: 'extremal_graph',      label: 'Basis kA',       eq: 'A + A = {a₁ + a₂}  ·  Minimal Asymptotic Basis & Uncovered Gap Test' },
+    { id: 2, key: 'complex_field',       label: 'Zeta ζ(s)',      eq: 'ζ(σ + it) = η(s) / (1 − 2¹⁻ˢ)  ·  Critical Line Re(s) = ½' },
+    { id: 3, key: 'matrix_optimization', label: 'Birkhoff Π₄',    eq: 'Π₄ = conv{P_σ : σ ∈ S₄}  ·  per((1−λ)J/n + λP) ≥ n!/nⁿ' },
+    { id: 4, key: 'term_state_explorer', label: 'Proof Manifold', eq: 'Live 3D Parametric Proof-Flow Manifold synthesized directly from DAG_DATA' }
   ];
 
   const C = {
@@ -57,15 +65,12 @@
     purple: '#9a72ac', white: '#f8fafc', grid: 'rgba(148,163,184,0.13)', axis: 'rgba(226,232,240,0.42)'
   };
 
-  // ---- Precomputed Tables for 10x Faster Frame Times ----
   const LN_TABLE = new Float64Array(37);
   for (let n = 1; n <= 36; ++n) LN_TABLE[n] = Math.log(n);
 
   const HOPF_FIBERS = (function () {
-    const etas = [0.55, 0.7854, 1.05];
-    const colors = [C.teal, C.gold, C.purple];
-    const nFibers = 10, STEPS = 52;
-    const list = [];
+    const etas = [0.55, 0.7854, 1.05], colors = [C.teal, C.gold, C.purple];
+    const nFibers = 10, STEPS = 52, list = [];
     for (let ei = 0; ei < etas.length; ++ei) {
       const ce = Math.cos(etas[ei]), se = Math.sin(etas[ei]);
       for (let fi = 0; fi < nFibers; ++fi) {
@@ -123,17 +128,11 @@
   function evalZeta(sigma, t) {
     let er = 0, ei = 0, sgn = 1;
     for (let n = 1; n <= 32; ++n) {
-      const ln = LN_TABLE[n];
-      const mag = Math.exp(-sigma * ln);
-      const ang = -t * ln;
-      er += sgn * mag * Math.cos(ang);
-      ei += sgn * mag * Math.sin(ang);
-      sgn = -sgn;
+      const ln = LN_TABLE[n], mag = Math.exp(-sigma * ln), ang = -t * ln;
+      er += sgn * mag * Math.cos(ang); ei += sgn * mag * Math.sin(ang); sgn = -sgn;
     }
-    const ln2 = LN_TABLE[2];
-    const m2 = Math.exp((1 - sigma) * ln2), a2 = -t * ln2;
-    const dr = 1 - m2 * Math.cos(a2), di = -m2 * Math.sin(a2);
-    const den = dr * dr + di * di || 1e-9;
+    const ln2 = LN_TABLE[2], m2 = Math.exp((1 - sigma) * ln2), a2 = -t * ln2;
+    const dr = 1 - m2 * Math.cos(a2), di = -m2 * Math.sin(a2), den = dr * dr + di * di || 1e-9;
     return [(er * dr + ei * di) / den, (ei * dr - er * di) / den];
   }
 
@@ -158,40 +157,63 @@
     return { N, A, rep, pairs, covered, gaps };
   }
 
+  // Build a rich 3D Proof-Flow Manifold directly from any proof's real DAG_DATA
   function extractDagProfile() {
-    if (typeof window.DAG_DATA !== 'undefined' && window.DAG_DATA && window.DAG_DATA.nodes && window.DAG_DATA.nodes.length) {
-      const nodes = window.DAG_DATA.nodes, byDepth = new Map();
-      let maxD = 1;
+    const dag = getLiveDag();
+    if (dag && dag.nodes && dag.nodes.length) {
+      const nodes = dag.nodes, byDepth = new Map();
+      let maxD = 1, targetName = '';
       for (let i = 0; i < nodes.length; ++i) {
-        const d = Number(nodes[i].depth || nodes[i].layer || 0) || 0;
+        const n = nodes[i];
+        const d = Number(n.depth !== undefined ? n.depth : (n.layer || 0)) || 0;
         if (d > maxD) maxD = d;
-        const cur = byDepth.get(d) || { count: 0, crit: 0 };
+        const cur = byDepth.get(d) || { count: 0, crit: 0, repName: '' };
         cur.count++;
-        if (nodes[i].is_critical || nodes[i].critical || nodes[i].crit || nodes[i].is_target) cur.crit++;
+        const isCrit = !!(n.is_critical || n.critical || n.crit || n.on_critical_path || n.isTarget || n.is_target);
+        if (isCrit) { cur.crit++; if (!cur.repName && n.name) cur.repName = n.name; }
+        if (!cur.repName && n.name) cur.repName = n.name;
+        if (n.isTarget || n.is_target) targetName = n.name || targetName;
         byDepth.set(d, cur);
       }
-      const layers = []; let maxW = 1;
-      for (let d = 0; d <= maxD; ++d) {
-        const v = byDepth.get(d) || { count: 0, crit: 0 };
-        if (v.count > maxW) maxW = v.count;
-        layers.push({ d, count: v.count, crit: v.crit });
+      // Bin into up to 24 clean depth strata so huge proofs stay crisp and 120 FPS
+      const numBins = Math.min(24, Math.max(6, maxD + 1));
+      const layers = [];
+      let maxW = 1;
+      for (let b = 0; b < numBins; ++b) {
+        const d0 = Math.floor((b / numBins) * (maxD + 1));
+        const d1 = Math.max(d0, Math.floor(((b + 1) / numBins) * (maxD + 1)) - 1);
+        let cnt = 0, cr = 0, rep = '';
+        for (let d = d0; d <= d1; ++d) {
+          const v = byDepth.get(d);
+          if (v) { cnt += v.count; cr += v.crit; if (!rep && v.repName) rep = v.repName; }
+        }
+        if (cnt > maxW) maxW = cnt;
+        layers.push({ d: d0, count: cnt, crit: cr, repName: rep });
       }
-      return { layers, maxD, maxW, totalNodes: nodes.length, totalEdges: (window.DAG_DATA.edges || []).length };
+      return { layers, maxD, maxW, totalNodes: nodes.length, totalEdges: (dag.edges || []).length, targetName };
     }
     const layers = [];
     for (let d = 0; d <= 16; ++d) {
       const c = Math.max(1, Math.round(4 + 28 * Math.sin((d / 16) * Math.PI)));
-      layers.push({ d, count: c, crit: Math.max(1, Math.round(c * 0.2)) });
+      layers.push({ d, count: c, crit: Math.max(1, Math.round(c * 0.25)), repName: 'Lemma_' + d });
     }
-    return { layers, maxD: 16, maxW: 32, totalNodes: 280, totalEdges: 640 };
+    return { layers, maxD: 16, maxW: 32, totalNodes: 280, totalEdges: 640, targetName: 'Proof' };
   }
 
   function classifyLean(name, sig) {
-    const text = (String(name || '') + ' ' + String(sig || '')).toLowerCase();
-    if (/poincare|smooth|manifold|sphere|topo|geom|bundle|homotopy|hopf|exotic/.test(text)) return 'manifold_projection';
-    if (/erdos|prime|basis|residue|graph|ramsey|extremal|number|mod|sumset|additive/.test(text)) return 'extremal_graph';
-    if (/permanent|matrix|birkhoff|minc|polytope|eigen|norm|convex|determinant/.test(text)) return 'matrix_optimization';
-    if (/zeta|riemann|complex|analytic|holomorphic|fourier|harmonic|dirichlet/.test(text)) return 'complex_field';
+    let text = (String(name || '') + ' ' + String(sig || '')).toLowerCase();
+    // Also sample live DAG node names so every proof auto-classifies accurately!
+    const dag = getLiveDag();
+    if (dag && dag.nodes && dag.nodes.length) {
+      const step = Math.max(1, Math.floor(dag.nodes.length / 40));
+      for (let i = 0; i < dag.nodes.length; i += step) {
+        if (dag.nodes[i] && dag.nodes[i].name) text += ' ' + String(dag.nodes[i].name).toLowerCase();
+      }
+    }
+    if (/poincare|smooth|manifold|sphere|topo|homotopy|hopf|exotic|diffeo/.test(text)) return 'manifold_projection';
+    if (/erdos|prime|basis|residue|graph|ramsey|extremal|sumset|additive|turan|plactic|partition/.test(text)) return 'extremal_graph';
+    if (/permanent|matrix|birkhoff|minc|polytope|simplex|hyperplane|eigen|convex|determinant|ehrhart/.test(text)) return 'matrix_optimization';
+    if (/zeta|riemann|complex|analytic|holomorphic|fourier|harmonic|dirichlet|ode|legendre|series/.test(text)) return 'complex_field';
     return 'term_state_explorer';
   }
 
@@ -272,8 +294,6 @@
     container.appendChild(shell);
 
     titleEl.textContent = spec.title;
-
-    // Prevent canvas pointerdown from ever intercepting HUD/dock button clicks
     dock.addEventListener('pointerdown', (e) => e.stopPropagation());
     topRight.addEventListener('pointerdown', (e) => e.stopPropagation());
 
@@ -286,7 +306,6 @@
     const basisDropped = buildAdditiveBasis(true);
     const dagProf = extractDagProfile();
 
-    // Cached Zeta mesh (recomputed only when tBase shifts > 0.08 -> 20x faster!)
     let zetaCacheT = -999, zetaMesh = null;
     function getZetaMesh(tBase) {
       if (zetaMesh && Math.abs(tBase - zetaCacheT) < 0.08) return zetaMesh;
@@ -318,7 +337,7 @@
       if (activeModel === 1) return 'Drop B ⊂ A';
       if (activeModel === 2) return 'Pin Zeros';
       if (activeModel === 3) return 'Trace per(A)';
-      return 'Critical Spine';
+      return 'Isolate Spine';
     }
 
     function syncDock() {
@@ -338,7 +357,6 @@
     }
 
     fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFs(); });
-
     MODELS.forEach(m => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = m.label; b.setAttribute('data-model', String(m.id));
@@ -364,14 +382,13 @@
     let W = 2, H = 2, dpr = 1, bgGrad = null;
     function resize() {
       const r = stage.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const nw = Math.max(2, Math.floor(r.width * dpr));
-      const nh = Math.max(2, Math.floor(r.height * dpr));
+      const nw = Math.floor(r.width * dpr), nh = Math.floor(r.height * dpr);
       if (canvas.width !== nw || canvas.height !== nh) {
         W = nw; H = nh; canvas.width = W; canvas.height = H;
         bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.48, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-        bgGrad.addColorStop(0, '#0d1322');
-        bgGrad.addColorStop(1, '#05070c');
+        bgGrad.addColorStop(0, '#0d1322'); bgGrad.addColorStop(1, '#05070c');
       }
     }
 
@@ -411,17 +428,14 @@
       const s = fovScale / depth;
       return { sx: W * 0.5 + cam.panX + rx * s, sy: H * 0.5 + cam.panY - ry * s };
     }
-
     function drawText3D(pos, text, color, size) {
       const p = project3D(pos[0], pos[1], pos[2]);
       if (!p) return;
       ctx.font = '600 ' + ((size || 11) * dpr) + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = color;
-      ctx.fillText(text, p.sx + 5 * dpr, p.sy - 4 * dpr);
+      ctx.fillStyle = color; ctx.fillText(text, p.sx + 5 * dpr, p.sy - 4 * dpr);
     }
 
     function drawAxes(len, lx, ly, lz) {
-      // Batched floor grid in 1 draw call
       ctx.strokeStyle = C.grid; ctx.lineWidth = 0.8 * dpr;
       ctx.beginPath();
       for (let k = -4; k <= 4; ++k) {
@@ -433,7 +447,6 @@
       }
       ctx.stroke();
 
-      // Batched axes in 1 draw call
       ctx.strokeStyle = C.axis; ctx.lineWidth = 1.15 * dpr;
       ctx.beginPath();
       const segs = [[[-len, 0, 0], [len, 0, 0]], [[0, -len, 0], [0, len, 0]], [[0, 0, -len], [0, 0, len]]];
@@ -452,23 +465,18 @@
       drawAxes(1.9, 'x', 'y', 'z');
       const aXW = simTime * 0.45, twist = paramSmooth * 1.65;
       const cXW = Math.cos(aXW), sXW = Math.sin(aXW);
-
       for (let k = 0; k < HOPF_FIBERS.length; ++k) {
         const f = HOPF_FIBERS[k], pts = f.pts, STEPS = f.steps;
-        ctx.strokeStyle = f.color;
-        ctx.globalAlpha = f.ei === 1 ? 0.90 : 0.56;
+        ctx.strokeStyle = f.color; ctx.globalAlpha = f.ei === 1 ? 0.90 : 0.56;
         ctx.lineWidth = (f.ei === 1 ? 1.8 : 1.1) * dpr;
         ctx.beginPath();
         let started = false, beadPt = null;
         const bIdx = f.ei === 1 ? Math.floor(((simTime * 0.35 + f.fi * 0.13) % 1) * STEPS) : -1;
-
         for (let s = 0; s <= STEPS; ++s) {
           let x = pts[s * 4 + 0], y = pts[s * 4 + 1], z = pts[s * 4 + 2], w = pts[s * 4 + 3];
-          const nx = x * cXW - w * sXW, nw = x * sXW + w * cXW;
-          x = nx; w = nw;
+          const nx = x * cXW - w * sXW, nw = x * sXW + w * cXW; x = nx; w = nw;
           if (twist > 0.001) {
-            const sh = twist * Math.sin(w * Math.PI);
-            const cs = Math.cos(sh), ss = Math.sin(sh);
+            const sh = twist * Math.sin(w * Math.PI), cs = Math.cos(sh), ss = Math.sin(sh);
             const tx = x * cs - y * ss; y = x * ss + y * cs; x = tx;
           }
           const denom = Math.max(0.28, 1.25 - w);
@@ -478,10 +486,7 @@
           if (s === bIdx) beadPt = p;
         }
         ctx.stroke();
-        if (beadPt) {
-          ctx.globalAlpha = 1.0; ctx.fillStyle = C.white;
-          ctx.beginPath(); ctx.arc(beadPt.sx, beadPt.sy, 2.5 * dpr, 0, Math.PI * 2); ctx.fill();
-        }
+        if (beadPt) { ctx.globalAlpha = 1.0; ctx.fillStyle = C.white; ctx.beginPath(); ctx.arc(beadPt.sx, beadPt.sy, 2.5 * dpr, 0, Math.PI * 2); ctx.fill(); }
       }
       ctx.globalAlpha = 1.0;
       readout.innerHTML =
@@ -492,40 +497,26 @@
     function drawAdditiveBasis() {
       const data = paramToggle ? basisDropped : basisFull;
       drawAxes(1.85, 'a₁ ∈ A', 'r_A(a₁+a₂)', 'a₂ ∈ A');
-
-      // Batched stems & dots (2 passes instead of 400!)
       for (let parity = 0; parity < 2; ++parity) {
         const col = parity === 0 ? C.teal : C.gold;
         ctx.strokeStyle = col; ctx.lineWidth = 1.35 * dpr;
-        ctx.beginPath();
-        const tops = [];
+        ctx.beginPath(); const tops = [];
         for (let i = 0; i < data.pairs.length; ++i) {
-          const sum = data.pairs[i][2];
-          if ((sum & 1) !== parity) continue;
-          const x = (data.pairs[i][0] / data.N) * 3.2 - 1.6;
-          const z = (data.pairs[i][1] / data.N) * 3.2 - 1.6;
+          const sum = data.pairs[i][2]; if ((sum & 1) !== parity) continue;
+          const x = (data.pairs[i][0] / data.N) * 3.2 - 1.6, z = (data.pairs[i][1] / data.N) * 3.2 - 1.6;
           const h = Math.min(1.55, data.rep[sum] * 0.16);
           const p0 = project3D(x, 0, z), p1 = project3D(x, h, z);
           if (p0 && p1) { ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); tops.push(p1); }
         }
         ctx.stroke();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        for (let i = 0; i < tops.length; ++i) {
-          ctx.moveTo(tops[i].sx + 2.2 * dpr, tops[i].sy);
-          ctx.arc(tops[i].sx, tops[i].sy, 2.2 * dpr, 0, Math.PI * 2);
-        }
+        ctx.fillStyle = col; ctx.beginPath();
+        for (let i = 0; i < tops.length; ++i) { ctx.moveTo(tops[i].sx + 2.2 * dpr, tops[i].sy); ctx.arc(tops[i].sx, tops[i].sy, 2.2 * dpr, 0, Math.PI * 2); }
         ctx.fill();
       }
-
       for (let n = 0; n < data.N; ++n) {
-        const x = (n / (data.N - 1)) * 3.4 - 1.7;
-        const covered = data.rep[n] > 0;
+        const x = (n / (data.N - 1)) * 3.4 - 1.7, covered = data.rep[n] > 0;
         const p = project3D(x, -0.35, 1.95);
-        if (p) {
-          ctx.fillStyle = covered ? C.green : C.coral;
-          ctx.beginPath(); ctx.arc(p.sx, p.sy, (covered ? 2.5 : 4.2) * dpr, 0, Math.PI * 2); ctx.fill();
-        }
+        if (p) { ctx.fillStyle = covered ? C.green : C.coral; ctx.beginPath(); ctx.arc(p.sx, p.sy, (covered ? 2.5 : 4.2) * dpr, 0, Math.PI * 2); ctx.fill(); }
       }
       drawText3D([-1.72, -0.52, 1.95], 'ℕ coverage [0..63]: ' + (paramToggle ? 'UNCOVERED GAPS EXPOSED' : '100% COVERED'), paramToggle ? C.coral : C.green, 10.5);
       const gapStr = data.gaps.length ? data.gaps.slice(0, 8).join(', ') + (data.gaps.length > 8 ? '…' : '') : 'none';
@@ -538,13 +529,10 @@
       drawAxes(1.9, 'Re(s) = σ', '|ζ(s)|', 'Im(s) = t');
       const tBase = paramToggle ? 12.0 : (10.0 + simTime * 1.1);
       const mesh = getZetaMesh(tBase);
-
       ctx.strokeStyle = 'rgba(88,196,221,0.50)'; ctx.lineWidth = 1.0 * dpr;
-      ctx.beginPath();
-      let critRow = null;
+      ctx.beginPath(); let critRow = null;
       for (let i = 0; i <= mesh.nS; ++i) {
-        const row = mesh.rows[i];
-        if (row.isCrit) { critRow = row.pts; continue; }
+        const row = mesh.rows[i]; if (row.isCrit) { critRow = row.pts; continue; }
         let st = false;
         for (let j = 0; j <= mesh.nT; ++j) {
           const pt = project3D(row.pts[j][0], row.pts[j][1], row.pts[j][2]);
@@ -553,24 +541,19 @@
         }
       }
       ctx.stroke();
-
       ctx.strokeStyle = 'rgba(154,114,172,0.34)'; ctx.lineWidth = 0.85 * dpr;
       ctx.beginPath();
       for (let j = 0; j <= mesh.nT; j += 2) {
         let st = false;
         for (let i = 0; i <= mesh.nS; ++i) {
-          const v = mesh.rows[i].pts[j];
-          const pt = project3D(v[0], v[1], v[2]);
+          const v = mesh.rows[i].pts[j], pt = project3D(v[0], v[1], v[2]);
           if (!pt) { st = false; continue; }
           if (!st) { ctx.moveTo(pt.sx, pt.sy); st = true; } else ctx.lineTo(pt.sx, pt.sy);
         }
       }
       ctx.stroke();
-
       if (critRow) {
-        ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4 * dpr;
-        ctx.beginPath();
-        let st = false;
+        ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4 * dpr; ctx.beginPath(); let st = false;
         for (let j = 0; j <= mesh.nT; ++j) {
           const pt = project3D(critRow[j][0], critRow[j][1], critRow[j][2]);
           if (!pt) { st = false; continue; }
@@ -578,12 +561,9 @@
         }
         ctx.stroke();
       }
-
-      const zeros = [14.1347, 21.0220, 25.0109, 30.4249, 32.9351, 37.5862];
-      zeros.forEach(t0 => {
+      [14.1347, 21.0220, 25.0109, 30.4249, 32.9351, 37.5862].forEach(t0 => {
         if (t0 >= tBase && t0 <= tBase + 22.0) {
-          const z = ((t0 - tBase) / 22.0) * 3.4 - 1.7;
-          const p = project3D(0, 0, z);
+          const z = ((t0 - tBase) / 22.0) * 3.4 - 1.7, p = project3D(0, 0, z);
           if (p) {
             ctx.fillStyle = C.coral; ctx.beginPath(); ctx.arc(p.sx, p.sy, 4.2 * dpr, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = C.white; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
@@ -591,7 +571,6 @@
           }
         }
       });
-
       readout.innerHTML =
         'Critical Strip σ ∈ [0.08, 1.32] &nbsp;|&nbsp; Im(s) ∈ [' + tBase.toFixed(1) + ', ' + (tBase + 22).toFixed(1) + ']<br>' +
         '<span style="color:#f0c05a">Gold curve: Re(s) = ½</span> &nbsp;·&nbsp; <span style="color:#fc6255">Coral markers: non-trivial zeros</span>';
@@ -599,36 +578,24 @@
 
     function drawBirkhoff() {
       drawAxes(1.85, 'e₁', 'e₂', 'e₃');
-      ctx.strokeStyle = 'rgba(88,196,221,0.68)'; ctx.lineWidth = 1.35 * dpr;
-      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(88,196,221,0.68)'; ctx.lineWidth = 1.35 * dpr; ctx.beginPath();
       for (let i = 0; i < PI4.edges.length; ++i) {
         const a = PI4.verts[PI4.edges[i][0]], b = PI4.verts[PI4.edges[i][1]];
         const p1 = project3D(a.x, a.y, a.z), p2 = project3D(b.x, b.y, b.z);
         if (p1 && p2) { ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); }
       }
       ctx.stroke();
-
-      ctx.fillStyle = C.teal;
-      ctx.beginPath();
+      ctx.fillStyle = C.teal; ctx.beginPath();
       for (let i = 0; i < PI4.verts.length; ++i) {
         const v = PI4.verts[i], p = project3D(v.x, v.y, v.z);
         if (p) { ctx.moveTo(p.sx + 3.0 * dpr, p.sy); ctx.arc(p.sx, p.sy, 3.0 * dpr, 0, Math.PI * 2); }
       }
       ctx.fill();
-
       const o = project3D(0, 0, 0);
-      if (o) {
-        ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(o.sx, o.sy, 5.2 * dpr, 0, Math.PI * 2); ctx.fill();
-        drawText3D([0.08, 0.08, 0], 'J₄/4 (min per = 3/32)', C.gold, 10.5);
-      }
-
-      const lam = paramToggle ? (0.5 + 0.5 * Math.sin(simTime * 1.1)) : 0.62;
-      const vT = PI4.verts[0];
+      if (o) { ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(o.sx, o.sy, 5.2 * dpr, 0, Math.PI * 2); ctx.fill(); drawText3D([0.08, 0.08, 0], 'J₄/4 (min per = 3/32)', C.gold, 10.5); }
+      const lam = paramToggle ? (0.5 + 0.5 * Math.sin(simTime * 1.1)) : 0.62, vT = PI4.verts[0];
       const p0 = project3D(0, 0, 0), pV = project3D(vT.x, vT.y, vT.z);
-      if (p0 && pV) {
-        ctx.strokeStyle = C.coral; ctx.lineWidth = 2.0 * dpr;
-        ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(pV.sx, pV.sy); ctx.stroke();
-      }
+      if (p0 && pV) { ctx.strokeStyle = C.coral; ctx.lineWidth = 2.0 * dpr; ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(pV.sx, pV.sy); ctx.stroke(); }
       const ap = project3D(vT.x * lam, vT.y * lam, vT.z * lam);
       if (ap) { ctx.fillStyle = C.coral; ctx.beginPath(); ctx.arc(ap.sx, ap.sy, 4.6 * dpr, 0, Math.PI * 2); ctx.fill(); }
       const a0 = (1 - lam) / 4, d0 = a0 + lam;
@@ -638,47 +605,78 @@
         '<span style="color:#94a3b8">Exact 24-vertex, 36-edge Permutohedron Π₄ ⊂ ℝ³ (Birkhoff Polytope shadow)</span>';
     }
 
-    function drawProofProfile() {
-      drawAxes(1.85, 'Depth d', 'Layer Width w(d)', 'Criticality');
+    // ---- MODEL 4: Generalized 3b1b 3D Parametric Proof-Flow Manifold (Live from ANY proof's DAG_DATA) ----
+    function drawProofManifold() {
+      drawAxes(1.85, 'Re(branch)', 'Deduction Depth d', 'Im(branch)');
       const L = dagProf.layers, nL = L.length;
       if (nL < 2) return;
-      const ptsW = [], ptsC = [];
-      ctx.strokeStyle = 'rgba(88,196,221,0.42)'; ctx.lineWidth = 1.1 * dpr;
+      const nMeridians = 12, ringPts = [];
+
+      // 1. Horizontal depth-stratum circles sized by real layer width w(d)
+      ctx.strokeStyle = paramToggle ? 'rgba(88,196,221,0.18)' : 'rgba(88,196,221,0.52)';
+      ctx.lineWidth = 1.05 * dpr;
       ctx.beginPath();
       for (let i = 0; i < nL; ++i) {
-        const x = (i / Math.max(1, nL - 1)) * 3.2 - 1.6;
-        const yW = (L[i].count / Math.max(1, dagProf.maxW)) * 1.65;
-        const yC = (L[i].crit / Math.max(1, dagProf.maxW)) * 1.65;
-        ptsW.push([x, yW, -0.35]); ptsC.push([x, yC, 0.35]);
-        const b = project3D(x, 0, -0.35), t = project3D(x, yW, -0.35);
-        if (b && t) { ctx.moveTo(b.sx, b.sy); ctx.lineTo(t.sx, t.sy); }
+        const y = -1.45 + (i / (nL - 1)) * 2.9;
+        const rad = 0.16 + Math.sqrt(L[i].count / Math.max(1, dagProf.maxW)) * 1.18;
+        const ring = [];
+        for (let m = 0; m <= nMeridians; ++m) {
+          const ang = (m / nMeridians) * Math.PI * 2 + i * 0.12;
+          const pt3 = [Math.cos(ang) * rad, y, Math.sin(ang) * rad];
+          ring.push(pt3);
+          const p = project3D(pt3[0], pt3[1], pt3[2]);
+          if (p) { if (m === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy); }
+        }
+        ringPts.push(ring);
       }
       ctx.stroke();
 
-      ctx.strokeStyle = C.teal; ctx.lineWidth = 2.1 * dpr;
+      // 2. Smooth vertical deduction geodesics connecting Axioms -> Lemmas -> Target
+      ctx.strokeStyle = paramToggle ? 'rgba(154,114,172,0.14)' : 'rgba(154,114,172,0.40)';
+      ctx.lineWidth = 0.95 * dpr;
       ctx.beginPath();
+      for (let m = 0; m < nMeridians; ++m) {
+        let st = false;
+        for (let i = 0; i < nL; ++i) {
+          const v = ringPts[i][m], p = project3D(v[0], v[1], v[2]);
+          if (!p) { st = false; continue; }
+          if (!st) { ctx.moveTo(p.sx, p.sy); st = true; } else ctx.lineTo(p.sx, p.sy);
+        }
+      }
+      ctx.stroke();
+
+      // 3. Helical Golden Critical Path Spine + traveling proof-flow pulse
+      ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4 * dpr;
+      ctx.beginPath();
+      const spine3 = [];
       for (let i = 0; i < nL; ++i) {
-        const p = project3D(ptsW[i][0], ptsW[i][1], ptsW[i][2]);
+        const y = -1.45 + (i / (nL - 1)) * 2.9;
+        const crFrac = L[i].crit / Math.max(1, dagProf.maxW);
+        const rad = 0.08 + Math.sqrt(crFrac) * 0.55;
+        const ang = (i / Math.max(1, nL - 1)) * Math.PI * 3.0 + simTime * 0.25;
+        const v = [Math.cos(ang) * rad, y, Math.sin(ang) * rad];
+        spine3.push(v);
+        const p = project3D(v[0], v[1], v[2]);
         if (p) { if (i === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy); }
       }
       ctx.stroke();
 
-      ctx.strokeStyle = C.gold; ctx.lineWidth = 2.3 * dpr;
-      ctx.beginPath();
-      for (let i = 0; i < nL; ++i) {
-        const p = project3D(ptsC[i][0], ptsC[i][1], ptsC[i][2]);
-        if (p) { if (i === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy); }
+      const sweepF = ((simTime * 0.22) % 1) * (nL - 1);
+      const sIdx = Math.min(nL - 1, Math.floor(sweepF));
+      const sp = project3D(spine3[sIdx][0], spine3[sIdx][1], spine3[sIdx][2]);
+      if (sp) {
+        ctx.fillStyle = C.white; ctx.beginPath(); ctx.arc(sp.sx, sp.sy, 4.5 * dpr, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = C.gold; ctx.lineWidth = 1.6 * dpr; ctx.stroke();
       }
-      ctx.stroke();
 
-      const sweep = Math.floor(((simTime * 0.18) % 1) * nL);
-      const sp = project3D(ptsW[sweep][0], ptsW[sweep][1], ptsW[sweep][2]);
-      if (sp) { ctx.fillStyle = C.white; ctx.beginPath(); ctx.arc(sp.sx, sp.sy, 4.2 * dpr, 0, Math.PI * 2); ctx.fill(); }
-      drawText3D([-1.6, -0.18, -0.35], 'Axioms (d=0)', C.gold, 10);
-      drawText3D([1.35, -0.18, -0.35], 'Target (d=' + dagProf.maxD + ')', C.teal, 10);
+      drawText3D([0.2, -1.52, 0], 'Axioms (d = 0)', C.gold, 10.5);
+      drawText3D([0.15, 1.54, 0], 'Target Theorem (d = ' + dagProf.maxD + ')', C.teal, 10.5);
+
+      const rep = L[sIdx].repName || ('Depth ' + L[sIdx].d);
+      const shortRep = rep.length > 44 ? '…' + rep.slice(-42) : rep;
       readout.innerHTML =
-        'Live DAG: ' + dagProf.totalNodes.toLocaleString() + ' nodes · ' + dagProf.totalEdges.toLocaleString() + ' edges · depth ' + dagProf.maxD + '<br>' +
-        '<span style="color:#58c4dd">Layer d=' + L[sweep].d + ': ' + L[sweep].count + ' nodes</span> &nbsp;|&nbsp; <span style="color:#f0c05a">' + L[sweep].crit + ' on critical spine</span>';
+        'Live Proof Manifold: ' + dagProf.totalNodes.toLocaleString() + ' nodes · ' + dagProf.totalEdges.toLocaleString() + ' edges · depth ' + dagProf.maxD + '<br>' +
+        '<span style="color:#f0c05a">Stratum d=' + L[sIdx].d + ' (' + L[sIdx].count + ' nodes)</span> &nbsp;·&nbsp; <span style="color:#58c4dd">' + shortRep + '</span>';
     }
 
     let lastTs = 0, fpsSmooth = 120;
@@ -689,6 +687,7 @@
       lastTs = ts;
       if (dt > 0.001) fpsSmooth = fpsSmooth * 0.92 + (1 / dt) * 0.08;
       resize();
+      if (W < 4 || H < 4) return;
 
       if (playing) simTime += dt;
       const damp = 1.0 - Math.exp(-dt * 11.0);
@@ -711,7 +710,7 @@
       else if (activeModel === 1) drawAdditiveBasis();
       else if (activeModel === 2) drawZeta();
       else if (activeModel === 3) drawBirkhoff();
-      else drawProofProfile();
+      else drawProofManifold();
 
       telem.textContent = MODELS[activeModel].label.toUpperCase() + ' · 360° 3D · ' + Math.round(fpsSmooth) + ' FPS';
     }
@@ -721,5 +720,33 @@
     return { setModel: (id) => { activeModel = id; syncDock(); }, toggleFs };
   }
 
+  // Failsafe auto-mount whenever #tab-viz becomes visible (guarantees clicking Sandbox NEVER does nothing!)
+  function ensureTabMounted() {
+    const sec = document.getElementById('tab-viz');
+    const mnt = document.getElementById('viz-mount');
+    if (!sec || !mnt) return;
+    if (!sec.classList.contains('hidden') && !mnt.querySelector('.viz-full')) {
+      const dag = getLiveDag();
+      const tgt = (dag && dag.nodes && (dag.nodes.find(n => n.isTarget || n.is_target) || dag.nodes[0])) || {};
+      const title = tgt.name || (document.title || 'Mathematical Sandbox').replace(/\s*[-|].*$/, '');
+      const eng = classifyLean(title, tgt.sig || '');
+      mount(mnt, { title, signature: tgt.sig || '', engine: eng });
+    }
+  }
+
+  function installFailsafe() {
+    const sec = document.getElementById('tab-viz');
+    if (sec && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(ensureTabMounted).observe(sec, { attributes: true, attributeFilter: ['class'] });
+    }
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button.tab') : null;
+      if (btn && /sandbox/i.test(btn.textContent || '')) setTimeout(ensureTabMounted, 10);
+    });
+    ensureTabMounted();
+  }
+
   window.TarskiViz = { mount, classifyLean, validateSpec };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installFailsafe);
+  else installFailsafe();
 })();

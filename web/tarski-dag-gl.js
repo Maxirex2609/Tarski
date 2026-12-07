@@ -1199,6 +1199,7 @@ void main() {
     requestAnimationFrame(render);
   }
 
+  window.initDag = function () { if (!gl) boot(); };
   window.drawDag = function () { const i = document.getElementById('dag-search'); searchQuery = i ? i.value.trim().toLowerCase() : ''; updateNodeMeta(); };
   window.dagSearch = function () { window.drawDag(); };
   window.dagToggleIgnite = function () { traceActive = true; traceProgress = 0.0; };
