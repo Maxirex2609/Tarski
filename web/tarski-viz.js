@@ -1,787 +1,640 @@
-/* TARSKI Intuition Layer — Playable Visual Reality Runtime (Strictly Separated from Kernel Truth Layer) */
+/* TARSKI Intuition Layer — 120 FPS Live Cosmic Reality Sandbox (WebGL2 HDR Bloom + 50k GPU Dust + Fullscreen) */
 (function () {
   'use strict';
 
   const ALLOWED_ENGINES = new Set([
-    'manifold_projection',
-    'extremal_graph',
-    'matrix_optimization',
-    'complex_field',
-    'term_state_explorer'
+    'manifold_projection', 'extremal_graph', 'matrix_optimization', 'complex_field', 'term_state_explorer'
   ]);
 
-  function validateSpec(raw) {
-    if (!raw || typeof raw !== 'object') return null;
-    const engine = ALLOWED_ENGINES.has(raw.engine) ? raw.engine : 'term_state_explorer';
-    const params = {};
-    if (raw.params && typeof raw.params === 'object') {
-      for (const [k, v] of Object.entries(raw.params)) {
-        if (typeof v === 'number' && Number.isFinite(v)) params[k] = v;
-        else if (typeof v === 'string' && v.length < 64) params[k] = v;
-        else if (typeof v === 'boolean') params[k] = v;
-      }
-    }
-    return {
-      engine,
-      title: String(raw.title || 'Interactive Mathematical Model').slice(0, 140),
-      subtitle: String(raw.subtitle || 'Drag directly on the canvas or adjust parameters to test invariants.').slice(0, 260),
-      preset: String(raw.preset || 'default').slice(0, 48),
-      theorem: String(raw.theorem || '').slice(0, 180),
-      params
+  function hashStr(s) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; ++i) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
 
-  function classifyLean(text) {
-    const s = (text || '').toLowerCase();
-    const thmMatch = (text || '').match(/(?:theorem|lemma)\s+([A-Za-z0-9_'.]+)/);
-    const thm = thmMatch ? thmMatch[1] : 'Custom.Theorem';
-    if (s.includes('smoothpoincare') || s.includes('exotic') || s.includes('manifold') || s.includes('diffeomorph') || s.includes('sphere') || s.includes('yamabe') || s.includes('monopole')) {
-      return validateSpec({
-        engine: 'manifold_projection',
-        preset: 'smooth_poincare_4d',
-        title: 'Exotic 4-Sphere & Torus-Filling Surgery (S^4)',
-        subtitle: 'Drag to rotate the 4D stereographic projection. Increase Torus Surgery Twist to deform the smooth structure while keeping the topological 4-sphere intact.',
-        theorem: thm,
-        params: { exoticTwist: 0.72, monopoleAmp: 0.65, wAngle: 0.45, autoSpin: true }
-      });
-    }
-    if (s.includes('881') || s.includes('addbasis') || s.includes('minimalasymptotic') || s.includes('sumset')) {
-      return validateSpec({
-        engine: 'extremal_graph',
-        preset: 'erdos_881',
-        title: 'Erdos #881: Minimal Additive Basis & Residue Trap',
-        subtitle: 'Click residue classes to remove an infinite subset B from A and watch uncovered modular gaps appear even at order k+1.',
-        theorem: thm,
-        params: { orderK: 5, modulus: 17, trapStrength: 0.85 }
-      });
-    }
-    if (s.includes('gyarfas') || s.includes('simplegraph') || s.includes('clique') || s.includes('cycle') || s.includes('chromatic') || s.includes('ramsey') || s.includes('erdos')) {
-      return validateSpec({
-        engine: 'extremal_graph',
-        preset: 'graph',
-        title: 'Extremal Graph & Cycle Invariant Arena',
-        subtitle: 'Drag vertices or click pairs of vertices to toggle edges. Live detector tracks min-degree and power-of-2 cycles in real time.',
-        theorem: thm,
-        params: { nVertices: 10 }
-      });
-    }
-    if (s.includes('minc') || s.includes('permanent') || s.includes('doublystochastic') || s.includes('bregman') || s.includes('matrix') || s.includes('stochastic')) {
-      return validateSpec({
-        engine: 'matrix_optimization',
-        preset: 'minc_27',
-        title: 'Doubly-Stochastic Permanent & Bound Explorer',
-        subtitle: 'Drag simplex weights or perturb entries (live Sinkhorn projection) to test the permanent against van der Waerden and Minc/Bregman bounds.',
-        theorem: thm,
-        params: { mixUniform: 0.35, skew: 0.45, dim: 4 }
-      });
-    }
-    if (s.includes('riemann') || s.includes('zeta') || s.includes('critical') || s.includes('analytic') || s.includes('complex') || s.includes('prime') || s.includes('dirichlet')) {
-      return validateSpec({
-        engine: 'complex_field',
-        preset: 'riemann_zeta',
-        title: 'Riemann Zeta Critical-Line Spiral',
-        subtitle: 'Drag the complex probe or scrub Im(s) to watch zeta(s) loop through nontrivial zeros on Re(s) = 1/2.',
-        theorem: thm,
-        params: { sigma: 0.5, tMax: 34.0, tProbe: 14.1347 }
-      });
-    }
-    return validateSpec({
-      engine: 'term_state_explorer',
-      preset: 'default',
-      title: 'Concrete Instantiation & Perturbation Sandbox',
-      subtitle: 'Perturb witness parameters to inspect how the theorem hypotheses force the conclusion.',
-      theorem: thm,
-      params: { n: 8, k: 3, eps: 0.25 }
-    });
+  const LENSES = [
+    { id: 0, key: 'nebula', label: 'Nebula Pillars' },
+    { id: 1, key: 'accretion', label: 'Accretion Rings' },
+    { id: 2, key: 'spiral', label: 'Spiral Galaxy' },
+    { id: 3, key: 'singularity', label: 'Warp Tunnel' },
+    { id: 4, key: 'rift', label: 'Chromatic Rift' }
+  ];
+
+  const PALETTES = [
+    { name: 'JWST Pillars', accent: '#f59e0b', a: [0.96, 0.56, 0.16], b: [0.16, 0.50, 0.98], core: [1.00, 0.97, 0.88] },
+    { name: 'Saturnian Rings', accent: '#60a5fa', a: [0.24, 0.62, 0.98], b: [0.94, 0.28, 0.22], core: [0.95, 0.98, 1.00] },
+    { name: 'Golden Spiral', accent: '#fbbf24', a: [1.00, 0.76, 0.26], b: [0.68, 0.34, 0.10], core: [1.00, 0.98, 0.90] },
+    { name: 'Chromatic Rift', accent: '#c084fc', a: [0.72, 0.24, 1.00], b: [0.14, 0.84, 1.00], core: [0.98, 0.95, 1.00] },
+    { name: 'Carina Deep', accent: '#fb7185', a: [0.96, 0.28, 0.50], b: [0.12, 0.76, 0.86], core: [1.00, 0.96, 0.98] }
+  ];
+
+  function classifyLean(name, sig) {
+    const text = (String(name || '') + ' ' + String(sig || '')).toLowerCase();
+    if (/poincare|smooth|manifold|sphere|topo|geom|bundle|homotopy/.test(text)) return 'manifold_projection';
+    if (/erdos|prime|basis|residue|graph|ramsey|extremal|number|mod/.test(text)) return 'extremal_graph';
+    if (/permanent|matrix|birkhoff|minc|polytope|eigen|norm|convex/.test(text)) return 'matrix_optimization';
+    if (/zeta|riemann|complex|analytic|holomorphic|fourier|harmonic/.test(text)) return 'complex_field';
+    return 'term_state_explorer';
   }
 
-  // Exact complex zeta(s) via accelerated alternating Dirichlet eta (Borwein / Euler transform)
-  function evalZeta(sigma, t) {
-    // Alternating eta(s) = sum_{n=1..N} (-1)^(n-1) / n^s with Euler binomial acceleration (accurate to ~1e-5 for t <= 45)
-    const N = 42;
-    let etaRe = 0, etaIm = 0;
-    // Direct sum for first M terms + weighted tail
-    const M = 28;
-    for (let n = 1; n <= M; ++n) {
-      const sgn = (n & 1) ? 1 : -1;
-      const mag = Math.pow(n, -sigma);
-      const ang = -t * Math.log(n);
-      etaRe += sgn * mag * Math.cos(ang);
-      etaIm += sgn * mag * Math.sin(ang);
-    }
-    // Smooth Cesaro/Euler tail weights
-    const K = N - M;
-    let binom = 1, denom = Math.pow(2, K);
-    let wSum = denom;
-    for (let j = 0; j < K; ++j) {
-      const n = M + 1 + j;
-      const sgn = (n & 1) ? 1 : -1;
-      const mag = Math.pow(n, -sigma);
-      const ang = -t * Math.log(n);
-      const w = wSum / denom;
-      etaRe += w * sgn * mag * Math.cos(ang);
-      etaIm += w * sgn * mag * Math.sin(ang);
-      binom = binom * (K - j) / (j + 1);
-      wSum -= binom;
-    }
-    // zeta(s) = eta(s) / (1 - 2^(1-s))
-    const pMag = Math.pow(2, 1 - sigma);
-    const pAng = -t * Math.LN2;
-    const dRe = 1 - pMag * Math.cos(pAng);
-    const dIm = -pMag * Math.sin(pAng);
-    const d2 = dRe * dRe + dIm * dIm + 1e-12;
-    const zRe = (etaRe * dRe + etaIm * dIm) / d2;
-    const zIm = (etaIm * dRe - etaRe * dIm) / d2;
-    return { re: zRe, im: zIm, abs: Math.hypot(zRe, zIm), arg: Math.atan2(zIm, zRe) };
+  function validateSpec(spec) {
+    const s = Object.assign({ title: 'Live Proof Reality', subtitle: 'Procedural cosmic field synthesized from live proof topology', engine: 'term_state_explorer' }, spec || {});
+    if (!ALLOWED_ENGINES.has(s.engine)) s.engine = classifyLean(s.title, s.signature);
+    return s;
   }
 
-  function hsvToRgb(h, s, v) {
-    const f = (n, k = (n + h * 6) % 6) => v - v * s * Math.max(Math.min(k, 4 - k, 1), 0);
-    return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
+  function injectStyles() {
+    if (document.getElementById('tarski-viz-cosmic-css')) return;
+    const st = document.createElement('style');
+    st.id = 'tarski-viz-cosmic-css';
+    st.textContent =
+      '.viz-full{position:relative;width:100%;background:#020307;border:1px solid rgba(255,255,255,0.09);border-radius:6px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.55);}\n' +
+      '.viz-full.fs,.viz-full:fullscreen{position:fixed!important;inset:0!important;z-index:99999!important;width:100vw!important;height:100vh!important;border:0!important;border-radius:0!important;}\n' +
+      '.viz-stage{position:relative;width:100%;height:700px;background:#020307;overflow:hidden;}\n' +
+      '.viz-full.fs .viz-stage,.viz-full:fullscreen .viz-stage{height:100vh!important;}\n' +
+      '.viz-gl,.viz-2d{position:absolute;inset:0;width:100%;height:100%;display:block;}\n' +
+      '.viz-2d{pointer-events:none;}\n' +
+      '.viz-top-left{position:absolute;top:16px;left:16px;z-index:12;pointer-events:none;max-width:520px;padding:10px 14px;background:rgba(5,8,15,0.56);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);border:1px solid rgba(255,255,255,0.09);border-radius:6px;}\n' +
+      '.viz-pill-badge{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:#fbbf24;border:1px solid rgba(251,191,36,0.34);background:rgba(251,191,36,0.07);padding:3px 7px;border-radius:3px;margin-bottom:7px;}\n' +
+      '.viz-float-title{font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif;font-size:15px;font-weight:600;color:#f8fafc;letter-spacing:-0.01em;line-height:1.25;}\n' +
+      '.viz-float-sub{margin-top:3px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:rgba(148,163,184,0.88);line-height:1.4;}\n' +
+      '.viz-top-right{position:absolute;top:16px;right:16px;z-index:12;display:flex;align-items:center;gap:6px;}\n' +
+      '.viz-telemetry{padding:8px 11px;background:rgba(5,8,15,0.56);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.09);border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;font-variant-numeric:tabular-nums;letter-spacing:0.08em;color:rgba(226,232,240,0.84);pointer-events:none;}\n' +
+      '.viz-btn{appearance:none;border:1px solid rgba(255,255,255,0.10);background:rgba(5,8,15,0.58);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:rgba(226,232,240,0.82);font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.12em;text-transform:uppercase;padding:8px 11px;border-radius:5px;cursor:pointer;transition:border-color 150ms,background 150ms,color 150ms;}\n' +
+      '.viz-btn:hover{border-color:rgba(255,255,255,0.28);background:rgba(255,255,255,0.08);color:#fff;}\n' +
+      '.viz-dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:2px;padding:4px 6px;background:rgba(5,8,15,0.62);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);border:1px solid rgba(255,255,255,0.10);border-radius:7px;box-shadow:0 16px 48px rgba(0,0,0,0.65);max-width:calc(100% - 24px);overflow-x:auto;}\n' +
+      '.viz-dock button{position:relative;appearance:none;border:1px solid transparent;background:transparent;color:rgba(203,213,225,0.72);font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.11em;text-transform:uppercase;padding:7px 10px;border-radius:4px;cursor:pointer;white-space:nowrap;transition:color 150ms,background 150ms,border-color 150ms;}\n' +
+      '.viz-dock button:hover{color:#fff;background:rgba(255,255,255,0.06);}\n' +
+      '.viz-dock button.active{color:#fff;background:rgba(255,255,255,0.09);border-color:rgba(255,255,255,0.20);}\n' +
+      '.viz-dock button.active::after{content:"";position:absolute;left:22%;right:22%;bottom:2px;height:1.5px;background:var(--viz-accent,#f59e0b);box-shadow:0 0 8px var(--viz-accent,#f59e0b);}\n' +
+      '.viz-dock-sep{width:1px;height:16px;background:rgba(255,255,255,0.10);margin:0 4px;flex-shrink:0;}\n';
+    document.head.appendChild(st);
   }
 
-  // Exact matrix permanent (n <= 5) via Ryser/recursive expansion
-  function permanent(M) {
-    const n = M.length;
-    let total = 0;
-    const used = new Uint8Array(n);
-    function rec(row, prod) {
-      if (row === n) { total += prod; return; }
-      for (let c = 0; c < n; ++c) {
-        if (!used[c]) {
-          used[c] = 1;
-          rec(row + 1, prod * M[row][c]);
-          used[c] = 0;
-        }
-      }
+  function mat4Perspective(out, fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy * 0.5); out.fill(0);
+    out[0] = f / Math.max(0.001, aspect); out[5] = f;
+    out[10] = (far + near) / (near - far); out[11] = -1; out[14] = (2 * far * near) / (near - far);
+  }
+  function mat4LookAt(out, eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
+    let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+    let xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0; out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+    out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+    out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[15] = 1;
+  }
+  function mat4Mul(out, a, b) {
+    for (let c = 0; c < 4; ++c) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      out[c * 4 + 0] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+      out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
     }
-    rec(0, 1);
-    return total;
   }
 
-  function sinkhorn(raw, iters) {
-    const n = raw.length;
-    const M = raw.map(r => r.map(x => Math.max(1e-4, x)));
-    for (let it = 0; it < iters; ++it) {
-      for (let i = 0; i < n; ++i) {
-        let s = 0; for (let j = 0; j < n; ++j) s += M[i][j];
-        for (let j = 0; j < n; ++j) M[i][j] /= s;
-      }
-      for (let j = 0; j < n; ++j) {
-        let s = 0; for (let i = 0; i < n; ++i) s += M[i][j];
-        for (let i = 0; i < n; ++i) M[i][j] /= s;
-      }
+  const VS_FULL = `#version 300 es
+precision highp float;
+const vec2 POS[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+out vec2 vUv;
+void main() { vec2 p = POS[gl_VertexID]; vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+
+  const FS_COSMOS_BG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform vec2 uRes, uCam, uPtr;
+uniform float uTime, uSeed, uLens, uPulse, uGravity;
+uniform vec3 uColA, uColB, uCore;
+
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.52;
+  mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+  for (int i = 0; i < 6; ++i) { v += a * noise(p); p = rot * p * 2.02 + vec2(1.7, 9.2); a *= 0.5; }
+  return v;
+}
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  // Subtle gravitational lens warp toward active cursor
+  vec2 ptrUv = uPtr * vec2(uRes.x / min(uRes.x, uRes.y), uRes.y / min(uRes.x, uRes.y)) * 0.5;
+  vec2 dp = uv - ptrUv;
+  float pd = length(dp);
+  uv -= dp * (uGravity * 0.08 * exp(-pd * 3.8));
+
+  float r = length(uv);
+  float ang = atan(uv.y, uv.x);
+  float t = uTime * 0.045;
+  vec2 p = uv * 1.55 + vec2(uCam.x * 0.20, uCam.y * 0.16);
+  vec2 q = vec2(fbm(p + vec2(uSeed * 0.017, t)), fbm(p + vec2(4.2, 1.8 - t * 0.8)));
+  vec2 w = vec2(fbm(p + 2.8 * q + vec2(1.7, 9.2 + t)), fbm(p + 2.8 * q + vec2(8.3, 2.8 - t * 0.6)));
+  float f = fbm(p + 2.4 * w);
+
+  vec3 col = vec3(0.004, 0.006, 0.014);
+  col += uColA * pow(max(0.0, f - 0.26), 2.2) * 0.72;
+  col += uColB * pow(max(0.0, length(q) - 0.40), 2.0) * 0.55;
+
+  // Lens-specific volumetric phenomena
+  if (uLens > 2.5 && uLens < 3.5) {
+    // Warp Singularity vortex rings
+    float tunnel = sin(10.0 / (r + 0.18) - uTime * 2.2 + ang * 3.0) * 0.5 + 0.5;
+    float streaks = pow(max(0.0, fbm(vec2(ang * 4.0, r * 3.0 - uTime * 0.6))), 2.5);
+    col += mix(uColB, uCore, tunnel) * streaks * exp(-r * 1.1) * 0.65;
+  } else if (uLens > 3.5) {
+    // Chromatic Rift fracture rays
+    float rays = pow(abs(sin(ang * 5.0 + f * 2.4)), 14.0);
+    col += mix(uColA, uColB, 0.5 + 0.5 * sin(ang * 3.0)) * rays * exp(-r * 0.9) * 0.85;
+  }
+
+  // Luminous galactic/singularity core + shockwave pulse
+  float coreGlow = exp(-r * r * 5.5) * 0.48 + exp(-r * 2.4) * 0.18;
+  float shock = exp(-abs(r - uPulse * 1.4) * 14.0) * step(0.01, uPulse) * step(uPulse, 0.99);
+  col += uCore * (coreGlow + shock * 0.65);
+
+  // Crisp deep-field background stars + rare JWST foreground spikes
+  vec2 sg = (uv + uCam * 0.08) * 105.0;
+  vec2 sid = floor(sg), sf = fract(sg) - 0.5;
+  float h = hash21(sid + uSeed * 0.23);
+  if (h > 0.962) {
+    float tw = 0.68 + 0.32 * sin(uTime * (2.0 + fract(h * 17.3) * 3.8) + h * 62.0);
+    vec2 sp = sf - (vec2(fract(h * 31.7), fract(h * 73.1)) - 0.5) * 0.5;
+    float d = length(sp);
+    float s = exp(-d * 24.0) * tw * (0.45 + 0.95 * fract(h * 11.3));
+    if (h > 0.994) {
+      float sp1 = exp(-abs(sp.y) * 52.0) * exp(-abs(sp.x) * 4.5);
+      vec2 r60 = mat2(0.5, -0.866, 0.866, 0.5) * sp;
+      vec2 r120 = mat2(-0.5, -0.866, 0.866, -0.5) * sp;
+      s += (sp1 + exp(-abs(r60.y) * 52.0) * exp(-abs(r60.x) * 4.5) + exp(-abs(r120.y) * 52.0) * exp(-abs(r120.x) * 4.5)) * 0.65 * tw;
     }
-    return M;
+    col += mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.90, 0.76), fract(h * 5.7)) * s;
   }
+  fragColor = vec4(col, 1.0);
+}`;
 
-  function mount(containerEl, inputSpec) {
-    const spec = validateSpec(inputSpec);
-    if (!containerEl || !spec) return null;
+  const VS_PARTICLES = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPosA;
+layout(location=1) in vec3 aPosB;
+layout(location=2) in vec4 aSeed; // x:rand, y:speed, z:size, w:colorMix
+uniform mat4 uVP;
+uniform float uTime, uMorph, uDpr, uPulse, uGravity;
+uniform vec2 uPtr;
+out vec4 vSeed;
+out float vDepth, vEnergy;
+void main() {
+  vec3 p = mix(aPosA, aPosB, uMorph);
+  float r = length(p.xz) + 0.06;
+  float ang = uTime * (0.09 + aSeed.y * 0.18) / (0.28 + r * 0.78);
+  float ca = cos(ang), sa = sin(ang);
+  vec3 q = vec3(p.x * ca - p.z * sa, p.y, p.x * sa + p.z * ca);
+  q.y += sin(uTime * 0.85 + aSeed.x * 50.0 + r * 3.5) * 0.022;
+  q.x += cos(uTime * 0.60 + aSeed.y * 35.0 + q.y * 2.5) * 0.016;
 
-    containerEl.innerHTML = '';
-    const root = document.createElement('div');
-    root.className = 'viz-shell';
-    root.innerHTML = `
-      <div class="viz-hdr">
-        <div>
-          <div class="viz-badge">INTUITION SANDBOX &middot; INTERACTIVE MODEL (NOT KERNEL-VERIFIED)</div>
-          <h3 class="viz-title"></h3>
-          <p class="viz-sub"></p>
-        </div>
-        <div class="viz-actions">
-          <button type="button" class="dag-btn viz-tinker-btn">Parameters</button>
-          <button type="button" class="dag-btn viz-snap-btn">Export PNG</button>
-        </div>
-      </div>
-      <div class="viz-body">
-        <div class="viz-stage">
-          <canvas class="viz-canvas"></canvas>
-          <div class="viz-hud"></div>
-        </div>
-        <div class="viz-panel"></div>
-      </div>
-    `;
-    root.querySelector('.viz-title').textContent = spec.title;
-    root.querySelector('.viz-sub').textContent = spec.subtitle;
-    containerEl.appendChild(root);
+  vec4 clip = uVP * vec4(q, 1.0);
+  vec2 ndc = clip.xy / max(0.001, clip.w);
+  vec2 dp = uPtr - ndc;
+  float pd = length(dp);
+  // Live cursor gravity well + orbital swirl around pointer
+  vec2 tang = vec2(-dp.y, dp.x);
+  float well = uGravity * exp(-pd * 3.8);
+  clip.xy += (dp * 0.12 + tang * 0.06) * well * clip.w;
 
-    const canvas = root.querySelector('.viz-canvas');
-    const ctx = canvas.getContext('2d');
-    const hud = root.querySelector('.viz-hud');
-    const panel = root.querySelector('.viz-panel');
-    const stage = root.querySelector('.viz-stage');
+  gl_Position = clip;
+  vDepth = clamp(1.0 / max(0.28, clip.w), 0.15, 1.9);
+  vSeed = aSeed;
+  float shock = exp(-abs(r - uPulse * 2.1) * 7.0) * step(0.01, uPulse) * step(uPulse, 0.99);
+  vEnergy = clamp(shock * 1.4 + well * 0.85, 0.0, 2.0);
+  gl_PointSize = clamp((0.8 + aSeed.z * 2.4) * vDepth * uDpr * (1.0 + vEnergy * 0.85), 1.0, 7.5);
+}`;
 
-    root.querySelector('.viz-tinker-btn').onclick = () => panel.classList.toggle('collapsed');
-    root.querySelector('.viz-snap-btn').onclick = () => {
-      const a = document.createElement('a');
-      a.download = (spec.preset || spec.engine) + '_tarski_viz.png';
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-    };
+  const FS_PARTICLES = `#version 300 es
+precision highp float;
+in vec4 vSeed;
+in float vDepth, vEnergy;
+uniform vec3 uColA, uColB, uCore;
+uniform float uTime;
+out vec4 fragColor;
+void main() {
+  vec2 d = gl_PointCoord - 0.5;
+  float r2 = dot(d, d);
+  if (r2 > 0.25) discard;
+  float core = exp(-r2 * 32.0);
+  float halo = exp(-r2 * 8.5) * 0.40;
+  float tw = 0.72 + 0.28 * sin(uTime * (1.6 + vSeed.y * 4.2) + vSeed.x * 62.8);
+  vec3 col = mix(uColA, uColB, vSeed.w);
+  col = mix(col, uCore, clamp(core * 0.72 + vEnergy * 0.65, 0.0, 1.0));
+  float a = (core + halo) * tw * (0.26 + 0.46 * vDepth) * (1.0 + vEnergy * 1.4);
+  fragColor = vec4(col * a, a);
+}`;
 
-    let cw = 0, ch = 0, dpr = 1, alive = true, rafId = 0;
+  const FS_BRIGHT = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+out vec4 fragColor;
+void main() {
+  vec3 c = texture(uTex, vUv).rgb;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  fragColor = vec4(c * smoothstep(0.42, 1.25, lum), 1.0);
+}`;
+
+  const FS_BLUR = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+out vec4 fragColor;
+void main() {
+  const float w[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+  vec3 acc = texture(uTex, vUv).rgb * w[0];
+  for (int i = 1; i < 5; ++i) {
+    vec2 off = uDir * float(i) * 1.6;
+    acc += texture(uTex, vUv + off).rgb * w[i] + texture(uTex, vUv - off).rgb * w[i];
+  }
+  fragColor = vec4(acc, 1.0);
+}`;
+
+  const FS_COMP = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene, uBloom;
+uniform float uChroma;
+out vec4 fragColor;
+vec3 acesFilm(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+void main() {
+  vec2 d = vUv - 0.5;
+  float r2 = dot(d, d);
+  vec2 ca = d * uChroma * r2;
+  vec3 sc = vec3(texture(uScene, vUv + ca).r, texture(uScene, vUv).g, texture(uScene, vUv - ca).b);
+  vec3 hdr = sc + texture(uBloom, vUv).rgb * 0.82;
+  vec3 col = acesFilm(hdr * 1.08) * (1.0 - r2 * 0.36);
+  fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+}`;
+
+  function mount(container, rawSpec) {
+    if (!container) return null;
+    injectStyles();
+    const spec = validateSpec(rawSpec);
+    const dagNodes = (typeof window.DAG_DATA !== 'undefined' && window.DAG_DATA && window.DAG_DATA.nodes) ? window.DAG_DATA.nodes.length : 0;
+    const dagEdges = (typeof window.DAG_DATA !== 'undefined' && window.DAG_DATA && window.DAG_DATA.edges) ? window.DAG_DATA.edges.length : 0;
+
+    const h = hashStr(String(spec.title) + '|' + String(spec.signature || '') + '|' + dagNodes + '|' + dagEdges);
+    const rng = mulberry32(h);
+
+    let defaultLens = h % 5;
+    if (spec.engine === 'manifold_projection') defaultLens = 0;      // Nebula Pillars
+    else if (spec.engine === 'extremal_graph') defaultLens = 1;      // Accretion Rings
+    else if (spec.engine === 'matrix_optimization') defaultLens = 2; // Spiral Galaxy
+    else if (spec.engine === 'complex_field') defaultLens = 4;       // Chromatic Rift
+
+    const pal = PALETTES[(h >>> 2) % PALETTES.length];
+    const arms = 3 + (h % 4);
+    const twist = 2.6 + rng() * 2.2;
+
+    container.innerHTML = '';
+    const shell = document.createElement('div');
+    shell.className = 'viz-full';
+    shell.style.setProperty('--viz-accent', pal.accent);
+    shell.innerHTML =
+      '<div class="viz-stage">' +
+        '<canvas class="viz-gl"></canvas>' +
+        '<canvas class="viz-2d"></canvas>' +
+        '<div class="viz-top-left">' +
+          '<div class="viz-pill-badge">INTUITION SANDBOX &middot; INTERACTIVE MODEL (NOT KERNEL-VERIFIED)</div>' +
+          '<div class="viz-float-title"></div>' +
+          '<div class="viz-float-sub"></div>' +
+        '</div>' +
+        '<div class="viz-top-right">' +
+          '<div class="viz-telemetry"></div>' +
+          '<button type="button" class="viz-btn viz-fs-btn">Fullscreen</button>' +
+        '</div>' +
+        '<div class="viz-dock"></div>' +
+      '</div>';
+
+    shell.querySelector('.viz-float-title').textContent = spec.title;
+    shell.querySelector('.viz-float-sub').textContent = spec.subtitle + (dagNodes ? (' · Live field from ' + dagNodes.toLocaleString() + ' nodes') : '');
+    container.appendChild(shell);
+
+    const stage = shell.querySelector('.viz-stage');
+    const glCanvas = shell.querySelector('.viz-gl');
+    const telem = shell.querySelector('.viz-telemetry');
+    const dock = shell.querySelector('.viz-dock');
+    const fsBtn = shell.querySelector('.viz-fs-btn');
+
+    const gl = glCanvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) { telem.textContent = 'WebGL2 unavailable'; return null; }
+    const useFloatFBO = !!gl.getExtension('EXT_color_buffer_float');
+
+    function compile(type, src) {
+      const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(sh)); gl.deleteShader(sh); return null; }
+      return sh;
+    }
+    function prog(vs, fs) {
+      const v = compile(gl.VERTEX_SHADER, vs), f = compile(gl.FRAGMENT_SHADER, fs);
+      if (!v || !f) return null;
+      const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+      gl.deleteShader(v); gl.deleteShader(f);
+      return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
+    }
+
+    const pBg = prog(VS_FULL, FS_COSMOS_BG);
+    const pPts = prog(VS_PARTICLES, FS_PARTICLES);
+    const pBright = prog(VS_FULL, FS_BRIGHT);
+    const pBlur = prog(VS_FULL, FS_BLUR);
+    const pComp = prog(VS_FULL, FS_COMP);
+    if (!pBg || !pPts || !pBright || !pBlur || !pComp) return null;
+
+    // Synthesize 50,000 GPU particles across 5 cosmic morphologies live from proof hash
+    const PCOUNT = 50000;
+    const lensPos = [0, 1, 2, 3, 4].map(() => new Float32Array(PCOUNT * 3));
+    const seeds = new Float32Array(PCOUNT * 4);
+    const prng = mulberry32(h ^ 0xA5A5A5A5);
+
+    const pillarC = [[-0.55, -0.25], [0.05, 0.15], [0.58, -0.10], [-0.15, 0.55]];
+    for (let i = 0; i < PCOUNT; ++i) {
+      const u1 = prng(), u2 = prng(), u3 = prng(), u4 = prng();
+      seeds[i * 4 + 0] = u1; seeds[i * 4 + 1] = u2;
+      seeds[i * 4 + 2] = Math.pow(u3, 2.3); seeds[i * 4 + 3] = u4;
+
+      // 0: Nebula Pillars (JWST Pillars of Creation)
+      const pc = pillarC[i % pillarC.length];
+      const py = -1.15 + u1 * 2.3;
+      const taper = 0.36 * (1.0 - (py + 1.15) / 2.8) + 0.06;
+      const a0 = u2 * Math.PI * 2, r0 = Math.pow(u3, 0.52) * taper;
+      lensPos[0][i * 3 + 0] = pc[0] + (py + 1.15) * 0.22 + Math.sin(py * 3.4 + i % 5) * 0.07 + Math.cos(a0) * r0;
+      lensPos[0][i * 3 + 1] = py;
+      lensPos[0][i * 3 + 2] = pc[1] + Math.sin(a0) * r0;
+
+      // 1: Saturnian Accretion Rings
+      const lane = Math.floor(u1 * 26) / 26;
+      const gap = (lane > 0.54 && lane < 0.60) ? 0.09 : 0.0;
+      const r1 = 0.22 + (lane + gap) * 1.58 + (u2 - 0.5) * 0.018;
+      const a1 = u3 * Math.PI * 2;
+      const x1 = Math.cos(a1) * r1, z1 = Math.sin(a1) * r1;
+      lensPos[1][i * 3 + 0] = x1;
+      lensPos[1][i * 3 + 1] = (u4 - 0.5) * 0.014 + z1 * 0.18;
+      lensPos[1][i * 3 + 2] = z1 * 0.98;
+
+      // 2: Golden Spiral Galaxy
+      const rNorm = Math.pow(u1, 0.70);
+      const a2 = ((i % arms) / arms) * Math.PI * 2 + rNorm * twist + (u2 - 0.5) * (0.38 + 0.55 * rNorm);
+      const r2 = 0.03 + rNorm * 1.72;
+      lensPos[2][i * 3 + 0] = Math.cos(a2) * r2;
+      lensPos[2][i * 3 + 1] = (u3 - 0.5) * (0.34 * Math.exp(-rNorm * 2.4) + 0.045);
+      lensPos[2][i * 3 + 2] = Math.sin(a2) * r2;
+
+      // 3: Relativistic Warp Tunnel
+      const z3 = -1.5 + u1 * 3.2;
+      const r3 = 0.07 + Math.pow(u1, 1.25) * 1.65 + (u2 - 0.5) * 0.10;
+      const a3 = u3 * Math.PI * 2 + u1 * 5.2;
+      lensPos[3][i * 3 + 0] = Math.cos(a3) * r3;
+      lensPos[3][i * 3 + 1] = Math.sin(a3) * r3;
+      lensPos[3][i * 3 + 2] = z3;
+
+      // 4: Chromatic Rift Fracture
+      const rays = 7 + (h % 4);
+      const ri = i % rays;
+      const phi = (ri / rays) * Math.PI * 2 + (u2 - 0.5) * (0.07 + 0.18 * u1);
+      const elev = ((ri % 3) - 1) * 0.42 + (u3 - 0.5) * (0.08 + 0.24 * u1);
+      const r4 = 0.05 + Math.pow(u1, 0.82) * 1.78;
+      lensPos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * r4;
+      lensPos[4][i * 3 + 1] = Math.sin(elev) * r4;
+      lensPos[4][i * 3 + 2] = Math.sin(phi) * Math.cos(elev) * r4;
+    }
+
+    const vaoQuad = gl.createVertexArray();
+    const vaoPts = gl.createVertexArray();
+    gl.bindVertexArray(vaoPts);
+    const vboA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboA);
+    gl.bufferData(gl.ARRAY_BUFFER, lensPos[defaultLens], gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const vboB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboB);
+    gl.bufferData(gl.ARRAY_BUFFER, lensPos[defaultLens], gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+    const vboS = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboS);
+    gl.bufferData(gl.ARRAY_BUFFER, seeds, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    let fboScene, texScene, fboA, texA, fboB, texB, fbW = 0, fbH = 0, bw = 0, bh = 0;
+    function mkFBO(w, h) {
+      const fbo = gl.createFramebuffer(), tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, useFloatFBO ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, useFloatFBO ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { fbo, tex };
+    }
+
     function resize() {
-      const r = stage.getBoundingClientRect();
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      const nw = Math.max(300, Math.floor(r.width));
-      const nh = Math.max(380, Math.floor(r.height));
-      if (nw === cw && nh === ch) return;
-      cw = nw; ch = nh;
-      canvas.width = Math.floor(cw * dpr); canvas.height = Math.floor(ch * dpr);
-      canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
-    }
-
-    function addSlider(label, min, max, step, val, onChange, fmt) {
-      const row = document.createElement('div');
-      row.className = 'viz-ctrl';
-      const top = document.createElement('div');
-      top.className = 'viz-ctrl-top';
-      const lEl = document.createElement('span'); lEl.textContent = label;
-      const vEl = document.createElement('span'); vEl.className = 'mono'; vEl.textContent = fmt ? fmt(val) : String(val);
-      top.append(lEl, vEl);
-      const inp = document.createElement('input');
-      inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = val;
-      inp.oninput = () => {
-        const nv = parseFloat(inp.value);
-        vEl.textContent = fmt ? fmt(nv) : String(nv);
-        onChange(nv);
-      };
-      row.append(top, inp);
-      panel.appendChild(row);
-      return inp;
-    }
-
-    function addNote(html) {
-      const d = document.createElement('div');
-      d.className = 'viz-note';
-      d.innerHTML = html;
-      panel.appendChild(d);
-      return d;
-    }
-
-    let drawFn = () => {};
-
-    // =========================================================================
-    // ENGINE 1: MANIFOLD PROJECTION (4D Smooth Poincare / Exotic S^4 Surgery)
-    // =========================================================================
-    if (spec.engine === 'manifold_projection') {
-      let yaw = 0.45, pitch = 0.35, wRot = spec.params.wAngle || 0.4;
-      let twist = spec.params.exoticTwist !== undefined ? spec.params.exoticTwist : 0.72;
-      let mono = spec.params.monopoleAmp !== undefined ? spec.params.monopoleAmp : 0.65;
-      let drag = false, lx = 0, ly = 0;
-
-      addSlider('Torus Surgery Twist', 0, 1, 0.01, twist, v => { twist = v; }, v => v.toFixed(2));
-      addSlider('Nonabelian Monopole Field', 0, 1, 0.01, mono, v => { mono = v; }, v => v.toFixed(2));
-      addSlider('4D XW Rotation', 0, 6.28, 0.02, wRot, v => { wRot = v; }, v => (v * 57.3).toFixed(0) + ' deg');
-      addNote('Drag on the 4D sphere to orbit. When <strong>Torus Surgery Twist &gt; 0.25</strong>, the smooth atlas acquires a nonzero monopole obstruction (count = 2) while remaining homeomorphic to standard S<sup>4</sup>.');
-
-      canvas.addEventListener('mousedown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
-      window.addEventListener('mousemove', e => {
-        if (!drag) return;
-        yaw += (e.clientX - lx) * 0.008; pitch += (e.clientY - ly) * 0.008;
-        lx = e.clientX; ly = e.clientY;
-      });
-      window.addEventListener('mouseup', () => { drag = false; });
-
-      drawFn = (ts) => {
-        if (!drag) yaw += 0.004;
-        const wt = wRot + ts * 0.00025;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#050507';
-        ctx.fillRect(0, 0, cw, ch);
-
-        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.31;
-        // Subtle radial observatory glow
-        const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, sc * 1.45);
-        rg.addColorStop(0, twist > 0.25 ? 'rgba(225,29,72,0.16)' : 'rgba(56,189,248,0.12)');
-        rg.addColorStop(1, 'rgba(5,5,7,0)');
-        ctx.fillStyle = rg;
-        ctx.fillRect(0, 0, cw, ch);
-
-        function proj4D(u, v, phi) {
-          // Hopf-like S^3 / S^4 slice with exotic torus-filling twist
-          const cPhi = Math.cos(phi), sPhi = Math.sin(phi);
-          const tw = twist * 0.42 * Math.sin(3 * u + 2 * v) * sPhi;
-          let x = (cPhi + tw) * Math.cos(u);
-          let y = (cPhi + tw) * Math.sin(u);
-          let z = (sPhi + mono * 0.18 * Math.cos(2 * u - 3 * v)) * Math.cos(v);
-          let w = (sPhi) * Math.sin(v);
-          // 4D XW rotation
-          const cw4 = Math.cos(wt), sw4 = Math.sin(wt);
-          const nx = x * cw4 - w * sw4, nw = x * sw4 + w * cw4;
-          x = nx; w = nw;
-          // Stereographic S^4 -> R^3
-          const inv = 1.0 / (2.35 - w);
-          let px = x * inv * 1.85, py = y * inv * 1.85, pz = z * inv * 1.85;
-          // 3D yaw + pitch
-          const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
-          const cp = Math.cos(pitch), sp = Math.sin(pitch);
-          const rx = px * cyaw - pz * syaw, rz = px * syaw + pz * cyaw;
-          const ry = py * cp - rz * sp, rz2 = py * sp + rz * cp;
-          const persp = 3.2 / (3.8 - rz2);
-          return { sx: cx + rx * sc * persp, sy: cy + ry * sc * persp, z: rz2 };
-        }
-
-        // Draw smooth geodesic ribbons
-        const ribbons = 14, steps = 64;
-        for (let r = 0; r < ribbons; ++r) {
-          const phi = (r + 0.5) / ribbons * Math.PI * 0.92 + 0.04;
-          const exoticHot = twist > 0.25 && (r % 3 === 0);
-          ctx.beginPath();
-          for (let s = 0; s <= steps; ++s) {
-            const u = (s / steps) * Math.PI * 2;
-            const v = u * 1.5 + r * 0.45;
-            const p = proj4D(u, v, phi);
-            if (s === 0) ctx.moveTo(p.sx, p.sy);
-            else ctx.lineTo(p.sx, p.sy);
-          }
-          ctx.strokeStyle = exoticHot
-            ? `rgba(255,42,75,${0.38 + 0.45 * twist})`
-            : `rgba(148,163,184,${0.16 + 0.22 * (1 - r / ribbons)})`;
-          ctx.lineWidth = exoticHot ? 1.6 : 0.9;
-          ctx.stroke();
-        }
-
-        // Torus-filling surgery core ring
-        ctx.beginPath();
-        for (let s = 0; s <= 90; ++s) {
-          const u = (s / 90) * Math.PI * 2;
-          const p = proj4D(u, -u * 2, Math.PI * 0.5);
-          if (s === 0) ctx.moveTo(p.sx, p.sy); else ctx.lineTo(p.sx, p.sy);
-        }
-        ctx.strokeStyle = twist > 0.25 ? '#f59e0b' : '#38bdf8';
-        ctx.lineWidth = 2.1;
-        ctx.stroke();
-
-        const obstructed = twist > 0.25;
-        hud.innerHTML =
-          `<span>Homeomorphic to S<sup>4</sup>: <strong style="color:#10b981">YES (&pi;<sub>1</sub>=0, &chi;=2)</strong></span>` +
-          `<span>Monopole Count: <strong style="color:${obstructed ? '#f59e0b' : '#94a3b8'}">${obstructed ? '2 (Nonzero)' : '0 (Standard)'}</strong></span>` +
-          `<span>Diffeomorphic to S<sup>4</sup>: <strong style="color:${obstructed ? '#ff2a4b' : '#10b981'}">${obstructed ? 'NO (EXOTIC)' : 'YES'}</strong></span>`;
-      };
-    }
-
-    // =========================================================================
-    // ENGINE 2: EXTREMAL GRAPH & ADDITIVE BASIS ARENA (Erdos #881 & Graphs)
-    // =========================================================================
-    else if (spec.engine === 'extremal_graph' && spec.preset === 'erdos_881') {
-      let mod = Math.round(spec.params.modulus || 17);
-      let orderK = Math.round(spec.params.orderK || 4);
-      const removed = new Set([1, 4, 9]);
-
-      addSlider('Order k', 2, 7, 1, orderK, v => { orderK = Math.round(v); }, v => String(Math.round(v)));
-      addSlider('Residue Modulus m', 7, 23, 2, mod, v => { mod = Math.round(v); }, v => String(Math.round(v)));
-      addNote('Click any residue node on the ring to toggle it into the removed infinite progression <strong>B &sube; A</strong>. The engine computes exact <strong>k-fold</strong> and <strong>(k+1)-fold</strong> modular sumsets live and highlights uncovered residue traps in crimson.');
-
-      canvas.addEventListener('click', e => {
-        const r = canvas.getBoundingClientRect();
-        const mx = e.clientX - r.left, my = e.clientY - r.top;
-        const cx = cw * 0.5, cy = ch * 0.5, rad = Math.min(cw, ch) * 0.34;
-        for (let i = 0; i < mod; ++i) {
-          const ang = (i / mod) * Math.PI * 2 - Math.PI / 2;
-          const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
-          if (Math.hypot(mx - x, my - y) <= 18) {
-            if (i === 0) return; // keep 0 in A
-            if (removed.has(i)) removed.delete(i); else removed.add(i);
-            break;
-          }
-        }
-      });
-
-      drawFn = () => {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#050507';
-        ctx.fillRect(0, 0, cw, ch);
-
-        // Compute exact (k+1)-fold sumset of remaining residues mod m
-        const avail = [];
-        for (let i = 0; i < mod; ++i) {
-          if (!removed.has(i) && (i === 0 || i % 2 === 1 || i % 3 === 0)) avail.push(i);
-        }
-        let reach = new Set([0]);
-        for (let step = 0; step < orderK + 1; ++step) {
-          const next = new Set(reach);
-          reach.forEach(x => { for (let j = 0; j < avail.length; ++j) next.add((x + avail[j]) % mod); });
-          reach = next;
-        }
-        const missing = [];
-        for (let i = 0; i < mod; ++i) if (!reach.has(i)) missing.push(i);
-
-        const cx = cw * 0.5, cy = ch * 0.5, rad = Math.min(cw, ch) * 0.34;
-        // Orbit ring
-        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
-
-        // Sumset chords
-        ctx.strokeStyle = 'rgba(225,29,72,0.12)';
-        for (let i = 0; i < avail.length; ++i) {
-          for (let j = i; j < avail.length; ++j) {
-            const s = (avail[i] + avail[j]) % mod;
-            const a1 = (avail[i] / mod) * Math.PI * 2 - Math.PI / 2;
-            const a2 = (s / mod) * Math.PI * 2 - Math.PI / 2;
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(a1) * rad, cy + Math.sin(a1) * rad);
-            ctx.quadraticCurveTo(cx, cy, cx + Math.cos(a2) * rad, cy + Math.sin(a2) * rad);
-            ctx.stroke();
-          }
-        }
-
-        // Residue nodes
-        for (let i = 0; i < mod; ++i) {
-          const ang = (i / mod) * Math.PI * 2 - Math.PI / 2;
-          const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
-          const isRem = removed.has(i);
-          const isMiss = !reach.has(i);
-          ctx.beginPath();
-          ctx.arc(x, y, isMiss ? 14 : 11, 0, Math.PI * 2);
-          ctx.fillStyle = isMiss ? '#ff2a4b' : (isRem ? '#1e293b' : (avail.includes(i) ? '#f59e0b' : '#334155'));
-          ctx.fill();
-          ctx.strokeStyle = isMiss ? '#fff' : 'rgba(255,255,255,0.28)';
-          ctx.lineWidth = isMiss ? 2 : 1;
-          ctx.stroke();
-          ctx.fillStyle = isMiss || avail.includes(i) ? '#050507' : '#cbd5e1';
-          ctx.font = '700 11px ui-monospace, monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(String(i), x, y + 4);
-        }
-
-        hud.innerHTML =
-          `<span>Active Basis Classes: <strong>${avail.length}/${mod}</strong></span>` +
-          `<span>(k+1)-Sumset Coverage: <strong style="color:${missing.length ? '#ff2a4b' : '#10b981'}">${reach.size}/${mod}</strong></span>` +
-          `<span>Uncovered Residue Traps: <strong style="color:${missing.length ? '#ff2a4b' : '#10b981'}">${missing.length ? missing.join(', ') : 'None (basis survives)'}</strong></span>`;
-      };
-    }
-
-    else if (spec.engine === 'extremal_graph') {
-      let N = Math.round(spec.params.nVertices || 10);
-      let verts = [], adj = [];
-      let dragIdx = -1, selIdx = -1;
-
-      function initGraph(n) {
-        N = n; verts = []; adj = Array.from({ length: n }, () => new Set());
-        for (let i = 0; i < n; ++i) {
-          const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-          verts.push({ x: Math.cos(a) * 0.65, y: Math.sin(a) * 0.65 });
-          adj[i].add((i + 1) % n); adj[(i + 1) % n].add(i);
-          adj[i].add((i + 2) % n); adj[(i + 2) % n].add(i);
-        }
+      const rect = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(2, Math.floor(rect.width * dpr));
+      const h = Math.max(2, Math.floor(rect.height * dpr));
+      if (glCanvas.width !== w || glCanvas.height !== h) {
+        glCanvas.width = w; glCanvas.height = h;
       }
-      initGraph(N);
-      addSlider('Vertices N', 6, 16, 1, N, v => initGraph(Math.round(v)), v => String(Math.round(v)));
-      addNote('Drag vertices to rearrange. <strong>Click two vertices</strong> to add/remove an edge. Live solver checks min-degree &ge; 3 and searches for a <strong>2<sup>k</sup>-cycle</strong> (length 4 or 8).');
-
-      function hitVert(mx, my) {
-        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.45;
-        for (let i = 0; i < verts.length; ++i) {
-          if (Math.hypot(mx - (cx + verts[i].x * sc), my - (cy + verts[i].y * sc)) <= 16) return i;
-        }
-        return -1;
+      if (w !== fbW || h !== fbH) {
+        fbW = w; fbH = h; bw = Math.max(2, Math.floor(w / 2)); bh = Math.max(2, Math.floor(h / 2));
+        [fboScene, fboA, fboB].forEach(f => f && gl.deleteFramebuffer(f));
+        [texScene, texA, texB].forEach(t => t && gl.deleteTexture(t));
+        const s = mkFBO(fbW, fbH); fboScene = s.fbo; texScene = s.tex;
+        const a = mkFBO(bw, bh); fboA = a.fbo; texA = a.tex;
+        const b = mkFBO(bw, bh); fboB = b.fbo; texB = b.tex;
       }
+    }
 
-      canvas.addEventListener('mousedown', e => {
-        const r = canvas.getBoundingClientRect();
-        const h = hitVert(e.clientX - r.left, e.clientY - r.top);
-        if (h >= 0) {
-          if (selIdx >= 0 && selIdx !== h) {
-            if (adj[selIdx].has(h)) { adj[selIdx].delete(h); adj[h].delete(selIdx); }
-            else { adj[selIdx].add(h); adj[h].add(selIdx); }
-            selIdx = -1;
-          } else {
-            selIdx = h;
-          }
-          dragIdx = h;
-        } else selIdx = -1;
-      });
-      window.addEventListener('mousemove', e => {
-        if (dragIdx < 0) return;
-        const r = canvas.getBoundingClientRect();
-        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.45;
-        verts[dragIdx].x = Math.max(-0.9, Math.min(0.9, (e.clientX - r.left - cx) / sc));
-        verts[dragIdx].y = Math.max(-0.9, Math.min(0.9, (e.clientY - r.top - cy) / sc));
-      });
-      window.addEventListener('mouseup', () => { dragIdx = -1; });
+    let activeLens = defaultLens, prevLens = defaultLens, morph = 1.0;
+    let pulse = 0.0, pulsing = false, gravityWell = true;
+    const cam = { yaw: 0.35, pitch: 0.28, dist: 2.95, tyaw: 0.35, tpitch: 0.28, tdist: 2.95, vyaw: 0, vpitch: 0 };
+    let dragging = false, lx = 0, ly = 0, ptrX = 0, ptrY = 0, ptrOn = false;
 
-      function findPow2Cycle() {
-        for (const targetLen of [4, 8]) {
-          for (let s = 0; s < N; ++s) {
-            const path = [s], vis = new Uint8Array(N); vis[s] = 1;
-            let found = null;
-            function dfs(u, depth) {
-              if (found) return;
-              if (depth === targetLen) { if (adj[u].has(s)) found = path.slice(); return; }
-              for (const v of adj[u]) {
-                if (!vis[v] && v > s) {
-                  vis[v] = 1; path.push(v); dfs(v, depth + 1); path.pop(); vis[v] = 0;
-                  if (found) return;
-                }
-              }
-            }
-            dfs(s, 1);
-            if (found) return found;
-          }
-        }
-        return null;
+    function setLens(id) {
+      if (id === activeLens) return;
+      prevLens = activeLens; activeLens = id; morph = 0.0;
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lensPos[prevLens]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vboB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lensPos[activeLens]);
+      syncDock();
+    }
+    function syncDock() {
+      dock.querySelectorAll('button[data-lens]').forEach(b => b.classList.toggle('active', Number(b.getAttribute('data-lens')) === activeLens));
+      const bg = dock.querySelector('button[data-act="grav"]');
+      if (bg) bg.classList.toggle('active', gravityWell);
+    }
+    function toggleFs() {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (shell.requestFullscreen) shell.requestFullscreen();
+      else shell.classList.toggle('fs');
+      setTimeout(resize, 70);
+    }
+
+    fsBtn.onclick = toggleFs;
+    LENSES.forEach(l => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = l.label.split(' ')[0]; b.setAttribute('data-lens', String(l.id));
+      b.onclick = () => setLens(l.id);
+      dock.appendChild(b);
+    });
+    const sep = document.createElement('div'); sep.className = 'viz-dock-sep'; dock.appendChild(sep);
+    const bPulse = document.createElement('button'); bPulse.type = 'button'; bPulse.textContent = 'Pulse';
+    bPulse.onclick = () => { pulsing = true; pulse = 0.0; };
+    dock.appendChild(bPulse);
+    const bGrav = document.createElement('button'); bGrav.type = 'button'; bGrav.textContent = 'Gravity'; bGrav.setAttribute('data-act', 'grav');
+    bGrav.onclick = () => { gravityWell = !gravityWell; syncDock(); };
+    dock.appendChild(bGrav);
+    const bReset = document.createElement('button'); bReset.type = 'button'; bReset.textContent = 'Reset';
+    bReset.onclick = () => { cam.tyaw = 0.35; cam.tpitch = 0.28; cam.tdist = 2.95; cam.vyaw = 0; cam.vpitch = 0; };
+    dock.appendChild(bReset);
+    syncDock();
+
+    glCanvas.style.cursor = 'grab';
+    glCanvas.addEventListener('pointerdown', (e) => {
+      dragging = true; lx = e.clientX; ly = e.clientY; cam.vyaw = 0; cam.vpitch = 0;
+      glCanvas.style.cursor = 'grabbing'; glCanvas.setPointerCapture(e.pointerId);
+    });
+    glCanvas.addEventListener('pointermove', (e) => {
+      const r = glCanvas.getBoundingClientRect();
+      ptrX = ((e.clientX - r.left) / Math.max(1, r.width)) * 2.0 - 1.0;
+      ptrY = -(((e.clientY - r.top) / Math.max(1, r.height)) * 2.0 - 1.0);
+      ptrOn = true;
+      if (dragging) {
+        const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+        cam.tyaw -= dx * 0.0065; cam.tpitch = Math.max(-1.4, Math.min(1.4, cam.tpitch + dy * 0.0065));
+        cam.vyaw = -dx * 0.14; cam.vpitch = dy * 0.14;
       }
+    });
+    glCanvas.addEventListener('pointerup', () => { dragging = false; glCanvas.style.cursor = 'grab'; });
+    glCanvas.addEventListener('pointerleave', () => { ptrOn = false; });
+    glCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      cam.tdist = Math.max(0.7, Math.min(7.5, cam.tdist * Math.exp(e.deltaY * 0.0011)));
+    }, { passive: false });
+    document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
 
-      drawFn = () => {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#050507';
-        ctx.fillRect(0, 0, cw, ch);
-        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.45;
-        const cyc = findPow2Cycle();
-        const cycEdge = new Set();
-        if (cyc) {
-          for (let i = 0; i < cyc.length; ++i) {
-            const a = cyc[i], b = cyc[(i + 1) % cyc.length];
-            cycEdge.add(Math.min(a, b) + ':' + Math.max(a, b));
-          }
-        }
+    let lastTs = 0, fpsSmooth = 120;
+    const projM = new Float32Array(16), viewM = new Float32Array(16), vpM = new Float32Array(16);
 
-        let minDeg = 999, edgeCount = 0;
-        for (let i = 0; i < N; ++i) {
-          if (adj[i].size < minDeg) minDeg = adj[i].size;
-          adj[i].forEach(j => {
-            if (j <= i) return;
-            edgeCount++;
-            const hi = cycEdge.has(i + ':' + j);
-            ctx.strokeStyle = hi ? '#ff2a4b' : 'rgba(148,163,184,0.32)';
-            ctx.lineWidth = hi ? 2.6 : 1.2;
-            ctx.beginPath();
-            ctx.moveTo(cx + verts[i].x * sc, cy + verts[i].y * sc);
-            ctx.lineTo(cx + verts[j].x * sc, cy + verts[j].y * sc);
-            ctx.stroke();
-          });
-        }
-        for (let i = 0; i < N; ++i) {
-          const x = cx + verts[i].x * sc, y = cy + verts[i].y * sc;
-          ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2);
-          ctx.fillStyle = i === selIdx ? '#f59e0b' : (adj[i].size >= 3 ? '#e2e8f0' : '#475569');
-          ctx.fill();
-          ctx.fillStyle = '#050507'; ctx.font = '700 10px ui-monospace, monospace'; ctx.textAlign = 'center';
-          ctx.fillText(String(i), x, y + 3.5);
-        }
-
-        hud.innerHTML =
-          `<span>Edges: <strong>${edgeCount}</strong></span>` +
-          `<span>Min Degree &delta;(G): <strong style="color:${minDeg >= 3 ? '#10b981' : '#f59e0b'}">${minDeg}</strong></span>` +
-          `<span>2<sup>k</sup>-Cycle Found: <strong style="color:${cyc ? '#ff2a4b' : '#10b981'}">${cyc ? 'YES (C_' + cyc.length + ')' : 'NONE'}</strong></span>`;
-      };
-    }
-
-    // =========================================================================
-    // ENGINE 3: MATRIX OPTIMIZATION (Minc #27 Doubly-Stochastic Permanent)
-    // =========================================================================
-    else if (spec.engine === 'matrix_optimization') {
-      let dim = Math.min(4, Math.max(3, Math.round(spec.params.dim || 4)));
-      let mix = spec.params.mixUniform !== undefined ? spec.params.mixUniform : 0.35;
-      let skew = spec.params.skew !== undefined ? spec.params.skew : 0.45;
-      let shift = 0.25;
-
-      addSlider('Uniform J_n Mix', 0, 1, 0.01, mix, v => { mix = v; }, v => v.toFixed(2));
-      addSlider('Permutation Skew', 0, 1, 0.01, skew, v => { skew = v; }, v => v.toFixed(2));
-      addSlider('Off-Diagonal Shift', 0, 1, 0.01, shift, v => { shift = v; }, v => v.toFixed(2));
-      addNote('Live <strong>Sinkhorn-Knopp</strong> projection enforces exact doubly-stochastic row/column sums (= 1). Watch the exact permanent <strong>per(A)</strong> move between the van der Waerden lower bound <strong>n!/n<sup>n</sup></strong> and the identity upper bound <strong>1.0</strong>.');
-
-      drawFn = () => {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#050507';
-        ctx.fillRect(0, 0, cw, ch);
-
-        const raw = Array.from({ length: dim }, (_, i) =>
-          Array.from({ length: dim }, (_, j) => {
-            const p1 = i === j ? 1.0 : 0.0;
-            const p2 = ((i + 1) % dim) === j ? 1.0 : 0.0;
-            return mix * (1 / dim) + (1 - mix) * (skew * p1 + shift * p2 + 0.08);
-          })
-        );
-        const A = sinkhorn(raw, 28);
-        const perVal = permanent(A);
-        let fact = 1; for (let i = 2; i <= dim; ++i) fact *= i;
-        const vdw = fact / Math.pow(dim, dim);
-
-        // Draw matrix cells
-        const cell = Math.min(72, Math.floor(Math.min(cw * 0.48, ch * 0.62) / dim));
-        const ox = cw * 0.28 - (cell * dim) * 0.5;
-        const oy = ch * 0.5 - (cell * dim) * 0.5;
-        for (let i = 0; i < dim; ++i) {
-          for (let j = 0; j < dim; ++j) {
-            const v = A[i][j];
-            const x = ox + j * cell, y = oy + i * cell;
-            ctx.fillStyle = `rgba(225,29,72,${0.12 + v * 0.85})`;
-            ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
-            ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-            ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
-            ctx.fillStyle = '#f8fafc';
-            ctx.font = '700 12px ui-monospace, monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(v.toFixed(2), x + cell * 0.5, y + cell * 0.5 + 4);
-          }
-        }
-
-        // Bound gauge on right half
-        const gx = cw * 0.62, gw = cw * 0.30, gy = ch * 0.22, gh = ch * 0.56;
-        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
-        ctx.strokeRect(gx, gy, gw, gh);
-        const yVdw = gy + gh * (1 - vdw);
-        const yPer = gy + gh * (1 - perVal);
-        ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 4]);
-        ctx.beginPath(); ctx.moveTo(gx, yVdw); ctx.lineTo(gx + gw, yVdw); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#ff2a4b';
-        ctx.fillRect(gx + gw * 0.25, yPer, gw * 0.5, gy + gh - yPer);
-        ctx.fillStyle = '#f8fafc'; ctx.font = '700 11px ui-monospace, monospace'; ctx.textAlign = 'left';
-        ctx.fillText('per(A) = ' + perVal.toFixed(5), gx + 8, Math.max(gy + 16, yPer - 8));
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillText('vdW = ' + vdw.toFixed(5), gx + 8, yVdw - 6);
-
-        hud.innerHTML =
-          `<span>per(A): <strong style="color:#ff2a4b">${perVal.toFixed(6)}</strong></span>` +
-          `<span>van der Waerden Bound: <strong style="color:#f59e0b">${vdw.toFixed(6)}</strong></span>` +
-          `<span>Margin: <strong style="color:#10b981">+${(perVal - vdw).toFixed(6)}</strong></span>`;
-      };
-    }
-
-    // =========================================================================
-    // ENGINE 4: COMPLEX FIELD (Riemann Zeta Critical-Line Spiral)
-    // =========================================================================
-    else if (spec.engine === 'complex_field') {
-      let sigma = spec.params.sigma !== undefined ? spec.params.sigma : 0.5;
-      let tProbe = spec.params.tProbe !== undefined ? spec.params.tProbe : 14.1347;
-      let tMax = spec.params.tMax !== undefined ? spec.params.tMax : 34.0;
-      let drag = false;
-
-      const sInp = addSlider('Re(s) = sigma', 0.15, 1.15, 0.01, sigma, v => { sigma = v; }, v => v.toFixed(2));
-      const tInp = addSlider('Im(s) = t (probe)', 0.5, 40.0, 0.05, tProbe, v => { tProbe = v; }, v => v.toFixed(2));
-      addSlider('Trajectory Length', 10, 42, 0.5, tMax, v => { tMax = v; }, v => '0..' + v.toFixed(1));
-
-      const zeros = [14.1347, 21.0220, 25.0109, 30.4249, 32.9351];
-      const zBar = document.createElement('div');
-      zBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;';
-      zeros.forEach((z, idx) => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'dag-btn';
-        b.textContent = 'Zero #' + (idx + 1);
-        b.onclick = () => { sigma = 0.5; tProbe = z; sInp.value = '0.5'; tInp.value = String(z); };
-        zBar.appendChild(b);
-      });
-      panel.appendChild(zBar);
-      addNote('Drag horizontally on the canvas to scrub <strong>Im(s)</strong> or jump to the first 5 nontrivial zeros on the critical line <strong>Re(s) = 1/2</strong>.');
-
-      canvas.addEventListener('mousedown', () => { drag = true; });
-      window.addEventListener('mousemove', e => {
-        if (!drag) return;
-        const r = canvas.getBoundingClientRect();
-        const u = Math.max(0.02, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
-        tProbe = 0.5 + u * 39.5;
-        tInp.value = tProbe.toFixed(2);
-      });
-      window.addEventListener('mouseup', () => { drag = false; });
-
-      drawFn = () => {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#050507';
-        ctx.fillRect(0, 0, cw, ch);
-
-        const cx = cw * 0.5, cy = ch * 0.5, sc = Math.min(cw, ch) * 0.145;
-        // Concentric magnitude rings
-        for (let r = 1; r <= 4; ++r) {
-          ctx.strokeStyle = 'rgba(148,163,184,0.10)';
-          ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.arc(cx, cy, r * sc, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
-        ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(cw, cy); ctx.moveTo(cx, 0); ctx.lineTo(cx, ch); ctx.stroke();
-
-        // Phase-colored trajectory of zeta(sigma + i*t)
-        const steps = 420;
-        let prev = null;
-        for (let i = 0; i <= steps; ++i) {
-          const t = 0.5 + (i / steps) * tMax;
-          const z = evalZeta(sigma, t);
-          const x = cx + z.re * sc, y = cy - z.im * sc;
-          if (prev) {
-            const hue = ((z.arg / (Math.PI * 2)) + 1) % 1;
-            const [r, g, b] = hsvToRgb(hue, 0.78, 0.96);
-            ctx.strokeStyle = `rgba(${r},${g},${b},0.85)`;
-            ctx.lineWidth = 1.65;
-            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(x, y); ctx.stroke();
-          }
-          prev = { x, y };
-        }
-
-        // Origin (zero) reticle
-        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.stroke();
-
-        // Active probe dot
-        const zp = evalZeta(sigma, tProbe);
-        const px = cx + zp.re * sc, py = cy - zp.im * sc;
-        const nearZero = zp.abs < 0.06;
-        ctx.beginPath(); ctx.arc(px, py, nearZero ? 8 : 6, 0, Math.PI * 2);
-        ctx.fillStyle = nearZero ? '#10b981' : '#ff2a4b';
-        ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
-
-        hud.innerHTML =
-          `<span>s = <strong>${sigma.toFixed(2)} + ${tProbe.toFixed(4)}i</strong></span>` +
-          `<span>&zeta;(s) = <strong>${zp.re.toFixed(3)} ${zp.im >= 0 ? '+' : '-'} ${Math.abs(zp.im).toFixed(3)}i</strong></span>` +
-          `<span>|&zeta;(s)| = <strong style="color:${nearZero ? '#10b981' : '#ff2a4b'}">${zp.abs.toFixed(5)}</strong></span>`;
-      };
-    }
-
-    // =========================================================================
-    // ENGINE 5: TERM STATE EXPLORER (Universal Fallback for Abstract Proofs)
-    // =========================================================================
-    else {
-      let nVal = Math.round(spec.params.n || 8);
-      let kVal = Math.round(spec.params.k || 3);
-      let eps = spec.params.eps !== undefined ? spec.params.eps : 0.25;
-
-      addSlider('Scale Parameter n', 2, 24, 1, nVal, v => { nVal = Math.round(v); }, v => String(Math.round(v)));
-      addSlider('Order / Degree k', 1, 8, 1, kVal, v => { kVal = Math.round(v); }, v => String(Math.round(v)));
-      addSlider('Perturbation eps', 0.01, 1.0, 0.01, eps, v => { eps = v; }, v => v.toFixed(2));
-      addNote('Universal concrete-instantiation sandbox. Adjust parameters to probe boundary regimes and see how hypotheses constrain the target statement.');
-
-      drawFn = (ts) => {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = '#050507';
-        ctx.fillRect(0, 0, cw, ch);
-
-        const pad = 46, w = cw - pad * 2, h = ch - pad * 2;
-        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
-        ctx.strokeRect(pad, pad, w, h);
-
-        // Plot live hypothesis curve vs conclusion threshold
-        ctx.beginPath();
-        for (let i = 0; i <= 120; ++i) {
-          const u = i / 120;
-          const x = pad + u * w;
-          const yVal = Math.sin(u * Math.PI * kVal + ts * 0.001) * eps * 0.35 + Math.pow(u, 1 + 0.12 * nVal) * 0.72;
-          const y = pad + h * (1 - Math.max(0.05, Math.min(0.95, yVal)));
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = '#ff2a4b'; ctx.lineWidth = 2; ctx.stroke();
-
-        hud.innerHTML =
-          `<span>Witness Scale n: <strong>${nVal}</strong></span>` +
-          `<span>Order k: <strong>${kVal}</strong></span>` +
-          `<span>Perturbation &epsilon;: <strong>${eps.toFixed(2)}</strong></span>`;
-      };
-    }
-
-    function loop(ts) {
-      if (!alive) return;
+    function frame(ts) {
+      if (!document.body.contains(shell)) return;
+      requestAnimationFrame(frame);
+      const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.008;
+      lastTs = ts;
+      if (dt > 0.001) fpsSmooth = fpsSmooth * 0.92 + (1 / dt) * 0.08;
       resize();
-      drawFn(ts);
-      rafId = requestAnimationFrame(loop);
-    }
-    rafId = requestAnimationFrame(loop);
+      if (!fboScene) return;
 
-    return {
-      destroy() { alive = false; cancelAnimationFrame(rafId); }
-    };
+      const damp = 1.0 - Math.exp(-dt * 10.5);
+      if (!dragging) {
+        cam.tyaw += (0.06 + cam.vyaw) * dt;
+        cam.tpitch = Math.max(-1.4, Math.min(1.4, cam.tpitch + cam.vpitch * dt));
+        const fr = Math.exp(-dt * 4.5); cam.vyaw *= fr; cam.vpitch *= fr;
+      }
+      cam.yaw += (cam.tyaw - cam.yaw) * damp;
+      cam.pitch += (cam.tpitch - cam.pitch) * damp;
+      cam.dist += (cam.tdist - cam.dist) * damp;
+      if (morph < 1.0) morph = Math.min(1.0, morph + dt * 1.8);
+      const sm = morph * morph * (3.0 - 2.0 * morph);
+      if (pulsing) { pulse += dt * 0.45; if (pulse >= 1.05) { pulse = 0.0; pulsing = false; } }
+
+      mat4Perspective(projM, 0.80, fbW / Math.max(1, fbH), 0.05, 40.0);
+      const ex = Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+      const ey = Math.sin(cam.pitch) * cam.dist;
+      const ez = Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+      mat4LookAt(viewM, [ex, ey, ez], [0, 0, 0], [0, 1, 0]);
+      mat4Mul(vpM, projM, viewM);
+
+      const tSec = ts * 0.001, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const grav = (gravityWell && ptrOn) ? 1.0 : 0.0;
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene);
+      gl.viewport(0, 0, fbW, fbH);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+
+      gl.useProgram(pBg); gl.bindVertexArray(vaoQuad);
+      gl.uniform2f(gl.getUniformLocation(pBg, 'uRes'), fbW, fbH);
+      gl.uniform2f(gl.getUniformLocation(pBg, 'uCam'), cam.yaw, cam.pitch);
+      gl.uniform2f(gl.getUniformLocation(pBg, 'uPtr'), ptrX, ptrY);
+      gl.uniform1f(gl.getUniformLocation(pBg, 'uTime'), tSec);
+      gl.uniform1f(gl.getUniformLocation(pBg, 'uSeed'), h % 9973);
+      gl.uniform1f(gl.getUniformLocation(pBg, 'uLens'), activeLens);
+      gl.uniform1f(gl.getUniformLocation(pBg, 'uPulse'), pulsing ? pulse : 0.0);
+      gl.uniform1f(gl.getUniformLocation(pBg, 'uGravity'), grav);
+      gl.uniform3fv(gl.getUniformLocation(pBg, 'uColA'), pal.a);
+      gl.uniform3fv(gl.getUniformLocation(pBg, 'uColB'), pal.b);
+      gl.uniform3fv(gl.getUniformLocation(pBg, 'uCore'), pal.core);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.useProgram(pPts); gl.bindVertexArray(vaoPts);
+      gl.uniformMatrix4fv(gl.getUniformLocation(pPts, 'uVP'), false, vpM);
+      gl.uniform1f(gl.getUniformLocation(pPts, 'uTime'), tSec);
+      gl.uniform1f(gl.getUniformLocation(pPts, 'uMorph'), sm);
+      gl.uniform1f(gl.getUniformLocation(pPts, 'uDpr'), dpr);
+      gl.uniform1f(gl.getUniformLocation(pPts, 'uPulse'), pulsing ? pulse : 0.0);
+      gl.uniform1f(gl.getUniformLocation(pPts, 'uGravity'), grav);
+      gl.uniform2f(gl.getUniformLocation(pPts, 'uPtr'), ptrX, ptrY);
+      gl.uniform3fv(gl.getUniformLocation(pPts, 'uColA'), pal.a);
+      gl.uniform3fv(gl.getUniformLocation(pPts, 'uColB'), pal.b);
+      gl.uniform3fv(gl.getUniformLocation(pPts, 'uCore'), pal.core);
+      gl.drawArrays(gl.POINTS, 0, PCOUNT);
+
+      gl.disable(gl.BLEND); gl.bindVertexArray(vaoQuad); gl.viewport(0, 0, bw, bh);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
+      gl.useProgram(pBright); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texScene);
+      gl.uniform1i(gl.getUniformLocation(pBright, 'uTex'), 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.useProgram(pBlur);
+      const uDir = gl.getUniformLocation(pBlur, 'uDir');
+      gl.uniform1i(gl.getUniformLocation(pBlur, 'uTex'), 0);
+      for (let pass = 0; pass < 2; ++pass) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboB); gl.bindTexture(gl.TEXTURE_2D, texA);
+        gl.uniform2f(uDir, (1.0 + pass * 0.8) / bw, 0.0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboA); gl.bindTexture(gl.TEXTURE_2D, texB);
+        gl.uniform2f(uDir, 0.0, (1.0 + pass * 0.8) / bh); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, fbW, fbH);
+      gl.useProgram(pComp);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texScene); gl.uniform1i(gl.getUniformLocation(pComp, 'uScene'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texA); gl.uniform1i(gl.getUniformLocation(pComp, 'uBloom'), 1);
+      gl.uniform1f(gl.getUniformLocation(pComp, 'uChroma'), activeLens === 4 ? 0.016 : 0.007);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      telem.textContent = LENSES[activeLens].label.toUpperCase() + ' · 50K PARTICLES · ' + Math.round(fpsSmooth) + ' FPS';
+    }
+
+    resize();
+    requestAnimationFrame(frame);
+    return { setLens, toggleFs };
   }
 
   window.TarskiViz = { mount, classifyLean, validateSpec };

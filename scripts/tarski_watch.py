@@ -359,6 +359,14 @@ def main() -> int:
     if args.batch > 0:
         repo_path = Path(args.batch_repo).expanduser().resolve()
         candidates = discover_conjecture_targets(repo_path)
+        def _cand_key(item):
+            mod = item[0]
+            rel = mod.replace(".", "/")
+            ol = repo_path / ".lake" / "build" / "lib" / "lean" / (rel + ".olean")
+            lf = repo_path / (rel + ".lean")
+            sz = lf.stat().st_size if lf.exists() else 10**9
+            return (0 if ol.exists() else 1, sz)
+        candidates.sort(key=_cand_key)
         already_targets = {x.get("target") for x in audited}
         already_mods = {x.get("module") for x in audited}
         skip_p = root / "benchmarks" / ".batch_skip.txt"
@@ -392,6 +400,10 @@ def main() -> int:
                 done_now += 1
                 save_feed(feed_path, audited, queued, upstream_count, by_outcome, last_synced)
                 print(f"[batch {done_now}/{args.batch}] Saved -> {entry['verdict']} ({entry['kernels_passed']}/{entry['kernels_total']} kernels, {entry['wall_ms']} ms)")
+            else:
+                already_mods.add(mod)
+                with skip_p.open("a", encoding="utf-8") as sf:
+                    sf.write(mod + "\n")
         print(f"[batch] Finished: +{done_now} newly audited (total audited: {len(audited)}) -> {feed_path}")
         return 0
 
