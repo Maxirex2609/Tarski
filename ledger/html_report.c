@@ -420,7 +420,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "  <button class=\"tab\" onclick=\"showTab('dag',this)\">Interactive Proof DAG</button>\n"
         "  <button class=\"tab\" onclick=\"showTab('ladder',this)\">First-Principles Ladder</button>\n"
         "  <button class=\"tab\" onclick=\"showTab('attribution',this)\">Human Attribution</button>\n"
-        "  <button class=\"tab\" onclick=\"showTab('viz',this)\">Visual Reality <span style=\"font-size:9px;opacity:0.75;margin-left:3px;color:#f59e0b\">SANDBOX</span></button>\n"
+        "  <button class=\"tab\" onclick=\"showTab('viz',this)\">Sandbox</button>\n"
         "</div>\n", fp);
 
     fputs("<section id=\"tab-consensus\">\n  <div class=\"card\">\n    <h2>Multi-Kernel Verification Matrix</h2>\n", fp);
@@ -601,7 +601,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         fputs("  <div class=\"card\"><p style=\"color:var(--muted)\">Attribution data not computed.</p></div>\n", fp);
     }
     fputs("</section>\n", fp);
-    fputs("<section id=\"tab-viz\" class=\"hidden\">\n  <div id=\"viz-mount\"></div>\n</section>\n</main>\n", fp);
+    fputs("<section id=\"tab-viz\" class=\"hidden\">\n  <div class=\"card\">\n    <h2 style=\"margin-top:0\">Sandbox</h2>\n    <div id=\"viz-mount\"></div>\n  </div>\n</section>\n</main>\n", fp);
 
     fputs(
         "<aside id=\"inspector\" class=\"inspector\">\n"
@@ -725,7 +725,7 @@ bool tarski_report_write_html(const TarskiReceiptInput *in, const char *out_path
         "function closeInspector(){selectedId=null;document.getElementById('inspector').classList.remove('open');if(dagReady)scheduleDraw();}\n"
         "function openInspector(n){selectedId=n.id;document.getElementById('ins-name').textContent=n.name;const up=(dagDeps.get(n.id)||[]).map(id=>dagNodeMap.get(id)).filter(Boolean);const dn=(dagRev.get(n.id)||[]).map(id=>dagNodeMap.get(id)).filter(Boolean);document.getElementById('ins-meta').innerHTML='<span class=\"tier-badge\">'+n.kind+'</span>'+(n.isTarget?' <span class=\"pill ok\">Target</span>':'')+' <span style=\"font-size:11.5px;color:var(--muted);margin-left:6px\">'+up.length+' deps &middot; '+dn.length+' dependents</span>';document.getElementById('ins-sig').textContent=n.sig||'(signature unavailable)';let extra='';if(up.length){extra+='<div style=\"font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:10px\">Depends On ('+up.length+')</div><div class=\"ins-deps\">'+up.slice(0,24).map(x=>'<button type=\"button\" class=\"ins-dep\" onclick=\"focusNodeById('+x.id+')\">'+x.name+'</button>').join('')+'</div>';}if(dn.length){extra+='<div style=\"font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:6px\">Used By ('+dn.length+')</div><div class=\"ins-deps\">'+dn.slice(0,24).map(x=>'<button type=\"button\" class=\"ins-dep\" onclick=\"focusNodeById('+x.id+')\">'+x.name+'</button>').join('')+'</div>';}document.getElementById('ins-ai').innerHTML=(n.ai1?('<div class=\"ai-box\"><div class=\"ai-tag\">UNVERIFIED_AI_EXPLANATION</div><p style=\"font-size:13px;margin-bottom:6px\">'+n.ai1+'</p><p style=\"font-size:12px;color:var(--muted)\">'+n.ai2+'</p></div>'):'')+extra;document.getElementById('inspector').classList.add('open');if(dagReady)scheduleDraw();}\n", fp);
 
-    fputs("let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;vizMounted=true;const tgt=(DAG_DATA.nodes.find(n=>n.isTarget)||DAG_DATA.nodes[0]||{});const spec=window.TarskiViz.classifyLean((tgt.name||'')+' '+(tgt.sig||''));window.TarskiViz.mount(document.getElementById('viz-mount'),spec);}\n", fp);
+    fputs("let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;vizMounted=true;const tgt=(DAG_DATA.nodes.find(n=>n.isTarget)||DAG_DATA.nodes[0]||{});const eng=window.TarskiViz.classifyLean(tgt.name||document.title,tgt.sig||'');window.TarskiViz.mount(document.getElementById('viz-mount'),{title:tgt.name||document.title,signature:tgt.sig||'',engine:eng});}\n", fp);
     fputs("</script>\n<script>\n", fp);
     (void)fwrite(TARSKI_DAG_GL_JS, 1u, TARSKI_DAG_GL_JS_LEN, fp);
     fputs("\n</script>\n<script>\n", fp);

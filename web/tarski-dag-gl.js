@@ -1,4 +1,4 @@
-/* TARSKI Truth Layer — 120 FPS Cosmic Proof Observatory (Glass Instrument UI + WebGL2 HDR Bloom) */
+/* TARSKI Truth Layer — 120 FPS Interactive 3D Proof Graph (Quaternion 360° Orbit + WebGL2 HDR) */
 (function () {
   'use strict';
 
@@ -22,36 +22,80 @@
   }
 
   const PALETTES = [
-    { name: 'JWST Pillars', accent: '#f59e0b', nebA: [0.92, 0.54, 0.18], nebB: [0.16, 0.48, 0.96], starCore: [1.00, 0.97, 0.90], crit: [1.00, 0.44, 0.18], axiom: [1.00, 0.82, 0.36], dustA: [0.96, 0.66, 0.30], dustB: [0.32, 0.64, 0.98] },
-    { name: 'Saturnian Rings', accent: '#60a5fa', nebA: [0.22, 0.54, 0.94], nebB: [0.90, 0.26, 0.20], starCore: [0.94, 0.98, 1.00], crit: [1.00, 0.36, 0.26], axiom: [0.98, 0.86, 0.60], dustA: [0.60, 0.82, 1.00], dustB: [0.96, 0.42, 0.28] },
-    { name: 'Golden Spiral', accent: '#fbbf24', nebA: [0.96, 0.70, 0.22], nebB: [0.38, 0.20, 0.08], starCore: [1.00, 0.98, 0.92], crit: [1.00, 0.60, 0.20], axiom: [1.00, 0.90, 0.54], dustA: [0.98, 0.78, 0.38], dustB: [0.94, 0.50, 0.18] },
-    { name: 'Chromatic Rift', accent: '#c084fc', nebA: [0.66, 0.24, 0.98], nebB: [0.14, 0.80, 0.98], starCore: [0.98, 0.95, 1.00], crit: [1.00, 0.28, 0.72], axiom: [0.34, 0.92, 1.00], dustA: [0.78, 0.38, 0.98], dustB: [0.24, 0.84, 0.98] },
-    { name: 'Carina Nebula', accent: '#fb7185', nebA: [0.94, 0.28, 0.48], nebB: [0.12, 0.72, 0.82], starCore: [1.00, 0.95, 0.96], crit: [1.00, 0.32, 0.40], axiom: [1.00, 0.82, 0.40], dustA: [0.96, 0.44, 0.58], dustB: [0.22, 0.82, 0.88] },
-    { name: 'Vela Supernova', accent: '#34d399', nebA: [0.14, 0.82, 0.62], nebB: [0.24, 0.42, 0.96], starCore: [0.94, 1.00, 0.98], crit: [1.00, 0.54, 0.22], axiom: [0.98, 0.88, 0.38], dustA: [0.26, 0.90, 0.70], dustB: [0.36, 0.62, 0.98] }
+    { name: 'Amber & Cobalt',    accent: '#f59e0b', nebA: [0.92, 0.54, 0.18], nebB: [0.16, 0.48, 0.96], nodeCore: [1.00, 0.97, 0.90], crit: [1.00, 0.44, 0.18], axiom: [1.00, 0.82, 0.36], fieldA: [0.96, 0.66, 0.30], fieldB: [0.32, 0.64, 0.98] },
+    { name: 'Cobalt & Crimson',  accent: '#60a5fa', nebA: [0.22, 0.54, 0.94], nebB: [0.90, 0.26, 0.20], nodeCore: [0.94, 0.98, 1.00], crit: [1.00, 0.36, 0.26], axiom: [0.98, 0.86, 0.60], fieldA: [0.60, 0.82, 1.00], fieldB: [0.96, 0.42, 0.28] },
+    { name: 'Gold & Ochre',      accent: '#fbbf24', nebA: [0.96, 0.70, 0.22], nebB: [0.38, 0.20, 0.08], nodeCore: [1.00, 0.98, 0.92], crit: [1.00, 0.60, 0.20], axiom: [1.00, 0.90, 0.54], fieldA: [0.98, 0.78, 0.38], fieldB: [0.94, 0.50, 0.18] },
+    { name: 'Violet & Cyan',     accent: '#c084fc', nebA: [0.66, 0.24, 0.98], nebB: [0.14, 0.80, 0.98], nodeCore: [0.98, 0.95, 1.00], crit: [1.00, 0.28, 0.72], axiom: [0.34, 0.92, 1.00], fieldA: [0.78, 0.38, 0.98], fieldB: [0.24, 0.84, 0.98] },
+    { name: 'Rose & Teal',       accent: '#fb7185', nebA: [0.94, 0.28, 0.48], nebB: [0.12, 0.72, 0.82], nodeCore: [1.00, 0.95, 0.96], crit: [1.00, 0.32, 0.40], axiom: [1.00, 0.82, 0.40], fieldA: [0.96, 0.44, 0.58], fieldB: [0.22, 0.82, 0.88] },
+    { name: 'Emerald & Indigo',  accent: '#34d399', nebA: [0.14, 0.82, 0.62], nebB: [0.24, 0.42, 0.96], nodeCore: [0.94, 1.00, 0.98], crit: [1.00, 0.54, 0.22], axiom: [0.98, 0.88, 0.38], fieldA: [0.26, 0.90, 0.70], fieldB: [0.36, 0.62, 0.98] }
   ];
 
-  const MORPHS = [
-    { id: 0, key: 'spiral', label: 'Galaxy' },
-    { id: 1, key: 'rings', label: 'Rings' },
-    { id: 2, key: 'pillars', label: 'Pillars' },
-    { id: 3, key: 'vortex', label: 'Warp' },
-    { id: 4, key: 'rift', label: 'Rift' }
+  const LAYOUTS = [
+    { id: 0, key: 'spiral',     label: 'Spiral' },
+    { id: 1, key: 'concentric', label: 'Concentric' },
+    { id: 2, key: 'clusters',   label: 'Clusters' },
+    { id: 3, key: 'funnel',     label: 'Funnel' },
+    { id: 4, key: 'radial',     label: 'Radial' }
   ];
+
+  // ---- Unit Quaternion Math for Unconstrained 360° Free Orbit ----
+  function qNorm(q) {
+    const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+  }
+  function qMul(a, b) {
+    return [
+      a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+      a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+      a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+      a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+    ];
+  }
+  function qAxisAngle(ax, ay, az, rad) {
+    const h = rad * 0.5, s = Math.sin(h);
+    return [ax * s, ay * s, az * s, Math.cos(h)];
+  }
+  function qSlerp(a, b, t) {
+    let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    let bx = b[0], by = b[1], bz = b[2], bw = b[3];
+    if (dot < 0) { dot = -dot; bx = -bx; by = -by; bz = -bz; bw = -bw; }
+    if (dot > 0.9995) {
+      return qNorm([a[0] + (bx - a[0]) * t, a[1] + (by - a[1]) * t, a[2] + (bz - a[2]) * t, a[3] + (bw - a[3]) * t]);
+    }
+    const th = Math.acos(Math.min(1, dot));
+    const s = Math.sin(th);
+    const w1 = Math.sin((1 - t) * th) / s, w2 = Math.sin(t * th) / s;
+    return [a[0] * w1 + bx * w2, a[1] * w1 + by * w2, a[2] * w1 + bz * w2, a[3] * w1 + bw * w2];
+  }
+  function qRotateVec(q, v) {
+    const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+    const ix = qw * v[0] + qy * v[2] - qz * v[1];
+    const iy = qw * v[1] + qz * v[0] - qx * v[2];
+    const iz = qw * v[2] + qx * v[1] - qy * v[0];
+    const iw = -qx * v[0] - qy * v[1] - qz * v[2];
+    return [
+      ix * qw + iw * -qx + iy * -qz - iz * -qy,
+      iy * qw + iw * -qy + iz * -qx - ix * -qz,
+      iz * qw + iw * -qz + ix * -qy - iy * -qx
+    ];
+  }
 
   let glCanvas = null, hudCanvas = null, gl = null, hudCtx = null;
   let nodes = [], edges = [], adjOut = [], adjIn = [];
   let targetIdx = 0, maxDepth = 1, proofDNA = null;
   let searchQuery = '';
-  let activeMorph = 0, prevMorph = 0, morphBlend = 1.0;
+  let activeLayout = 0, prevLayout = 0, morphBlend = 1.0;
   let is2D = false, blend2D = 0.0;
-  let igniteActive = false, igniteProgress = 1.0;
+  let traceActive = false, traceProgress = 1.0;
   let hoverIdx = -1, selectedIdx = -1;
   let coneMask = null;
 
+  const initQ = qNorm(qMul(qAxisAngle(0, 1, 0, 0.42), qAxisAngle(1, 0, 0, -0.32)));
   const cam = {
-    yaw: 0.42, pitch: 0.34, dist: 3.15, panX: 0, panY: 0,
-    tyaw: 0.42, tpitch: 0.34, tdist: 3.15, tpanX: 0, tpanY: 0,
-    vyaw: 0.0, vpitch: 0.0, autoSpin: 0.045
+    q: initQ.slice(), tq: initQ.slice(),
+    dist: 3.15, tdist: 3.15,
+    panX: 0, panY: 0, panZ: 0, tpanX: 0, tpanY: 0, tpanZ: 0,
+    vx: 0, vy: 0, autoSpin: 0.04
   };
 
   let dragging = false, dragMode = 'orbit', lastX = 0, lastY = 0, downX = 0, downY = 0;
@@ -59,26 +103,26 @@
   let viewProj = new Float32Array(16);
   let projArr = null;
 
-  let progNebula, progDust, progEdges, progStars, progBright, progBlur, progComp;
-  let vaoQuad, vaoDust, vaoEdges, vaoStars;
-  let vboDustPosA, vboDustPosB, vboStarPosA, vboStarPosB, vboStarMeta, vboEdgePosA, vboEdgePosB;
-  let dustCount = 38000, edgeVertCount = 0;
+  let progBg, progField, progEdges, progNodes, progBright, progBlur, progComp;
+  let vaoQuad, vaoField, vaoEdges, vaoNodes;
+  let vboFieldPosA, vboFieldPosB, vboNodePosA, vboNodePosB, vboNodeMeta, vboEdgePosA, vboEdgePosB;
+  let fieldCount = 34000, edgeVertCount = 0;
   let fboScene, texScene, fboBloomA, texBloomA, fboBloomB, texBloomB;
   let fbW = 0, fbH = 0, bloomW = 0, bloomH = 0, useFloatFBO = false;
-  let morphNodePos = [], morph2DPos = null, morphDustPos = [], morphEdgePos = [];
+  let layoutNodePos = [], layout2DPos = null, layoutFieldPos = [], layoutEdgePos = [];
   let lastTs = 0, fpsSmooth = 120, metaPlateEl = null;
 
   function injectStyles() {
-    if (document.getElementById('tarski-dag-cosmic-css')) return;
+    if (document.getElementById('tarski-dag-glass-css')) return;
     const st = document.createElement('style');
-    st.id = 'tarski-dag-cosmic-css';
+    st.id = 'tarski-dag-glass-css';
     st.textContent =
       '.dag-stage{position:relative;}\n' +
       '.dag-stage .dag-toolbar,.dag-stage .dag-ign-bar{display:none!important;}\n' +
       '.dag-wrap{position:relative;background:#020307!important;height:680px!important;overflow:hidden;border:1px solid rgba(255,255,255,0.09)!important;border-radius:6px;box-shadow:0 24px 64px rgba(0,0,0,0.55);}\n' +
       '.dag-stage.fs,.dag-stage:fullscreen{position:fixed!important;inset:0!important;z-index:99999!important;width:100vw!important;height:100vh!important;padding:0!important;background:#020307!important;}\n' +
       '.dag-stage.fs .dag-wrap,.dag-stage:fullscreen .dag-wrap{height:100vh!important;border:0!important;border-radius:0!important;}\n' +
-      '.dag-glass-tl{position:absolute;top:16px;left:16px;z-index:12;pointer-events:none;padding:9px 13px;background:rgba(5,8,15,0.56);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);border:1px solid rgba(255,255,255,0.09);border-radius:6px;font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif;}\n' +
+      '.dag-glass-tl{position:absolute;top:16px;left:16px;z-index:12;pointer-events:none;padding:9px 13px;background:rgba(5,8,15,0.56);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);border:1px solid rgba(255,255,255,0.09);border-radius:6px;}\n' +
       '.dag-glass-kicker{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;letter-spacing:0.15em;text-transform:uppercase;color:rgba(226,232,240,0.68);display:flex;align-items:center;gap:7px;}\n' +
       '.dag-glass-dot{width:5px;height:5px;border-radius:50%;display:inline-block;}\n' +
       '.dag-glass-stats{margin-top:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-variant-numeric:tabular-nums;color:rgba(248,250,252,0.88);letter-spacing:0.04em;}\n' +
@@ -120,7 +164,7 @@
       if (isAxiom) axiomCount++;
       const idx = nodes.length;
       idToIdx.set(id, idx);
-      nodes.push({ idx, id, name, depth, isTarget, isAxiom, isCrit, area, areaIdx: areaMap.get(area), degIn: 0, degOut: 0, seed: (hashStr(name + '#' + idx) % 100000) / 100000 });
+      nodes.push({ idx, id, name, depth, isTarget, isAxiom, isCrit, area, areaIdx: areaMap.get(area), degIn: 0, degOut: 0 });
     }
 
     targetIdx = nodes.findIndex(n => n.isTarget);
@@ -155,11 +199,11 @@
     const branching = edges.length / Math.max(1, nodes.length);
     const areaCount = Math.max(1, areaMap.size);
 
-    let defaultMorph = h % 5;
-    if (/poincare|smooth|manifold|sphere|topo|geom/i.test(targetName)) defaultMorph = (h % 2 === 0) ? 2 : 0;
-    else if (/erdos|prime|number|basis|mod|arith|residue/i.test(targetName)) defaultMorph = (h % 2 === 0) ? 1 : 4;
-    else if (/false|disproof|counterexample|contra/i.test(targetName) && branching < 2.2) defaultMorph = 3;
-    else if (areaCount >= 8 && nodes.length > 250) defaultMorph = 0;
+    let defaultLayout = h % 5;
+    if (/poincare|smooth|manifold|sphere|topo|geom/i.test(targetName)) defaultLayout = (h % 2 === 0) ? 2 : 0;
+    else if (/erdos|prime|number|basis|mod|arith|residue/i.test(targetName)) defaultLayout = (h % 2 === 0) ? 1 : 4;
+    else if (/false|disproof|counterexample|contra/i.test(targetName) && branching < 2.2) defaultLayout = 3;
+    else if (areaCount >= 8 && nodes.length > 250) defaultLayout = 0;
 
     const palBase = PALETTES[(h >>> 3) % PALETTES.length];
     const hueJitter = (rng() - 0.5) * 0.12;
@@ -170,23 +214,23 @@
     ];
 
     proofDNA = {
-      hash: h, seed: h % 9973, targetName, defaultMorph,
+      hash: h, seed: h % 9973, targetName, defaultLayout,
       arms: 3 + (h % 4), twist: 2.4 + rng() * 2.1, areaCount,
       paletteName: palBase.name, accent: palBase.accent,
       nebA: shiftCol(palBase.nebA), nebB: shiftCol(palBase.nebB),
-      starCore: palBase.starCore, crit: palBase.crit, axiom: palBase.axiom,
-      dustA: shiftCol(palBase.dustA), dustB: shiftCol(palBase.dustB)
+      nodeCore: palBase.nodeCore, crit: palBase.crit, axiom: palBase.axiom,
+      fieldA: shiftCol(palBase.fieldA), fieldB: shiftCol(palBase.fieldB)
     };
 
-    activeMorph = defaultMorph; prevMorph = defaultMorph; morphBlend = 1.0;
+    activeLayout = defaultLayout; prevLayout = defaultLayout; morphBlend = 1.0;
     buildAllLayouts();
     return true;
   }
 
   function buildAllLayouts() {
     const N = nodes.length, arms = proofDNA.arms, twist = proofDNA.twist;
-    morphNodePos = [0, 1, 2, 3, 4].map(() => new Float32Array(N * 3));
-    morph2DPos = new Float32Array(N * 3);
+    layoutNodePos = [0, 1, 2, 3, 4].map(() => new Float32Array(N * 3));
+    layout2DPos = new Float32Array(N * 3);
 
     const depthBuckets = new Map();
     for (let i = 0; i < N; ++i) {
@@ -197,13 +241,13 @@
     const rankInDepth = new Float32Array(N);
     depthBuckets.forEach((arr) => { for (let k = 0; k < arr.length; ++k) rankInDepth[arr[k]] = (k + 0.5) / arr.length; });
 
-    const numPillars = Math.min(5, Math.max(3, Math.min(proofDNA.areaCount, 5)));
-    const pillarCenters = [];
+    const numClusters = Math.min(5, Math.max(3, Math.min(proofDNA.areaCount, 5)));
+    const clusterCenters = [];
     const prng = mulberry32(proofDNA.hash ^ 0x9E3779B9);
-    for (let p = 0; p < numPillars; ++p) {
-      const a = (p / numPillars) * Math.PI * 2 + 0.35;
+    for (let p = 0; p < numClusters; ++p) {
+      const a = (p / numClusters) * Math.PI * 2 + 0.35;
       const rad = 0.55 + prng() * 0.45;
-      pillarCenters.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+      clusterCenters.push([Math.cos(a) * rad, Math.sin(a) * rad]);
     }
 
     for (let i = 0; i < N; ++i) {
@@ -213,112 +257,107 @@
       const rNorm = n.isTarget ? 0.0 : (n.isAxiom ? 0.88 + rng() * 0.22 : (0.12 + 0.84 * Math.pow(tDepth, 0.78)));
       const rank = rankInDepth[i];
 
-      // 0: Spiral Galaxy
+      // 0: Spiral
       const arm = n.areaIdx % arms;
       const spiralA = (arm / arms) * Math.PI * 2 + rNorm * twist + (rng() - 0.5) * (0.36 + 0.34 * rNorm);
       const rad0 = n.isTarget ? 0.0 : (0.08 + rNorm * 1.40);
-      morphNodePos[0][i * 3 + 0] = Math.cos(spiralA) * rad0;
-      morphNodePos[0][i * 3 + 1] = (rng() - 0.5) * (0.26 * Math.exp(-rNorm * 2.5) + 0.05) + (n.isCrit ? 0.03 : 0);
-      morphNodePos[0][i * 3 + 2] = Math.sin(spiralA) * rad0;
+      layoutNodePos[0][i * 3 + 0] = Math.cos(spiralA) * rad0;
+      layoutNodePos[0][i * 3 + 1] = (rng() - 0.5) * (0.26 * Math.exp(-rNorm * 2.5) + 0.05) + (n.isCrit ? 0.03 : 0);
+      layoutNodePos[0][i * 3 + 2] = Math.sin(spiralA) * rad0;
 
-      // 1: Saturnian Accretion Rings
+      // 1: Concentric
       const band = Math.floor(rNorm * 8) / 8;
       const rad1 = n.isTarget ? 0.0 : (0.26 + band * 1.18 + (rng() - 0.5) * 0.038);
       const ang1 = rank * Math.PI * 2 + band * 2.1 + (rng() - 0.5) * 0.1;
       const x1 = Math.cos(ang1) * rad1, z1 = Math.sin(ang1) * rad1;
-      morphNodePos[1][i * 3 + 0] = x1;
-      morphNodePos[1][i * 3 + 1] = (rng() - 0.5) * (n.isTarget ? 0.0 : 0.028) + z1 * 0.16;
-      morphNodePos[1][i * 3 + 2] = z1 * 0.98;
+      layoutNodePos[1][i * 3 + 0] = x1;
+      layoutNodePos[1][i * 3 + 1] = (rng() - 0.5) * (n.isTarget ? 0.0 : 0.028) + z1 * 0.16;
+      layoutNodePos[1][i * 3 + 2] = z1 * 0.98;
 
-      // 2: Nebula Pillars
-      const pc = pillarCenters[n.areaIdx % numPillars];
+      // 2: Clusters
+      const pc = clusterCenters[n.areaIdx % numClusters];
       const h2 = n.isTarget ? 1.05 : (-0.95 + (1.0 - rNorm) * 1.92);
       const sp2 = n.isTarget ? 0.0 : (0.13 + 0.26 * Math.pow(rNorm, 0.9));
       const a2 = rng() * Math.PI * 2, r2 = Math.sqrt(rng()) * sp2;
-      morphNodePos[2][i * 3 + 0] = n.isTarget ? 0.0 : (pc[0] + (h2 + 0.95) * 0.18 + Math.cos(a2) * r2);
-      morphNodePos[2][i * 3 + 1] = h2;
-      morphNodePos[2][i * 3 + 2] = n.isTarget ? 0.0 : (pc[1] + Math.sin(a2) * r2);
+      layoutNodePos[2][i * 3 + 0] = n.isTarget ? 0.0 : (pc[0] + (h2 + 0.95) * 0.18 + Math.cos(a2) * r2);
+      layoutNodePos[2][i * 3 + 1] = h2;
+      layoutNodePos[2][i * 3 + 2] = n.isTarget ? 0.0 : (pc[1] + Math.sin(a2) * r2);
 
-      // 3: Warp Singularity
+      // 3: Funnel
       const z3 = n.isTarget ? -1.25 : (-1.15 + rNorm * 2.55);
       const fR = n.isTarget ? 0.0 : (0.12 + Math.pow(rNorm, 1.35) * 1.28);
       const ang3 = rank * Math.PI * 2 + rNorm * 5.2 + (rng() - 0.5) * 0.16;
-      morphNodePos[3][i * 3 + 0] = Math.cos(ang3) * fR;
-      morphNodePos[3][i * 3 + 1] = Math.sin(ang3) * fR;
-      morphNodePos[3][i * 3 + 2] = z3;
+      layoutNodePos[3][i * 3 + 0] = Math.cos(ang3) * fR;
+      layoutNodePos[3][i * 3 + 1] = Math.sin(ang3) * fR;
+      layoutNodePos[3][i * 3 + 2] = z3;
 
-      // 4: Chromatic Rift
+      // 4: Radial
       const rays = 6 + (proofDNA.hash % 4);
       const rayIdx = n.areaIdx % rays;
       const phi = (rayIdx / rays) * Math.PI * 2 + (rng() - 0.5) * 0.12;
       const elev = ((rayIdx % 3) - 1) * 0.42 + (rng() - 0.5) * 0.14;
       const rad4 = n.isTarget ? 0.0 : (0.16 + rNorm * 1.44);
-      morphNodePos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * rad4 + Math.sin(rNorm * 9.0 + rayIdx) * 0.07;
-      morphNodePos[4][i * 3 + 1] = Math.sin(elev) * rad4 + Math.cos(rNorm * 7.0 + rayIdx) * 0.05;
-      morphNodePos[4][i * 3 + 2] = Math.sin(phi) * Math.cos(elev) * rad4;
+      layoutNodePos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * rad4 + Math.sin(rNorm * 9.0 + rayIdx) * 0.07;
+      layoutNodePos[4][i * 3 + 1] = Math.sin(elev) * rad4 + Math.cos(rNorm * 7.0 + rayIdx) * 0.05;
+      layoutNodePos[4][i * 3 + 2] = Math.sin(phi) * Math.cos(elev) * rad4;
 
-      // 2D Blueprint
-      morph2DPos[i * 3 + 0] = n.isTarget ? 0.0 : (rank - 0.5) * 2.55;
-      morph2DPos[i * 3 + 1] = n.isTarget ? 1.0 : (1.0 - rNorm) * 1.9 - 0.95;
-      morph2DPos[i * 3 + 2] = 0.0;
+      // 2D Planar
+      layout2DPos[i * 3 + 0] = n.isTarget ? 0.0 : (rank - 0.5) * 2.55;
+      layout2DPos[i * 3 + 1] = n.isTarget ? 1.0 : (1.0 - rNorm) * 1.9 - 0.95;
+      layout2DPos[i * 3 + 2] = 0.0;
     }
 
-    morphDustPos = [0, 1, 2, 3, 4].map(() => new Float32Array(dustCount * 3));
+    layoutFieldPos = [0, 1, 2, 3, 4].map(() => new Float32Array(fieldCount * 3));
     const drng = mulberry32(proofDNA.hash ^ 0xCAFEBABE);
-    for (let i = 0; i < dustCount; ++i) {
+    for (let i = 0; i < fieldCount; ++i) {
       const u1 = drng(), u2 = drng(), u3 = drng(), u4 = drng();
       const rNorm = Math.pow(u1, 0.72);
 
-      // 0: Spiral
       const a0 = ((i % arms) / arms) * Math.PI * 2 + rNorm * twist + (u2 - 0.5) * (0.40 + 0.52 * rNorm);
       const rad0 = 0.04 + rNorm * 1.68;
-      morphDustPos[0][i * 3 + 0] = Math.cos(a0) * rad0;
-      morphDustPos[0][i * 3 + 1] = (u3 - 0.5) * (0.32 * Math.exp(-rNorm * 2.3) + 0.048);
-      morphDustPos[0][i * 3 + 2] = Math.sin(a0) * rad0;
+      layoutFieldPos[0][i * 3 + 0] = Math.cos(a0) * rad0;
+      layoutFieldPos[0][i * 3 + 1] = (u3 - 0.5) * (0.32 * Math.exp(-rNorm * 2.3) + 0.048);
+      layoutFieldPos[0][i * 3 + 2] = Math.sin(a0) * rad0;
 
-      // 1: Saturnian Rings
       const lane = Math.floor(u1 * 22) / 22;
       const gap = (lane > 0.56 && lane < 0.62) ? 0.07 : 0.0;
       const rad1 = 0.22 + (lane + gap) * 1.50 + (u2 - 0.5) * 0.020;
       const a1 = u3 * Math.PI * 2;
       const x1 = Math.cos(a1) * rad1, z1 = Math.sin(a1) * rad1;
-      morphDustPos[1][i * 3 + 0] = x1;
-      morphDustPos[1][i * 3 + 1] = (u4 - 0.5) * 0.015 + z1 * 0.16;
-      morphDustPos[1][i * 3 + 2] = z1 * 0.98;
+      layoutFieldPos[1][i * 3 + 0] = x1;
+      layoutFieldPos[1][i * 3 + 1] = (u4 - 0.5) * 0.015 + z1 * 0.16;
+      layoutFieldPos[1][i * 3 + 2] = z1 * 0.98;
 
-      // 2: Pillars
-      const pc = pillarCenters[i % numPillars];
+      const pc = clusterCenters[i % numClusters];
       const h2 = -1.1 + u1 * 2.25;
       const tap = 0.33 * (1.0 - (h2 + 1.1) / 2.9) + 0.07;
       const a2 = u2 * Math.PI * 2, r2 = Math.pow(u3, 0.55) * tap;
-      morphDustPos[2][i * 3 + 0] = pc[0] + (h2 + 1.1) * 0.18 + Math.sin(h2 * 3.1 + i % 7) * 0.06 + Math.cos(a2) * r2;
-      morphDustPos[2][i * 3 + 1] = h2;
-      morphDustPos[2][i * 3 + 2] = pc[1] + Math.sin(a2) * r2;
+      layoutFieldPos[2][i * 3 + 0] = pc[0] + (h2 + 1.1) * 0.18 + Math.sin(h2 * 3.1 + i % 7) * 0.06 + Math.cos(a2) * r2;
+      layoutFieldPos[2][i * 3 + 1] = h2;
+      layoutFieldPos[2][i * 3 + 2] = pc[1] + Math.sin(a2) * r2;
 
-      // 3: Warp
       const z3 = -1.35 + u1 * 2.95;
       const rad3 = 0.08 + Math.pow(u1, 1.28) * 1.56 + (u2 - 0.5) * 0.10;
       const a3 = u3 * Math.PI * 2 + u1 * 4.6;
-      morphDustPos[3][i * 3 + 0] = Math.cos(a3) * rad3;
-      morphDustPos[3][i * 3 + 1] = Math.sin(a3) * rad3;
-      morphDustPos[3][i * 3 + 2] = z3;
+      layoutFieldPos[3][i * 3 + 0] = Math.cos(a3) * rad3;
+      layoutFieldPos[3][i * 3 + 1] = Math.sin(a3) * rad3;
+      layoutFieldPos[3][i * 3 + 2] = z3;
 
-      // 4: Rift
       const rays = 6 + (proofDNA.hash % 4);
       const rayIdx = i % rays;
       const phi = (rayIdx / rays) * Math.PI * 2 + (u2 - 0.5) * (0.08 + 0.20 * u1);
       const elev = ((rayIdx % 3) - 1) * 0.42 + (u3 - 0.5) * (0.09 + 0.26 * u1);
       const rad4 = 0.06 + Math.pow(u1, 0.85) * 1.70;
-      morphDustPos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * rad4;
-      morphDustPos[4][i * 3 + 1] = Math.sin(elev) * rad4;
-      morphDustPos[4][i * 3 + 2] = Math.sin(phi) * Math.cos(elev) * rad4;
+      layoutFieldPos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * rad4;
+      layoutFieldPos[4][i * 3 + 1] = Math.sin(elev) * rad4;
+      layoutFieldPos[4][i * 3 + 2] = Math.sin(phi) * Math.cos(elev) * rad4;
     }
 
     const SUB = 4, maxDrawEdges = Math.min(edges.length, 4500);
     edgeVertCount = maxDrawEdges * SUB * 2;
-    morphEdgePos = [0, 1, 2, 3, 4].map(() => new Float32Array(edgeVertCount * 3));
+    layoutEdgePos = [0, 1, 2, 3, 4].map(() => new Float32Array(edgeVertCount * 3));
     for (let m = 0; m < 5; ++m) {
-      const np = morphNodePos[m], ep = morphEdgePos[m];
+      const np = layoutNodePos[m], ep = layoutEdgePos[m];
       let ptr = 0;
       for (let ei = 0; ei < maxDrawEdges; ++ei) {
         const e = edges[ei];
@@ -337,11 +376,9 @@
   }
 
   function mat4Perspective(out, fovy, aspect, near, far) {
-    const f = 1.0 / Math.tan(fovy * 0.5);
-    out.fill(0);
+    const f = 1.0 / Math.tan(fovy * 0.5); out.fill(0);
     out[0] = f / Math.max(0.001, aspect); out[5] = f;
-    out[10] = (far + near) / (near - far); out[11] = -1;
-    out[14] = (2 * far * near) / (near - far);
+    out[10] = (far + near) / (near - far); out[11] = -1; out[14] = (2 * far * near) / (near - far);
   }
   function mat4LookAt(out, eye, center, up) {
     let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
@@ -368,20 +405,16 @@
   }
 
   function compileShader(type, src) {
-    const sh = gl.createShader(type);
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(sh)); gl.deleteShader(sh); return null; }
     return sh;
   }
   function createProg(vsSrc, fsSrc) {
     const vs = compileShader(gl.VERTEX_SHADER, vsSrc), fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
     if (!vs || !fs) return null;
-    const p = gl.createProgram();
-    gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
+    const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
     gl.deleteShader(vs); gl.deleteShader(fs);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(p)); return null; }
-    return p;
+    return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null;
   }
 
   const VS_FULL = `#version 300 es
@@ -390,17 +423,13 @@ const vec2 POS[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
 out vec2 vUv;
 void main() { vec2 p = POS[gl_VertexID]; vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
 
-  const FS_NEBULA = `#version 300 es
+  const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 fragColor;
-uniform vec2 uRes;
-uniform float uTime;
-uniform vec2 uCamRot;
-uniform float uSeed;
-uniform vec3 uNebA;
-uniform vec3 uNebB;
-
+uniform vec2 uRes, uCamRot;
+uniform float uTime, uSeed;
+uniform vec3 uNebA, uNebB;
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -422,58 +451,57 @@ void main() {
 
   float coreGlow = exp(-dot(uv, uv) * 3.0);
   vec3 col = vec3(0.005, 0.007, 0.015);
-  col += uNebA * pow(max(0.0, f - 0.30), 2.4) * 0.48;
-  col += uNebB * pow(max(0.0, length(q) - 0.44), 2.2) * 0.36;
-  col += mix(uNebA, uNebB, 0.5) * coreGlow * 0.14;
+  col += uNebA * pow(max(0.0, f - 0.30), 2.4) * 0.44;
+  col += uNebB * pow(max(0.0, length(q) - 0.44), 2.2) * 0.34;
+  col += mix(uNebA, uNebB, 0.5) * coreGlow * 0.13;
 
   vec2 sg = (uv + uCamRot * 0.06) * 110.0;
   vec2 sid = floor(sg), sf = fract(sg) - 0.5;
   float h = hash21(sid + uSeed * 0.17);
-  if (h > 0.966) {
+  if (h > 0.968) {
     float tw = 0.7 + 0.3 * sin(uTime * (1.8 + fract(h * 19.3) * 3.5) + h * 62.0);
     float d = length(sf - (vec2(fract(h * 31.7), fract(h * 73.1)) - 0.5) * 0.55);
-    float star = exp(-d * 24.0) * tw * (0.4 + 0.8 * fract(h * 11.3));
-    col += mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.90, 0.76), fract(h * 5.7)) * star;
+    col += mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.90, 0.76), fract(h * 5.7)) * exp(-d * 24.0) * tw * (0.4 + 0.75 * fract(h * 11.3));
   }
   fragColor = vec4(col, 1.0);
 }`;
 
-  const VS_DUST = `#version 300 es
+  const VS_FIELD = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPosA;
 layout(location=1) in vec3 aPosB;
 layout(location=2) in vec4 aSeed;
 uniform mat4 uVP;
-uniform float uTime, uMorph, uBlend2D, uDpr, uPtrActive, uIgnite;
+uniform float uTime, uMorph, uBlend2D, uDpr, uPtrActive, uTrace;
 uniform vec2 uPointer;
 out vec4 vSeed;
 out float vDepth, vPulse;
 void main() {
   vec3 p = mix(aPosA, aPosB, uMorph);
   float r = length(p.xz) + 0.08;
-  float ang = uTime * (0.07 + aSeed.y * 0.14) / (0.35 + r * 0.85);
+  float ang = uTime * (0.06 + aSeed.y * 0.12) / (0.35 + r * 0.85);
   float ca = cos(ang), sa = sin(ang);
   vec3 swirled = vec3(p.x * ca - p.z * sa, p.y, p.x * sa + p.z * ca);
-  swirled.y += sin(uTime * 0.65 + aSeed.x * 40.0 + r * 3.0) * 0.018;
+  swirled.y += sin(uTime * 0.65 + aSeed.x * 40.0 + r * 3.0) * 0.016;
   swirled.z *= (1.0 - uBlend2D * 0.88);
   vec4 clip = uVP * vec4(swirled, 1.0);
   vec2 ndc = clip.xy / max(0.001, clip.w);
   vec2 dPtr = uPointer - ndc;
-  float pull = uPtrActive * exp(-length(dPtr) * 4.8) * 0.055;
+  float pull = uPtrActive * exp(-length(dPtr) * 4.8) * 0.05;
   clip.xy += dPtr * pull * clip.w;
   gl_Position = clip;
   vDepth = clamp(1.0 / max(0.3, clip.w), 0.12, 1.7);
   vSeed = aSeed;
-  float waveR = uIgnite * 1.9;
-  vPulse = exp(-abs(r - waveR) * 7.5) * step(0.01, uIgnite) * step(uIgnite, 0.99);
-  gl_PointSize = clamp((0.75 + aSeed.z * 2.0) * vDepth * uDpr * (1.0 + vPulse * 1.2), 1.0, 6.5);
+  float waveR = uTrace * 1.9;
+  vPulse = exp(-abs(r - waveR) * 7.5) * step(0.01, uTrace) * step(uTrace, 0.99);
+  gl_PointSize = clamp((0.75 + aSeed.z * 1.9) * vDepth * uDpr * (1.0 + vPulse * 1.2), 1.0, 6.0);
 }`;
 
-  const FS_DUST = `#version 300 es
+  const FS_FIELD = `#version 300 es
 precision highp float;
 in vec4 vSeed;
 in float vDepth, vPulse;
-uniform vec3 uDustA, uDustB, uCoreCol;
+uniform vec3 uFieldA, uFieldB, uCoreCol;
 uniform float uTime;
 out vec4 fragColor;
 void main() {
@@ -481,11 +509,10 @@ void main() {
   float r2 = dot(d, d);
   if (r2 > 0.25) discard;
   float core = exp(-r2 * 34.0);
-  float halo = exp(-r2 * 9.0) * 0.36;
+  float halo = exp(-r2 * 9.0) * 0.34;
   float tw = 0.74 + 0.26 * sin(uTime * (1.4 + vSeed.y * 3.8) + vSeed.x * 62.8);
-  vec3 col = mix(uDustA, uDustB, vSeed.w);
-  col = mix(col, uCoreCol, core * 0.68 + vPulse * 0.7);
-  float alpha = (core + halo) * tw * (0.24 + 0.42 * vDepth) * (1.0 + vPulse * 1.9);
+  vec3 col = mix(mix(uFieldA, uFieldB, vSeed.w), uCoreCol, core * 0.65 + vPulse * 0.7);
+  float alpha = (core + halo) * tw * (0.22 + 0.40 * vDepth) * (1.0 + vPulse * 1.8);
   fragColor = vec4(col * alpha, alpha);
 }`;
 
@@ -517,7 +544,7 @@ void main() {
   fragColor = vec4(col * a, a);
 }`;
 
-  const VS_STARS = `#version 300 es
+  const VS_NODES = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 aQuad;
 layout(location=1) in vec3 aPosA;
@@ -525,7 +552,7 @@ layout(location=2) in vec3 aPosB;
 layout(location=3) in vec4 aMeta;
 uniform mat4 uVP;
 uniform vec2 uRes;
-uniform float uMorph, uBlend2D, uTime, uIgnite;
+uniform float uMorph, uBlend2D, uTime, uTrace;
 out vec2 vUv;
 out vec4 vMeta;
 out float vVis;
@@ -533,15 +560,15 @@ void main() {
   vec3 p = mix(aPosA, aPosB, uMorph);
   p.z *= (1.0 - uBlend2D * 0.98);
   vec4 clip = uVP * vec4(p, 1.0);
-  float vis = step(aMeta.z, uIgnite + 0.02);
-  float pop = smoothstep(aMeta.z - 0.08, aMeta.z + 0.02, uIgnite);
+  float vis = step(aMeta.z, uTrace + 0.02);
+  float pop = smoothstep(aMeta.z - 0.08, aMeta.z + 0.02, uTrace);
   float pxSize = aMeta.y * (1.0 + aMeta.w * 0.75) * pop * (1.0 + 0.04 * sin(uTime * 2.2 + aMeta.z * 19.0));
   vec2 offset = aQuad * (pxSize / uRes) * 2.0 * clip.w;
   gl_Position = vec4(clip.xy + offset, clip.z, clip.w);
   vUv = aQuad; vMeta = aMeta; vVis = vis * pop;
 }`;
 
-  const FS_STARS = `#version 300 es
+  const FS_NODES = `#version 300 es
 precision highp float;
 in vec2 vUv;
 in vec4 vMeta;
@@ -559,7 +586,6 @@ void main() {
   else if (kind > 1.5) col = uCritCol;
   else if (kind > 0.5) col = uAxiomCol;
 
-  // Razor-sharp optical star pinpoint + tight atmospheric corona
   float core = exp(-r * r * 68.0) * 2.1;
   float halo = exp(-r * 5.6) * (0.48 + 0.36 * hl);
 
@@ -609,15 +635,14 @@ void main() {
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uScene, uBloom;
-uniform float uChroma;
 out vec4 fragColor;
 vec3 acesFilm(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
   vec2 d = vUv - 0.5;
   float r2 = dot(d, d);
-  vec2 ca = d * uChroma * r2;
+  vec2 ca = d * 0.005 * r2;
   vec3 sc = vec3(texture(uScene, vUv + ca).r, texture(uScene, vUv).g, texture(uScene, vUv - ca).b);
-  vec3 hdr = sc + texture(uBloom, vUv).rgb * 0.72;
+  vec3 hdr = sc + texture(uBloom, vUv).rgb * 0.70;
   vec3 col = acesFilm(hdr * 1.06) * (1.0 - r2 * 0.36);
   fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
@@ -651,45 +676,45 @@ void main() {
     gl = glCanvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     if (!gl) return false;
     useFloatFBO = !!gl.getExtension('EXT_color_buffer_float');
-    progNebula = createProg(VS_FULL, FS_NEBULA);
-    progDust = createProg(VS_DUST, FS_DUST);
+    progBg = createProg(VS_FULL, FS_BG);
+    progField = createProg(VS_FIELD, FS_FIELD);
     progEdges = createProg(VS_EDGES, FS_EDGES);
-    progStars = createProg(VS_STARS, FS_STARS);
+    progNodes = createProg(VS_NODES, FS_NODES);
     progBright = createProg(VS_FULL, FS_BRIGHT);
     progBlur = createProg(VS_FULL, FS_BLUR);
     progComp = createProg(VS_FULL, FS_COMP);
-    if (!progNebula || !progDust || !progEdges || !progStars || !progBright || !progBlur || !progComp) return false;
+    if (!progBg || !progField || !progEdges || !progNodes || !progBright || !progBlur || !progComp) return false;
 
     vaoQuad = gl.createVertexArray();
 
-    vaoDust = gl.createVertexArray();
-    gl.bindVertexArray(vaoDust);
-    vboDustPosA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboDustPosA);
-    gl.bufferData(gl.ARRAY_BUFFER, morphDustPos[activeMorph], gl.DYNAMIC_DRAW);
+    vaoField = gl.createVertexArray();
+    gl.bindVertexArray(vaoField);
+    vboFieldPosA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosA);
+    gl.bufferData(gl.ARRAY_BUFFER, layoutFieldPos[activeLayout], gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
 
-    vboDustPosB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboDustPosB);
-    gl.bufferData(gl.ARRAY_BUFFER, morphDustPos[activeMorph], gl.DYNAMIC_DRAW);
+    vboFieldPosB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosB);
+    gl.bufferData(gl.ARRAY_BUFFER, layoutFieldPos[activeLayout], gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
 
-    const dustSeeds = new Float32Array(dustCount * 4);
+    const fSeeds = new Float32Array(fieldCount * 4);
     const srng = mulberry32(proofDNA.hash ^ 0x517CC1B7);
-    for (let i = 0; i < dustCount; ++i) {
-      dustSeeds[i * 4 + 0] = srng(); dustSeeds[i * 4 + 1] = srng();
-      dustSeeds[i * 4 + 2] = Math.pow(srng(), 2.3); dustSeeds[i * 4 + 3] = srng();
+    for (let i = 0; i < fieldCount; ++i) {
+      fSeeds[i * 4 + 0] = srng(); fSeeds[i * 4 + 1] = srng();
+      fSeeds[i * 4 + 2] = Math.pow(srng(), 2.3); fSeeds[i * 4 + 3] = srng();
     }
-    const vboDustSeed = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboDustSeed);
-    gl.bufferData(gl.ARRAY_BUFFER, dustSeeds, gl.STATIC_DRAW);
+    const vboFSeed = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboFSeed);
+    gl.bufferData(gl.ARRAY_BUFFER, fSeeds, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
 
     vaoEdges = gl.createVertexArray();
     gl.bindVertexArray(vaoEdges);
     vboEdgePosA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboEdgePosA);
-    gl.bufferData(gl.ARRAY_BUFFER, morphEdgePos[activeMorph], gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, layoutEdgePos[activeLayout], gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
 
     vboEdgePosB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboEdgePosB);
-    gl.bufferData(gl.ARRAY_BUFFER, morphEdgePos[activeMorph], gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, layoutEdgePos[activeLayout], gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
 
     const edgeMeta = new Float32Array(edgeVertCount * 3);
@@ -706,26 +731,26 @@ void main() {
     gl.bufferData(gl.ARRAY_BUFFER, edgeMeta, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
 
-    vaoStars = gl.createVertexArray();
-    gl.bindVertexArray(vaoStars);
+    vaoNodes = gl.createVertexArray();
+    gl.bindVertexArray(vaoNodes);
     const vboQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboQuad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-    vboStarPosA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboStarPosA);
-    gl.bufferData(gl.ARRAY_BUFFER, morphNodePos[activeMorph], gl.DYNAMIC_DRAW);
+    vboNodePosA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboNodePosA);
+    gl.bufferData(gl.ARRAY_BUFFER, layoutNodePos[activeLayout], gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
 
-    vboStarPosB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboStarPosB);
-    gl.bufferData(gl.ARRAY_BUFFER, morphNodePos[activeMorph], gl.DYNAMIC_DRAW);
+    vboNodePosB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboNodePosB);
+    gl.bufferData(gl.ARRAY_BUFFER, layoutNodePos[activeLayout], gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(2, 1);
 
-    vboStarMeta = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboStarMeta);
+    vboNodeMeta = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboNodeMeta);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(nodes.length * 4), gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, 1);
 
     gl.bindVertexArray(null);
-    updateStarMeta();
+    updateNodeMeta();
     return true;
   }
 
@@ -738,8 +763,8 @@ void main() {
     while (q2.length) { const u = q2.pop(); for (const v of adjIn[u]) if (!coneMask[v]) { coneMask[v] = 1; q2.push(v); } }
   }
 
-  function updateStarMeta() {
-    if (!gl || !vboStarMeta) return;
+  function updateNodeMeta() {
+    if (!gl || !vboNodeMeta) return;
     const N = nodes.length, meta = new Float32Array(N * 4);
     const focus = selectedIdx >= 0 ? selectedIdx : hoverIdx;
     const hasFocus = focus >= 0, hasSearch = searchQuery.length > 0;
@@ -748,7 +773,7 @@ void main() {
     for (let i = 0; i < N; ++i) {
       const n = nodes[i];
       let kind = 0, sz = 9 + Math.min(13, Math.sqrt(n.degIn + n.degOut) * 2.4);
-      if (n.isTarget) { kind = 3; sz = 62; }
+      if (n.isTarget) { kind = 3; sz = 60; }
       else if (n.isCrit) { kind = 2; sz = 22; }
       else if (n.isAxiom) { kind = 1; sz = 25; }
 
@@ -762,36 +787,38 @@ void main() {
       meta[i * 4 + 2] = Math.max(0.0, Math.min(1.0, n.isTarget ? 1.0 : (1.0 - (maxDepth - n.depth) / maxDepth)));
       meta[i * 4 + 3] = hl;
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, vboStarMeta);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vboNodeMeta);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, meta);
   }
 
-  function switchMorph(newId, force2D) {
+  function switchLayout(newId, force2D) {
     if (force2D !== undefined) {
       is2D = !!force2D;
     } else {
       is2D = false;
-      if (newId !== activeMorph) {
-        prevMorph = activeMorph; activeMorph = newId; morphBlend = 0.0;
+      if (newId !== activeLayout) {
+        prevLayout = activeLayout; activeLayout = newId; morphBlend = 0.0;
         if (gl) {
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboDustPosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, morphDustPos[prevMorph]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboDustPosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, morphDustPos[activeMorph]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboStarPosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, morphNodePos[prevMorph]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboStarPosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, morphNodePos[activeMorph]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboEdgePosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, morphEdgePos[prevMorph]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboEdgePosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, morphEdgePos[activeMorph]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutFieldPos[prevLayout]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutFieldPos[activeLayout]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboNodePosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutNodePos[prevLayout]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboNodePosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutNodePos[activeLayout]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboEdgePosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutEdgePos[prevLayout]);
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboEdgePosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutEdgePos[activeLayout]);
         }
       }
     }
-    if (is2D) { cam.tyaw = 0; cam.tpitch = 0; cam.tdist = 2.85; cam.tpanX = 0; cam.tpanY = 0; }
+    if (is2D) {
+      cam.tq = [0, 0, 0, 1]; cam.tdist = 2.85; cam.tpanX = 0; cam.tpanY = 0; cam.tpanZ = 0;
+    }
     syncDockButtons();
   }
 
   function syncDockButtons() {
     const wrap = glCanvas && glCanvas.parentElement;
     if (!wrap) return;
-    wrap.querySelectorAll('.dag-dock button[data-morph]').forEach(b => {
-      b.classList.toggle('active', !is2D && Number(b.getAttribute('data-morph')) === activeMorph);
+    wrap.querySelectorAll('.dag-dock button[data-layout]').forEach(b => {
+      b.classList.toggle('active', !is2D && Number(b.getAttribute('data-layout')) === activeLayout);
     });
     const b2d = wrap.querySelector('.dag-dock button[data-mode="2d"]');
     if (b2d) b2d.classList.toggle('active', is2D);
@@ -805,8 +832,8 @@ void main() {
     const tl = document.createElement('div');
     tl.className = 'dag-glass-tl';
     tl.innerHTML =
-      '<div class="dag-glass-kicker"><span class="dag-glass-dot" style="background:' + proofDNA.accent + ';box-shadow:0 0 8px ' + proofDNA.accent + '"></span><span class="dag-kicker-txt">OBSERVATORY &middot; ' + MORPHS[activeMorph].label + ' &middot; ' + proofDNA.paletteName + '</span></div>' +
-      '<div class="dag-glass-stats">' + nodes.length.toLocaleString() + ' STARS &middot; ' + edges.length.toLocaleString() + ' EDGES &middot; 120 FPS</div>';
+      '<div class="dag-glass-kicker"><span class="dag-glass-dot" style="background:' + proofDNA.accent + ';box-shadow:0 0 8px ' + proofDNA.accent + '"></span><span class="dag-kicker-txt">PROOF GRAPH &middot; ' + LAYOUTS[activeLayout].label.toUpperCase() + '</span></div>' +
+      '<div class="dag-glass-stats">' + nodes.length.toLocaleString() + ' NODES &middot; ' + edges.length.toLocaleString() + ' EDGES &middot; 120 FPS</div>';
     wrap.appendChild(tl);
     metaPlateEl = tl;
 
@@ -826,15 +853,15 @@ void main() {
 
     const inp = document.createElement('input');
     inp.type = 'text'; inp.placeholder = 'Filter lemma (/)';
-    inp.addEventListener('input', () => { searchQuery = inp.value.trim().toLowerCase(); updateStarMeta(); });
+    inp.addEventListener('input', () => { searchQuery = inp.value.trim().toLowerCase(); updateNodeMeta(); });
     dock.appendChild(inp);
 
     const sep1 = document.createElement('div'); sep1.className = 'dag-dock-sep'; dock.appendChild(sep1);
 
-    MORPHS.forEach(m => {
+    LAYOUTS.forEach(m => {
       const b = document.createElement('button');
-      b.type = 'button'; b.textContent = m.label; b.setAttribute('data-morph', String(m.id));
-      b.onclick = () => { switchMorph(m.id); };
+      b.type = 'button'; b.textContent = m.label; b.setAttribute('data-layout', String(m.id));
+      b.onclick = () => { switchLayout(m.id); };
       dock.appendChild(b);
     });
 
@@ -842,13 +869,13 @@ void main() {
 
     const b2d = document.createElement('button');
     b2d.type = 'button'; b2d.textContent = '2D'; b2d.setAttribute('data-mode', '2d');
-    b2d.onclick = () => switchMorph(activeMorph, !is2D);
+    b2d.onclick = () => switchLayout(activeLayout, !is2D);
     dock.appendChild(b2d);
 
-    const bIgn = document.createElement('button');
-    bIgn.type = 'button'; bIgn.textContent = 'Ignite';
-    bIgn.onclick = () => window.dagToggleIgnite();
-    dock.appendChild(bIgn);
+    const bTr = document.createElement('button');
+    bTr.type = 'button'; bTr.textContent = 'Trace';
+    bTr.onclick = () => window.dagToggleIgnite();
+    dock.appendChild(bTr);
 
     wrap.appendChild(dock);
     syncDockButtons();
@@ -874,7 +901,7 @@ void main() {
   function projectNodes(w, h) {
     const N = nodes.length;
     if (!projArr || projArr.length !== N * 3) projArr = new Float32Array(N * 3);
-    const pA = morphNodePos[prevMorph], pB = morphNodePos[activeMorph];
+    const pA = layoutNodePos[prevLayout], pB = layoutNodePos[activeLayout];
     const m = morphBlend, zScale = 1.0 - blend2D * 0.98;
     for (let i = 0; i < N; ++i) {
       const x = pA[i * 3] + (pB[i * 3] - pA[i * 3]) * m;
@@ -923,16 +950,10 @@ void main() {
 
       hudCtx.strokeStyle = accent;
       hudCtx.lineWidth = 1 * dpr;
-      hudCtx.beginPath();
-      hudCtx.moveTo(x + 4 * dpr, y);
-      hudCtx.lineTo(bx, by + boxH * 0.5);
-      hudCtx.stroke();
+      hudCtx.beginPath(); hudCtx.moveTo(x + 4 * dpr, y); hudCtx.lineTo(bx, by + boxH * 0.5); hudCtx.stroke();
 
       hudCtx.fillStyle = 'rgba(4, 7, 14, 0.84)';
-      hudCtx.beginPath();
-      hudCtx.roundRect(bx, by, tw + padX * 2, boxH, 3 * dpr);
-      hudCtx.fill();
-      hudCtx.stroke();
+      hudCtx.beginPath(); hudCtx.roundRect(bx, by, tw + padX * 2, boxH, 3 * dpr); hudCtx.fill(); hudCtx.stroke();
 
       hudCtx.fillStyle = '#f8fafc';
       hudCtx.textBaseline = 'middle';
@@ -946,8 +967,8 @@ void main() {
     if (metaPlateEl) {
       const k = metaPlateEl.querySelector('.dag-kicker-txt');
       const s = metaPlateEl.querySelector('.dag-glass-stats');
-      if (k) k.textContent = 'OBSERVATORY · ' + (is2D ? '2D BLUEPRINT' : MORPHS[activeMorph].label.toUpperCase()) + ' · ' + proofDNA.paletteName.toUpperCase();
-      if (s) s.textContent = nodes.length.toLocaleString() + ' STARS · ' + edges.length.toLocaleString() + ' EDGES · ' + Math.round(fpsSmooth) + ' FPS';
+      if (k) k.textContent = 'PROOF GRAPH · ' + (is2D ? '2D PLANAR' : LAYOUTS[activeLayout].label.toUpperCase()) + ' · 360° 3D';
+      if (s) s.textContent = nodes.length.toLocaleString() + ' NODES · ' + edges.length.toLocaleString() + ' EDGES · ' + Math.round(fpsSmooth) + ' FPS';
     }
 
     const hud = document.getElementById('dag-hud');
@@ -960,6 +981,15 @@ void main() {
     }
   }
 
+  function applyOrbitDelta(dx, dy) {
+    // Rotate around current camera local Up and Right axes -> true gimbal-free 360° orbit!
+    const up = qRotateVec(cam.tq, [0, 1, 0]);
+    const right = qRotateVec(cam.tq, [1, 0, 0]);
+    const qYaw = qAxisAngle(up[0], up[1], up[2], -dx);
+    const qPitch = qAxisAngle(right[0], right[1], right[2], -dy);
+    cam.tq = qNorm(qMul(qMul(qYaw, qPitch), cam.tq));
+  }
+
   function render(ts) {
     requestAnimationFrame(render);
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.008;
@@ -970,33 +1000,33 @@ void main() {
     if (!gl || !fboScene) return;
     const tSec = ts * 0.001;
     const damp = 1.0 - Math.exp(-dt * 11.0);
-    if (!dragging) {
-      if (!is2D) cam.tyaw += (cam.autoSpin + cam.vyaw) * dt;
-      cam.tpitch = Math.max(-1.42, Math.min(1.42, cam.tpitch + cam.vpitch * dt));
+
+    if (!dragging && !is2D) {
+      applyOrbitDelta(-(cam.autoSpin + cam.vx) * dt, -cam.vy * dt);
       const fr = Math.exp(-dt * 4.5);
-      cam.vyaw *= fr; cam.vpitch *= fr;
+      cam.vx *= fr; cam.vy *= fr;
     }
-    cam.yaw += (cam.tyaw - cam.yaw) * damp;
-    cam.pitch += (cam.tpitch - cam.pitch) * damp;
+    cam.q = qSlerp(cam.q, cam.tq, damp);
     cam.dist += (cam.tdist - cam.dist) * damp;
     cam.panX += (cam.tpanX - cam.panX) * damp;
     cam.panY += (cam.tpanY - cam.panY) * damp;
+    cam.panZ += (cam.tpanZ - cam.panZ) * damp;
 
     if (morphBlend < 1.0) morphBlend = Math.min(1.0, morphBlend + dt * 1.9);
     const sm = morphBlend * morphBlend * (3.0 - 2.0 * morphBlend);
     blend2D += ((is2D ? 1.0 : 0.0) - blend2D) * (1.0 - Math.exp(-dt * 8.0));
 
-    if (igniteActive) {
-      igniteProgress += dt * 0.34;
-      if (igniteProgress >= 1.05) { igniteProgress = 1.0; igniteActive = false; }
+    if (traceActive) {
+      traceProgress += dt * 0.34;
+      if (traceProgress >= 1.05) { traceProgress = 1.0; traceActive = false; }
     }
 
     const proj = new Float32Array(16), view = new Float32Array(16);
-    mat4Perspective(proj, 0.80, fbW / Math.max(1, fbH), 0.05, 40.0);
-    const ex = Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist + cam.panX;
-    const ey = Math.sin(cam.pitch) * cam.dist + cam.panY;
-    const ez = Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
-    mat4LookAt(view, [ex, ey, ez], [cam.panX, cam.panY, 0], [0, 1, 0]);
+    mat4Perspective(proj, 0.80, fbW / Math.max(1, fbH), 0.05, 50.0);
+    const fwdDir = qRotateVec(cam.q, [0, 0, 1]);
+    const upDir = qRotateVec(cam.q, [0, 1, 0]);
+    const eye = [cam.panX + fwdDir[0] * cam.dist, cam.panY + fwdDir[1] * cam.dist, cam.panZ + fwdDir[2] * cam.dist];
+    mat4LookAt(view, eye, [cam.panX, cam.panY, cam.panZ], upDir);
     mat4Mul(viewProj, proj, view);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -1004,30 +1034,30 @@ void main() {
     gl.viewport(0, 0, fbW, fbH);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
 
-    gl.useProgram(progNebula); gl.bindVertexArray(vaoQuad);
-    gl.uniform2f(gl.getUniformLocation(progNebula, 'uRes'), fbW, fbH);
-    gl.uniform1f(gl.getUniformLocation(progNebula, 'uTime'), tSec);
-    gl.uniform2f(gl.getUniformLocation(progNebula, 'uCamRot'), cam.yaw, cam.pitch);
-    gl.uniform1f(gl.getUniformLocation(progNebula, 'uSeed'), proofDNA.seed);
-    gl.uniform3fv(gl.getUniformLocation(progNebula, 'uNebA'), proofDNA.nebA);
-    gl.uniform3fv(gl.getUniformLocation(progNebula, 'uNebB'), proofDNA.nebB);
+    gl.useProgram(progBg); gl.bindVertexArray(vaoQuad);
+    gl.uniform2f(gl.getUniformLocation(progBg, 'uRes'), fbW, fbH);
+    gl.uniform1f(gl.getUniformLocation(progBg, 'uTime'), tSec);
+    gl.uniform2f(gl.getUniformLocation(progBg, 'uCamRot'), fwdDir[0] * 2.0, fwdDir[1] * 2.0);
+    gl.uniform1f(gl.getUniformLocation(progBg, 'uSeed'), proofDNA.seed);
+    gl.uniform3fv(gl.getUniformLocation(progBg, 'uNebA'), proofDNA.nebA);
+    gl.uniform3fv(gl.getUniformLocation(progBg, 'uNebB'), proofDNA.nebB);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
 
-    gl.useProgram(progDust); gl.bindVertexArray(vaoDust);
-    gl.uniformMatrix4fv(gl.getUniformLocation(progDust, 'uVP'), false, viewProj);
-    gl.uniform1f(gl.getUniformLocation(progDust, 'uTime'), tSec);
-    gl.uniform1f(gl.getUniformLocation(progDust, 'uMorph'), sm);
-    gl.uniform1f(gl.getUniformLocation(progDust, 'uBlend2D'), blend2D);
-    gl.uniform1f(gl.getUniformLocation(progDust, 'uDpr'), dpr);
-    gl.uniform2f(gl.getUniformLocation(progDust, 'uPointer'), pointerNdcX, pointerNdcY);
-    gl.uniform1f(gl.getUniformLocation(progDust, 'uPtrActive'), pointerActive ? 1.0 : 0.0);
-    gl.uniform1f(gl.getUniformLocation(progDust, 'uIgnite'), igniteActive ? igniteProgress : 0.0);
-    gl.uniform3fv(gl.getUniformLocation(progDust, 'uDustA'), proofDNA.dustA);
-    gl.uniform3fv(gl.getUniformLocation(progDust, 'uDustB'), proofDNA.dustB);
-    gl.uniform3fv(gl.getUniformLocation(progDust, 'uCoreCol'), proofDNA.starCore);
-    gl.drawArrays(gl.POINTS, 0, dustCount);
+    gl.useProgram(progField); gl.bindVertexArray(vaoField);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progField, 'uVP'), false, viewProj);
+    gl.uniform1f(gl.getUniformLocation(progField, 'uTime'), tSec);
+    gl.uniform1f(gl.getUniformLocation(progField, 'uMorph'), sm);
+    gl.uniform1f(gl.getUniformLocation(progField, 'uBlend2D'), blend2D);
+    gl.uniform1f(gl.getUniformLocation(progField, 'uDpr'), dpr);
+    gl.uniform2f(gl.getUniformLocation(progField, 'uPointer'), pointerNdcX, pointerNdcY);
+    gl.uniform1f(gl.getUniformLocation(progField, 'uPtrActive'), pointerActive ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(progField, 'uTrace'), traceActive ? traceProgress : 0.0);
+    gl.uniform3fv(gl.getUniformLocation(progField, 'uFieldA'), proofDNA.fieldA);
+    gl.uniform3fv(gl.getUniformLocation(progField, 'uFieldB'), proofDNA.fieldB);
+    gl.uniform3fv(gl.getUniformLocation(progField, 'uCoreCol'), proofDNA.nodeCore);
+    gl.drawArrays(gl.POINTS, 0, fieldCount);
 
     if (edgeVertCount > 0) {
       gl.useProgram(progEdges); gl.bindVertexArray(vaoEdges);
@@ -1036,22 +1066,22 @@ void main() {
       gl.uniform1f(gl.getUniformLocation(progEdges, 'uBlend2D'), blend2D);
       gl.uniform1f(gl.getUniformLocation(progEdges, 'uTime'), tSec);
       gl.uniform3fv(gl.getUniformLocation(progEdges, 'uCritCol'), proofDNA.crit);
-      gl.uniform3fv(gl.getUniformLocation(progEdges, 'uBaseCol'), proofDNA.dustB);
+      gl.uniform3fv(gl.getUniformLocation(progEdges, 'uBaseCol'), proofDNA.fieldB);
       gl.uniform1f(gl.getUniformLocation(progEdges, 'uDim'), (selectedIdx >= 0 || hoverIdx >= 0) ? 0.40 : 1.0);
       gl.drawArrays(gl.LINES, 0, edgeVertCount);
     }
 
-    gl.useProgram(progStars); gl.bindVertexArray(vaoStars);
-    gl.uniformMatrix4fv(gl.getUniformLocation(progStars, 'uVP'), false, viewProj);
-    gl.uniform2f(gl.getUniformLocation(progStars, 'uRes'), fbW, fbH);
-    gl.uniform1f(gl.getUniformLocation(progStars, 'uMorph'), sm);
-    gl.uniform1f(gl.getUniformLocation(progStars, 'uBlend2D'), blend2D);
-    gl.uniform1f(gl.getUniformLocation(progStars, 'uTime'), tSec);
-    gl.uniform1f(gl.getUniformLocation(progStars, 'uIgnite'), igniteActive ? igniteProgress : 1.0);
-    gl.uniform3fv(gl.getUniformLocation(progStars, 'uCoreCol'), proofDNA.starCore);
-    gl.uniform3fv(gl.getUniformLocation(progStars, 'uCritCol'), proofDNA.crit);
-    gl.uniform3fv(gl.getUniformLocation(progStars, 'uAxiomCol'), proofDNA.axiom);
-    gl.uniform3fv(gl.getUniformLocation(progStars, 'uNormCol'), proofDNA.dustA);
+    gl.useProgram(progNodes); gl.bindVertexArray(vaoNodes);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progNodes, 'uVP'), false, viewProj);
+    gl.uniform2f(gl.getUniformLocation(progNodes, 'uRes'), fbW, fbH);
+    gl.uniform1f(gl.getUniformLocation(progNodes, 'uMorph'), sm);
+    gl.uniform1f(gl.getUniformLocation(progNodes, 'uBlend2D'), blend2D);
+    gl.uniform1f(gl.getUniformLocation(progNodes, 'uTime'), tSec);
+    gl.uniform1f(gl.getUniformLocation(progNodes, 'uTrace'), traceActive ? traceProgress : 1.0);
+    gl.uniform3fv(gl.getUniformLocation(progNodes, 'uCoreCol'), proofDNA.nodeCore);
+    gl.uniform3fv(gl.getUniformLocation(progNodes, 'uCritCol'), proofDNA.crit);
+    gl.uniform3fv(gl.getUniformLocation(progNodes, 'uAxiomCol'), proofDNA.axiom);
+    gl.uniform3fv(gl.getUniformLocation(progNodes, 'uNormCol'), proofDNA.fieldA);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nodes.length);
 
     gl.disable(gl.BLEND); gl.bindVertexArray(vaoQuad); gl.viewport(0, 0, bloomW, bloomH);
@@ -1065,24 +1095,17 @@ void main() {
     const uDir = gl.getUniformLocation(progBlur, 'uDir');
     gl.uniform1i(gl.getUniformLocation(progBlur, 'uTex'), 0);
     for (let pass = 0; pass < 2; ++pass) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB);
-      gl.bindTexture(gl.TEXTURE_2D, texBloomA);
-      gl.uniform2f(uDir, (1.0 + pass * 0.7) / bloomW, 0.0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA);
-      gl.bindTexture(gl.TEXTURE_2D, texBloomB);
-      gl.uniform2f(uDir, 0.0, (1.0 + pass * 0.7) / bloomH);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB); gl.bindTexture(gl.TEXTURE_2D, texBloomA);
+      gl.uniform2f(uDir, (1.0 + pass * 0.7) / bloomW, 0.0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA); gl.bindTexture(gl.TEXTURE_2D, texBloomB);
+      gl.uniform2f(uDir, 0.0, (1.0 + pass * 0.7) / bloomH); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, fbW, fbH);
     gl.useProgram(progComp);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texScene);
-    gl.uniform1i(gl.getUniformLocation(progComp, 'uScene'), 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texBloomA);
-    gl.uniform1i(gl.getUniformLocation(progComp, 'uBloom'), 1);
-    gl.uniform1f(gl.getUniformLocation(progComp, 'uChroma'), activeMorph === 4 ? 0.015 : 0.006);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texScene); gl.uniform1i(gl.getUniformLocation(progComp, 'uScene'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texBloomA); gl.uniform1i(gl.getUniformLocation(progComp, 'uBloom'), 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     projectNodes(fbW, fbH);
@@ -1096,7 +1119,7 @@ void main() {
       dragging = true;
       dragMode = (e.button === 2 || e.shiftKey || is2D) ? 'pan' : 'orbit';
       lastX = downX = e.clientX; lastY = downY = e.clientY;
-      cam.vyaw = 0; cam.vpitch = 0;
+      cam.vx = 0; cam.vy = 0;
       target.style.cursor = 'grabbing';
       target.setPointerCapture(e.pointerId);
     });
@@ -1109,11 +1132,20 @@ void main() {
       if (dragging) {
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
         lastX = e.clientX; lastY = e.clientY;
-        if (dragMode === 'pan') { const s = cam.tdist * 0.0018; cam.tpanX -= dx * s; cam.tpanY += dy * s; }
-        else { cam.tyaw -= dx * 0.0065; cam.tpitch = Math.max(-1.42, Math.min(1.42, cam.tpitch + dy * 0.0065)); cam.vyaw = -dx * 0.14; cam.vpitch = dy * 0.14; }
+        if (dragMode === 'pan') {
+          const right = qRotateVec(cam.q, [1, 0, 0]);
+          const up = qRotateVec(cam.q, [0, 1, 0]);
+          const s = cam.tdist * 0.0018;
+          cam.tpanX += (-dx * right[0] + dy * up[0]) * s;
+          cam.tpanY += (-dx * right[1] + dy * up[1]) * s;
+          cam.tpanZ += (-dx * right[2] + dy * up[2]) * s;
+        } else {
+          applyOrbitDelta(dx * 0.0068, dy * 0.0068);
+          cam.vx = -dx * 0.14; cam.vy = -dy * 0.14;
+        }
       } else {
         const hit = pickNode(lx, ly);
-        if (hit !== hoverIdx) { hoverIdx = hit; target.style.cursor = hit >= 0 ? 'pointer' : 'grab'; updateStarMeta(); }
+        if (hit !== hoverIdx) { hoverIdx = hit; target.style.cursor = hit >= 0 ? 'pointer' : 'grab'; updateNodeMeta(); }
       }
     });
     target.addEventListener('pointerup', (e) => {
@@ -1124,7 +1156,7 @@ void main() {
         const rect = target.getBoundingClientRect();
         const hit = pickNode(e.clientX - rect.left, e.clientY - rect.top);
         selectedIdx = (hit === selectedIdx) ? -1 : hit;
-        updateStarMeta();
+        updateNodeMeta();
       }
     });
     target.addEventListener('pointerleave', () => { pointerActive = false; });
@@ -1133,14 +1165,14 @@ void main() {
       const rect = target.getBoundingClientRect();
       const hit = pickNode(e.clientX - rect.left, e.clientY - rect.top);
       if (hit >= 0) {
-        const p = morphNodePos[activeMorph];
-        cam.tpanX = p[hit * 3]; cam.tpanY = p[hit * 3 + 1]; cam.tdist = 1.35;
-        selectedIdx = hit; updateStarMeta();
+        const p = layoutNodePos[activeLayout];
+        cam.tpanX = p[hit * 3]; cam.tpanY = p[hit * 3 + 1]; cam.tpanZ = p[hit * 3 + 2]; cam.tdist = 1.25;
+        selectedIdx = hit; updateNodeMeta();
       } else window.dagReset();
     });
     target.addEventListener('wheel', (e) => {
       e.preventDefault();
-      cam.tdist = Math.max(0.65, Math.min(8.5, cam.tdist * Math.exp(e.deltaY * 0.0011)));
+      cam.tdist = Math.max(0.45, Math.min(10.0, cam.tdist * Math.exp(e.deltaY * 0.0011)));
     }, { passive: false });
 
     window.addEventListener('keydown', (e) => {
@@ -1167,15 +1199,15 @@ void main() {
     requestAnimationFrame(render);
   }
 
-  window.drawDag = function () { const i = document.getElementById('dag-search'); searchQuery = i ? i.value.trim().toLowerCase() : ''; updateStarMeta(); };
+  window.drawDag = function () { const i = document.getElementById('dag-search'); searchQuery = i ? i.value.trim().toLowerCase() : ''; updateNodeMeta(); };
   window.dagSearch = function () { window.drawDag(); };
-  window.dagToggleIgnite = function () { igniteActive = true; igniteProgress = 0.0; };
+  window.dagToggleIgnite = function () { traceActive = true; traceProgress = 0.0; };
   window.dagReset = function () {
     const inp = glCanvas && glCanvas.parentElement && glCanvas.parentElement.querySelector('.dag-dock input');
     if (inp) inp.value = '';
     searchQuery = ''; selectedIdx = -1; hoverIdx = -1; is2D = false;
-    cam.tyaw = 0.42; cam.tpitch = 0.34; cam.tdist = 3.15; cam.tpanX = 0; cam.tpanY = 0; cam.vyaw = 0; cam.vpitch = 0;
-    syncDockButtons(); updateStarMeta();
+    cam.tq = initQ.slice(); cam.tdist = 3.15; cam.tpanX = 0; cam.tpanY = 0; cam.tpanZ = 0; cam.vx = 0; cam.vy = 0;
+    syncDockButtons(); updateNodeMeta();
   };
   window.dagToggleFs = function () {
     const st = document.getElementById('dag-stage') || (glCanvas && glCanvas.parentElement);
@@ -1185,7 +1217,7 @@ void main() {
     else st.classList.toggle('fs');
     setTimeout(resize, 80);
   };
-  window.TarskiDagGL = { boot, switchMorph };
+  window.TarskiDagGL = { boot, switchLayout };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

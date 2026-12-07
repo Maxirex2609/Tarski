@@ -18,6 +18,49 @@ NS_RE = re.compile(r"^\s*namespace\s+([A-Za-z_][A-Za-z0-9_.']*)\b")
 END_RE = re.compile(r"^\s*end\s+([A-Za-z_][A-Za-z0-9_.']*)\b")
 
 
+import os as _os, signal as _signal, subprocess as _sp
+_CACHED_LEAN_PATH = {}
+def _get_lean_env(repo_path):
+    k = str(repo_path)
+    if k not in _CACHED_LEAN_PATH:
+        try:
+            r = _sp.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=k, capture_output=True, text=True, errors="replace", timeout=30)
+            _CACHED_LEAN_PATH[k] = r.stdout.strip() if r.returncode == 0 else ""
+        except Exception:
+            _CACHED_LEAN_PATH[k] = ""
+    env = _os.environ.copy()
+    if _CACHED_LEAN_PATH[k]:
+        env["LEAN_PATH"] = _CACHED_LEAN_PATH[k]
+    return env
+
+def _run_pg(cmd, **kw):
+    timeout = kw.pop("timeout", None)
+    check = kw.pop("check", False)
+    capture = kw.pop("capture_output", False)
+    text = kw.pop("text", False)
+    errors = kw.pop("errors", None)
+    if capture:
+        kw["stdout"] = _sp.PIPE
+        kw["stderr"] = _sp.PIPE
+    kw["start_new_session"] = True
+    proc = _sp.Popen(cmd, **kw)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except _sp.TimeoutExpired:
+        try:
+            _os.killpg(proc.pid, _signal.SIGKILL)
+        except OSError:
+            pass
+        proc.wait()
+        raise _sp.TimeoutExpired(cmd, timeout)
+    if text:
+        err_mode = errors or "replace"
+        if out is not None: out = out.decode("utf-8", errors=err_mode)
+        if err is not None: err = err.decode("utf-8", errors=err_mode)
+    if check and proc.returncode != 0:
+        raise _sp.CalledProcessError(proc.returncode, cmd, output=out, stderr=err)
+    return _sp.CompletedProcess(cmd, proc.returncode, out, err)
+
 def slugify(text: str) -> str:
     s = re.sub(r"[^A-Za-z0-9_-]+", "_", text).strip("_")
     return s[:96] or "conjecture"
@@ -158,7 +201,7 @@ def save_feed(
     }
     feed_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = feed_path.with_suffix(".json.tmp")
-    tmp_path.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
+    tmp_path.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8", errors="replace")
     tmp_path.replace(feed_path)
 
 
@@ -220,15 +263,15 @@ def audit_single(
     t0 = datetime.datetime.now(datetime.timezone.utc)
     try:
         if not skip_build:
-            subprocess.run(["lake", "build", module_name], cwd=str(repo_path), timeout=timeout_s,
+            _run_pg(["lake", "build", module_name], cwd=str(repo_path), timeout=timeout_s,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
         exp_bin = resolve_lean4export(repo_path)
         with export_file.open("wb") as ef:
-            subprocess.run(["lake", "env", exp_bin, module_name], cwd=str(repo_path),
+            _run_pg([exp_bin, module_name] if _get_lean_env(repo_path).get("LEAN_PATH") else ["lake", "env", exp_bin, module_name], cwd=str(repo_path), env=_get_lean_env(repo_path),
                            stdout=ef, stderr=subprocess.DEVNULL, timeout=timeout_s, check=True)
 
-        proc = subprocess.run(
+        proc = _run_pg(
             [
                 tarski_bin, "audit", str(repo_path),
                 "--module", module_name,
@@ -240,7 +283,7 @@ def audit_single(
                 "--html", str(htm),
                 "--badge", str(bdg),
             ],
-            capture_output=True, text=True, timeout=timeout_s, check=False,
+            capture_output=True, text=True, errors="replace", timeout=timeout_s, check=False,
         )
     except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
         print(f"[watch] Skipped {module_name} ({target}): {exc}")
@@ -402,7 +445,7 @@ def main() -> int:
                 print(f"[batch {done_now}/{args.batch}] Saved -> {entry['verdict']} ({entry['kernels_passed']}/{entry['kernels_total']} kernels, {entry['wall_ms']} ms)")
             else:
                 already_mods.add(mod)
-                with skip_p.open("a", encoding="utf-8") as sf:
+                with skip_p.open("a", encoding="utf-8", errors="replace") as sf:
                     sf.write(mod + "\n")
         print(f"[batch] Finished: +{done_now} newly audited (total audited: {len(audited)}) -> {feed_path}")
         return 0
