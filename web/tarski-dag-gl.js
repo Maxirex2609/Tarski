@@ -1113,9 +1113,12 @@ void main() {
   }
 
   function bindEvents() {
-    const target = hudCanvas || glCanvas;
+    const target = (glCanvas && glCanvas.parentElement) || glCanvas;
+    if (glCanvas) glCanvas.style.pointerEvents = 'none';
+    if (hudCanvas) hudCanvas.style.pointerEvents = 'none';
     target.style.cursor = 'grab';
     target.addEventListener('pointerdown', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.dag-dock, .dag-glass-tr')) return;
       dragging = true;
       dragMode = (e.button === 2 || e.shiftKey || is2D) ? 'pan' : 'orbit';
       lastX = downX = e.clientX; lastY = downY = e.clientY;
