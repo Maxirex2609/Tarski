@@ -13658,7 +13658,7 @@ function openInspector(n){selectedId=n.id;document.getElementById('ins-name').te
 let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;vizMounted=true;const tgt=(DAG_DATA.nodes.find(n=>n.isTarget)||DAG_DATA.nodes[0]||{});const eng=window.TarskiViz.classifyLean(tgt.name||document.title,tgt.sig||'');window.TarskiViz.mount(document.getElementById('viz-mount'),{title:tgt.name||document.title,signature:tgt.sig||'',engine:eng});}
 </script>
 <script>
-/* TARSKI Truth Layer — 120 FPS Mathematical 3D Proof Graph (Any-Color Theme + Harmonic Click Waves + Hide UI) */
+/* TARSKI Truth Layer — 120 FPS Precision 3D Proof Graph (Floating Axioms/Lemmas/Numbers + 360° + Any-Color + Hide UI) */
 (function () {
   'use strict';
 
@@ -13678,7 +13678,6 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
     };
   }
 
-  // ---- Color Theme Synthesis (turns ANY chosen hex color into a harmonious mathematical palette) ----
   function hexToRgb(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
     if (!m) return [0.345, 0.769, 0.867];
@@ -13712,22 +13711,19 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
     return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
   }
   function buildThemeFromHex(hex) {
-    const rgb = hexToRgb(hex);
-    const hsl = rgbToHsl(rgb[0], rgb[1], rgb[2]);
-    const h = hsl[0], s = Math.max(0.45, Math.min(0.92, hsl[1])), l = Math.max(0.46, Math.min(0.70, hsl[2]));
+    const rgb = hexToRgb(hex), hsl = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+    const h = hsl[0], s = Math.max(0.45, Math.min(0.92, hsl[1])), l = Math.max(0.48, Math.min(0.70, hsl[2]));
     return {
-      hex: hex,
+      hex,
       primary: hslToRgb(h, s, l),
-      secondary: hslToRgb(h + 0.11, s * 0.85, l * 0.92),
-      crit: hslToRgb(h + 0.48, Math.min(0.95, s + 0.1), 0.62),      // complementary highlight for critical spine
-      axiom: hslToRgb(h + 0.16, Math.min(0.95, s + 0.08), 0.68),    // warm harmonic for axioms
-      bgTint: hslToRgb(h, s * 0.55, 0.16),
+      crit: hslToRgb(h + 0.48, Math.min(0.95, s + 0.1), 0.64),
+      axiom: hslToRgb(h + 0.14, Math.min(0.95, s + 0.08), 0.68),
+      bgTint: hslToRgb(h, s * 0.45, 0.12),
       core: [0.98, 0.99, 1.00]
     };
   }
 
   const DEFAULT_HEXES = ['#58c4dd', '#f0c05a', '#34d399', '#c084fc', '#fb7185', '#60a5fa'];
-
   const LAYOUTS = [
     { id: 0, key: 'spiral',     label: 'Spiral' },
     { id: 1, key: 'concentric', label: 'Concentric' },
@@ -13768,38 +13764,32 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
   }
 
   let glCanvas = null, hudCanvas = null, gl = null, hudCtx = null;
-  let nodes = [], edges = [], adjOut = [], adjIn = [];
+  let nodes = [], edges = [], adjOut = [], adjIn = [], labelPriority = [];
   let targetIdx = 0, maxDepth = 1, proofDNA = null, theme = null;
   let searchQuery = '';
   let activeLayout = 0, prevLayout = 0, morphBlend = 1.0;
   let is2D = false, blend2D = 0.0;
-  let traceActive = false, traceProgress = 1.0;
   let hoverIdx = -1, selectedIdx = -1;
   let coneMask = null, uiHidden = false;
-
-  // Interactive Mathematical Click Waves (up to 4 simultaneous harmonic ripples!)
-  const clickWaves = []; // { sx, sy, ndcX, ndcY, t, isNode, label }
-  let gpuWavePos = [0, 0], gpuWaveAge = 9.0;
 
   const initQ = qNorm(qMul(qAxisAngle(0, 1, 0, 0.42), qAxisAngle(1, 0, 0, -0.32)));
   const cam = {
     q: initQ.slice(), tq: initQ.slice(),
     dist: 3.15, tdist: 3.15,
     panX: 0, panY: 0, panZ: 0, tpanX: 0, tpanY: 0, tpanZ: 0,
-    vx: 0, vy: 0, autoSpin: 0.035
+    vx: 0, vy: 0, autoSpin: 0.025
   };
 
   let dragging = false, dragMode = 'orbit', lastX = 0, lastY = 0, downX = 0, downY = 0;
-  let pointerNdcX = 0, pointerNdcY = 0, pointerActive = false;
   let viewProj = new Float32Array(16), projArr = null;
 
-  let progBg, progField, progEdges, progNodes, progBright, progBlur, progComp;
-  let vaoQuad, vaoField, vaoEdges, vaoNodes;
-  let vboFieldPosA, vboFieldPosB, vboNodePosA, vboNodePosB, vboNodeMeta, vboEdgePosA, vboEdgePosB;
-  let fieldCount = 26000, edgeVertCount = 0;
+  let progBg, progEdges, progNodes, progBright, progBlur, progComp;
+  let vaoQuad, vaoEdges, vaoNodes;
+  let vboNodePosA, vboNodePosB, vboNodeMeta, vboEdgePosA, vboEdgePosB;
+  let edgeVertCount = 0;
   let fboScene, texScene, fboBloomA, texBloomA, fboBloomB, texBloomB;
   let fbW = 0, fbH = 0, bloomW = 0, bloomH = 0, useFloatFBO = false;
-  let layoutNodePos = [], layout2DPos = null, layoutFieldPos = [], layoutEdgePos = [];
+  let layoutNodePos = [], layout2DPos = null, layoutEdgePos = [];
   let lastTs = 0, fpsSmooth = 120, metaPlateEl = null;
 
   function injectStyles() {
@@ -13809,24 +13799,24 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
     st.textContent =
       '.dag-stage{position:relative;}\n' +
       '.dag-stage .dag-toolbar,.dag-stage .dag-ign-bar{display:none!important;}\n' +
-      '.dag-wrap{position:relative;background:#04060c!important;height:680px!important;overflow:hidden;border:1px solid rgba(255,255,255,0.09)!important;border-radius:6px;box-shadow:0 24px 64px rgba(0,0,0,0.55);}\n' +
-      '.dag-stage.fs,.dag-stage:fullscreen{position:fixed!important;inset:0!important;z-index:99999!important;width:100vw!important;height:100vh!important;padding:0!important;background:#04060c!important;}\n' +
+      '.dag-wrap{position:relative;background:#05070d!important;height:680px!important;overflow:hidden;border:1px solid rgba(255,255,255,0.09)!important;border-radius:6px;box-shadow:0 24px 64px rgba(0,0,0,0.55);}\n' +
+      '.dag-stage.fs,.dag-stage:fullscreen{position:fixed!important;inset:0!important;z-index:99999!important;width:100vw!important;height:100vh!important;padding:0!important;background:#05070d!important;}\n' +
       '.dag-stage.fs .dag-wrap,.dag-stage:fullscreen .dag-wrap{height:100vh!important;border:0!important;border-radius:0!important;}\n' +
-      '.dag-glass-tl{position:absolute;top:16px;left:16px;z-index:20;pointer-events:none;padding:9px 13px;background:rgba(5,8,15,0.64);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.09);border-radius:6px;transition:opacity 200ms;}\n' +
+      '.dag-glass-tl{position:absolute;top:16px;left:16px;z-index:20;pointer-events:none;padding:9px 13px;background:rgba(5,8,15,0.68);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.09);border-radius:6px;transition:opacity 180ms;}\n' +
       '.dag-glass-kicker{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;letter-spacing:0.15em;text-transform:uppercase;color:rgba(226,232,240,0.72);display:flex;align-items:center;gap:7px;}\n' +
       '.dag-glass-dot{width:6px;height:6px;border-radius:50%;display:inline-block;background:var(--dag-accent,#58c4dd);box-shadow:0 0 8px var(--dag-accent,#58c4dd);}\n' +
       '.dag-glass-stats{margin-top:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;font-variant-numeric:tabular-nums;color:rgba(248,250,252,0.88);letter-spacing:0.04em;}\n' +
       '.dag-glass-tr{position:absolute;top:16px;right:16px;z-index:30;display:flex;align-items:center;gap:6px;}\n' +
-      '.dag-icon-btn{appearance:none;border:1px solid rgba(255,255,255,0.12);background:rgba(5,8,15,0.68);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:rgba(226,232,240,0.86);font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.12em;text-transform:uppercase;padding:8px 11px;border-radius:5px;cursor:pointer;transition:border-color 150ms,background 150ms,color 150ms;}\n' +
+      '.dag-icon-btn{appearance:none;border:1px solid rgba(255,255,255,0.12);background:rgba(5,8,15,0.70);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:rgba(226,232,240,0.86);font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.12em;text-transform:uppercase;padding:8px 11px;border-radius:5px;cursor:pointer;transition:border-color 150ms,background 150ms,color 150ms;}\n' +
       '.dag-icon-btn:hover{border-color:var(--dag-accent,#58c4dd);background:rgba(255,255,255,0.08);color:#fff;}\n' +
-      '.dag-dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:2px;padding:4px 7px;background:rgba(5,8,15,0.72);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.11);border-radius:7px;box-shadow:0 16px 48px rgba(0,0,0,0.65);max-width:calc(100% - 24px);overflow-x:auto;transition:opacity 200ms,transform 200ms;}\n' +
-      '.dag-dock input[type=text]{width:138px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:4px;padding:6px 9px;color:#f8fafc;font:400 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;outline:none;transition:border-color 150ms,width 180ms;}\n' +
-      '.dag-dock input[type=text]:focus{border-color:var(--dag-accent,#58c4dd);width:176px;}\n' +
+      '.dag-dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:2px;padding:4px 7px;background:rgba(5,8,15,0.76);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.11);border-radius:7px;box-shadow:0 16px 48px rgba(0,0,0,0.65);max-width:calc(100% - 24px);overflow-x:auto;transition:opacity 180ms;}\n' +
+      '.dag-dock input[type=text]{width:142px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:4px;padding:6px 9px;color:#f8fafc;font:400 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;outline:none;transition:border-color 150ms,width 180ms;}\n' +
+      '.dag-dock input[type=text]:focus{border-color:var(--dag-accent,#58c4dd);width:184px;}\n' +
       '.dag-color-wrap{display:flex;align-items:center;gap:4px;padding:0 4px;}\n' +
       '.dag-color-pick{width:22px;height:22px;padding:0;border:1px solid rgba(255,255,255,0.28);border-radius:4px;background:transparent;cursor:pointer;}\n' +
       '.dag-color-pick::-webkit-color-swatch-wrapper{padding:1px;}\n' +
       '.dag-color-pick::-webkit-color-swatch{border:0;border-radius:2px;}\n' +
-      '.dag-dock button{position:relative;appearance:none;border:1px solid transparent;background:transparent;color:rgba(203,213,225,0.76);font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.10em;text-transform:uppercase;padding:7px 9px;border-radius:4px;cursor:pointer;white-space:nowrap;transition:color 150ms,background 150ms,border-color 150ms;}\n' +
+      '.dag-dock button{position:relative;appearance:none;border:1px solid transparent;background:transparent;color:rgba(203,213,225,0.78);font:500 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.10em;text-transform:uppercase;padding:7px 10px;border-radius:4px;cursor:pointer;white-space:nowrap;transition:color 150ms,background 150ms,border-color 150ms;}\n' +
       '.dag-dock button:hover{color:#fff;background:rgba(255,255,255,0.07);}\n' +
       '.dag-dock button.active{color:#fff;background:rgba(255,255,255,0.09);border-color:rgba(255,255,255,0.22);}\n' +
       '.dag-dock button.active::after{content:"";position:absolute;left:22%;right:22%;bottom:2px;height:1.5px;background:var(--dag-accent,#58c4dd);box-shadow:0 0 8px var(--dag-accent,#58c4dd);}\n' +
@@ -13836,11 +13826,22 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
     document.head.appendChild(st);
   }
 
+  function shortDecl(name) {
+    const s = String(name || '');
+    if (s.length <= 28) return s;
+    const parts = s.split('.');
+    if (parts.length >= 2) {
+      const tail = parts.slice(-2).join('.');
+      if (tail.length <= 30) return tail;
+    }
+    return '…' + s.slice(-26);
+  }
+
   function parseGraph() {
     if (typeof DAG_DATA === 'undefined' || !DAG_DATA || !DAG_DATA.nodes) return false;
     nodes = []; edges = [];
     const idToIdx = new Map();
-    let maxD = 0, critCount = 0, axiomCount = 0;
+    let maxD = 0;
     const areaMap = new Map();
 
     for (let i = 0; i < DAG_DATA.nodes.length; ++i) {
@@ -13849,16 +13850,14 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
       const name = String(raw.name || raw.label || id);
       const depth = Number(raw.depth !== undefined ? raw.depth : (raw.layer || 0)) || 0;
       const isTarget = !!(raw.is_target || raw.target || raw.isTarget || raw.kind === 'target' || (i === 0 && raw.depth === 0 && raw.role === 'target'));
-      const isAxiom = !!(raw.is_axiom || raw.axiom || raw.kind === 'axiom' || raw.role === 'axiom');
+      const isAxiom = !!(raw.is_axiom || raw.axiom || raw.kind === 'axiom' || raw.role === 'axiom' || /^(propext|Classical\.choice|Quot\.sound|Lean\.ofReduceBool|Lean\.trustCompiler|sorryAx)$/.test(name));
       const isCrit = !!(raw.is_critical || raw.critical || raw.crit || raw.on_critical_path || isTarget);
       const area = String(raw.area || raw.module || (name.indexOf('.') > 0 ? name.split('.')[0] : 'core'));
       if (!areaMap.has(area)) areaMap.set(area, areaMap.size);
       if (depth > maxD) maxD = depth;
-      if (isCrit) critCount++;
-      if (isAxiom) axiomCount++;
       const idx = nodes.length;
       idToIdx.set(id, idx);
-      nodes.push({ idx, id, name, depth, isTarget, isAxiom, isCrit, area, areaIdx: areaMap.get(area), degIn: 0, degOut: 0 });
+      nodes.push({ idx, id, name, shortName: shortDecl(name), depth, isTarget, isAxiom, isCrit, area, areaIdx: areaMap.get(area), degIn: 0, degOut: 0 });
     }
 
     targetIdx = nodes.findIndex(n => n.isTarget);
@@ -13882,6 +13881,14 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
       adjOut[u].push(v); adjIn[v].push(u);
       nodes[u].degOut++; nodes[v].degIn++;
     }
+
+    // Rank nodes for floating 3D mathematical labels: Target -> Axioms -> Critical -> High-Degree Lemmas
+    labelPriority = nodes.map(n => n.idx).sort((a, b) => {
+      const na = nodes[a], nb = nodes[b];
+      const sa = (na.isTarget ? 1e6 : 0) + (na.isAxiom ? 5e5 : 0) + (na.isCrit ? 1e4 : 0) + (na.degIn + na.degOut) * 10;
+      const sb = (nb.isTarget ? 1e6 : 0) + (nb.isAxiom ? 5e5 : 0) + (nb.isCrit ? 1e4 : 0) + (nb.degIn + nb.degOut) * 10;
+      return sb - sa;
+    });
 
     maxDepth = Math.max(1, maxD);
     coneMask = new Uint8Array(nodes.length);
@@ -13935,27 +13942,27 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
       const n = nodes[i];
       const rng = mulberry32(proofDNA.hash ^ Math.imul(i + 1, 2654435761));
       const tDepth = n.isTarget ? 0.0 : Math.min(1.0, Math.max(0.04, (maxDepth - n.depth) / maxDepth));
-      const rNorm = n.isTarget ? 0.0 : (n.isAxiom ? 0.88 + rng() * 0.22 : (0.12 + 0.84 * Math.pow(tDepth, 0.78)));
+      const rNorm = n.isTarget ? 0.0 : (n.isAxiom ? 0.90 + rng() * 0.18 : (0.12 + 0.84 * Math.pow(tDepth, 0.78)));
       const rank = rankInDepth[i];
 
       const arm = n.areaIdx % arms;
-      const spiralA = (arm / arms) * Math.PI * 2 + rNorm * twist + (rng() - 0.5) * (0.36 + 0.34 * rNorm);
+      const spiralA = (arm / arms) * Math.PI * 2 + rNorm * twist + (rng() - 0.5) * (0.32 + 0.30 * rNorm);
       const rad0 = n.isTarget ? 0.0 : (0.08 + rNorm * 1.40);
       layoutNodePos[0][i * 3 + 0] = Math.cos(spiralA) * rad0;
-      layoutNodePos[0][i * 3 + 1] = (rng() - 0.5) * (0.26 * Math.exp(-rNorm * 2.5) + 0.05) + (n.isCrit ? 0.03 : 0);
+      layoutNodePos[0][i * 3 + 1] = (rng() - 0.5) * (0.24 * Math.exp(-rNorm * 2.5) + 0.05) + (n.isCrit ? 0.03 : 0);
       layoutNodePos[0][i * 3 + 2] = Math.sin(spiralA) * rad0;
 
       const band = Math.floor(rNorm * 8) / 8;
-      const rad1 = n.isTarget ? 0.0 : (0.26 + band * 1.18 + (rng() - 0.5) * 0.038);
-      const ang1 = rank * Math.PI * 2 + band * 2.1 + (rng() - 0.5) * 0.1;
+      const rad1 = n.isTarget ? 0.0 : (0.26 + band * 1.18 + (rng() - 0.5) * 0.035);
+      const ang1 = rank * Math.PI * 2 + band * 2.1 + (rng() - 0.5) * 0.09;
       const x1 = Math.cos(ang1) * rad1, z1 = Math.sin(ang1) * rad1;
       layoutNodePos[1][i * 3 + 0] = x1;
-      layoutNodePos[1][i * 3 + 1] = (rng() - 0.5) * (n.isTarget ? 0.0 : 0.028) + z1 * 0.16;
+      layoutNodePos[1][i * 3 + 1] = (rng() - 0.5) * (n.isTarget ? 0.0 : 0.024) + z1 * 0.16;
       layoutNodePos[1][i * 3 + 2] = z1 * 0.98;
 
       const pc = clusterCenters[n.areaIdx % numClusters];
       const h2 = n.isTarget ? 1.05 : (-0.95 + (1.0 - rNorm) * 1.92);
-      const sp2 = n.isTarget ? 0.0 : (0.13 + 0.26 * Math.pow(rNorm, 0.9));
+      const sp2 = n.isTarget ? 0.0 : (0.13 + 0.25 * Math.pow(rNorm, 0.9));
       const a2 = rng() * Math.PI * 2, r2 = Math.sqrt(rng()) * sp2;
       layoutNodePos[2][i * 3 + 0] = n.isTarget ? 0.0 : (pc[0] + (h2 + 0.95) * 0.18 + Math.cos(a2) * r2);
       layoutNodePos[2][i * 3 + 1] = h2;
@@ -13963,18 +13970,18 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
 
       const z3 = n.isTarget ? -1.25 : (-1.15 + rNorm * 2.55);
       const fR = n.isTarget ? 0.0 : (0.12 + Math.pow(rNorm, 1.35) * 1.28);
-      const ang3 = rank * Math.PI * 2 + rNorm * 5.2 + (rng() - 0.5) * 0.16;
+      const ang3 = rank * Math.PI * 2 + rNorm * 5.2 + (rng() - 0.5) * 0.15;
       layoutNodePos[3][i * 3 + 0] = Math.cos(ang3) * fR;
       layoutNodePos[3][i * 3 + 1] = Math.sin(ang3) * fR;
       layoutNodePos[3][i * 3 + 2] = z3;
 
       const rays = 6 + (proofDNA.hash % 4);
       const rayIdx = n.areaIdx % rays;
-      const phi = (rayIdx / rays) * Math.PI * 2 + (rng() - 0.5) * 0.12;
-      const elev = ((rayIdx % 3) - 1) * 0.42 + (rng() - 0.5) * 0.14;
+      const phi = (rayIdx / rays) * Math.PI * 2 + (rng() - 0.5) * 0.11;
+      const elev = ((rayIdx % 3) - 1) * 0.42 + (rng() - 0.5) * 0.13;
       const rad4 = n.isTarget ? 0.0 : (0.16 + rNorm * 1.44);
-      layoutNodePos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * rad4 + Math.sin(rNorm * 9.0 + rayIdx) * 0.07;
-      layoutNodePos[4][i * 3 + 1] = Math.sin(elev) * rad4 + Math.cos(rNorm * 7.0 + rayIdx) * 0.05;
+      layoutNodePos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * rad4 + Math.sin(rNorm * 9.0 + rayIdx) * 0.06;
+      layoutNodePos[4][i * 3 + 1] = Math.sin(elev) * rad4 + Math.cos(rNorm * 7.0 + rayIdx) * 0.04;
       layoutNodePos[4][i * 3 + 2] = Math.sin(phi) * Math.cos(elev) * rad4;
 
       layout2DPos[i * 3 + 0] = n.isTarget ? 0.0 : (rank - 0.5) * 2.55;
@@ -13982,47 +13989,7 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
       layout2DPos[i * 3 + 2] = 0.0;
     }
 
-    layoutFieldPos = [0, 1, 2, 3, 4].map(() => new Float32Array(fieldCount * 3));
-    const drng = mulberry32(proofDNA.hash ^ 0xCAFEBABE);
-    for (let i = 0; i < fieldCount; ++i) {
-      const u1 = drng(), u2 = drng(), u3 = drng(), u4 = drng();
-      const rNorm = Math.pow(u1, 0.72);
-      const a0 = ((i % arms) / arms) * Math.PI * 2 + rNorm * twist + (u2 - 0.5) * (0.36 + 0.45 * rNorm);
-      const rad0 = 0.04 + rNorm * 1.65;
-      layoutFieldPos[0][i * 3 + 0] = Math.cos(a0) * rad0;
-      layoutFieldPos[0][i * 3 + 1] = (u3 - 0.5) * (0.28 * Math.exp(-rNorm * 2.4) + 0.04);
-      layoutFieldPos[0][i * 3 + 2] = Math.sin(a0) * rad0;
-
-      const lane = Math.floor(u1 * 18) / 18;
-      const rad1 = 0.24 + lane * 1.44 + (u2 - 0.5) * 0.016;
-      const a1 = u3 * Math.PI * 2, x1 = Math.cos(a1) * rad1, z1 = Math.sin(a1) * rad1;
-      layoutFieldPos[1][i * 3 + 0] = x1;
-      layoutFieldPos[1][i * 3 + 1] = (u4 - 0.5) * 0.012 + z1 * 0.16;
-      layoutFieldPos[1][i * 3 + 2] = z1 * 0.98;
-
-      const pc = clusterCenters[i % numClusters];
-      const h2 = -1.1 + u1 * 2.25, tap = 0.30 * (1.0 - (h2 + 1.1) / 2.9) + 0.06;
-      const a2 = u2 * Math.PI * 2, r2 = Math.pow(u3, 0.55) * tap;
-      layoutFieldPos[2][i * 3 + 0] = pc[0] + (h2 + 1.1) * 0.18 + Math.cos(a2) * r2;
-      layoutFieldPos[2][i * 3 + 1] = h2;
-      layoutFieldPos[2][i * 3 + 2] = pc[1] + Math.sin(a2) * r2;
-
-      const z3 = -1.35 + u1 * 2.95, rad3 = 0.08 + Math.pow(u1, 1.28) * 1.54 + (u2 - 0.5) * 0.08;
-      const a3 = u3 * Math.PI * 2 + u1 * 4.6;
-      layoutFieldPos[3][i * 3 + 0] = Math.cos(a3) * rad3;
-      layoutFieldPos[3][i * 3 + 1] = Math.sin(a3) * rad3;
-      layoutFieldPos[3][i * 3 + 2] = z3;
-
-      const rays = 6 + (proofDNA.hash % 4), rayIdx = i % rays;
-      const phi = (rayIdx / rays) * Math.PI * 2 + (u2 - 0.5) * (0.07 + 0.18 * u1);
-      const elev = ((rayIdx % 3) - 1) * 0.42 + (u3 - 0.5) * (0.08 + 0.22 * u1);
-      const rad4 = 0.06 + Math.pow(u1, 0.85) * 1.66;
-      layoutFieldPos[4][i * 3 + 0] = Math.cos(phi) * Math.cos(elev) * rad4;
-      layoutFieldPos[4][i * 3 + 1] = Math.sin(elev) * rad4;
-      layoutFieldPos[4][i * 3 + 2] = Math.sin(phi) * Math.cos(elev) * rad4;
-    }
-
-    const SUB = 4, maxDrawEdges = Math.min(edges.length, 4500);
+    const SUB = 4, maxDrawEdges = Math.min(edges.length, 4800);
     edgeVertCount = maxDrawEdges * SUB * 2;
     layoutEdgePos = [0, 1, 2, 3, 4].map(() => new Float32Array(edgeVertCount * 3));
     for (let m = 0; m < 5; ++m) {
@@ -14032,7 +13999,7 @@ let vizMounted=false;function initViz(){if(vizMounted||!window.TarskiViz)return;
         const e = edges[ei];
         const ux = np[e.u * 3], uy = np[e.u * 3 + 1], uz = np[e.u * 3 + 2];
         const vx = np[e.v * 3], vy = np[e.v * 3 + 1], vz = np[e.v * 3 + 2];
-        const mx = (ux + vx) * 0.5 * 1.07, my = (uy + vy) * 0.5 + 0.06, mz = (uz + vz) * 0.5 * 1.07;
+        const mx = (ux + vx) * 0.5 * 1.06, my = (uy + vy) * 0.5 + 0.05, mz = (uz + vz) * 0.5 * 1.06;
         for (let s = 0; s < SUB; ++s) {
           const t0 = s / SUB, t1 = (s + 1) / SUB;
           const a0 = (1 - t0) * (1 - t0), b0 = 2 * (1 - t0) * t0, c0 = t0 * t0;
@@ -14092,95 +14059,20 @@ const vec2 POS[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
 out vec2 vUv;
 void main() { vec2 p = POS[gl_VertexID]; vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
 
-  // Clean Mathematical Blueprint / Harmonic Field Background (zero space/stars!)
   const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 fragColor;
-uniform vec2 uRes, uWavePos;
-uniform float uTime, uWaveAge;
+uniform vec2 uRes;
 uniform vec3 uBgTint, uAccent;
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
   float r = length(uv);
-  vec3 col = vec3(0.014, 0.018, 0.032) + uBgTint * exp(-r * r * 2.4) * 0.65;
-
-  // Subtle mathematical polar / blueprint coordinate reticle
-  float rings = exp(-abs(fract(r * 4.5) - 0.5) * 42.0) * 0.045 * smoothstep(1.2, 0.1, r);
+  vec3 col = vec3(0.016, 0.020, 0.034) + uBgTint * exp(-r * r * 2.2) * 0.55;
   vec2 g = abs(fract(uv * 6.0) - 0.5);
-  float grid = exp(-min(g.x, g.y) * 55.0) * 0.028 * smoothstep(1.1, 0.15, r);
-  col += uAccent * (rings + grid);
-
-  // Damped harmonic wave interference on click: A * exp(-gamma * d) * cos(k*d - w*t)
-  if (uWaveAge < 3.2) {
-    vec2 wUv = uWavePos * vec2(uRes.x / min(uRes.x, uRes.y), uRes.y / min(uRes.x, uRes.y)) * 0.5;
-    float d = length(uv - wUv);
-    float front = uWaveAge * 0.68;
-    float env = exp(-abs(d - front) * 14.0) * exp(-uWaveAge * 1.15);
-    float harmonic = pow(0.5 + 0.5 * cos((d - front) * 42.0), 4.0);
-    col += uAccent * env * (0.45 + 0.75 * harmonic) * 0.55;
-  }
+  float grid = exp(-min(g.x, g.y) * 58.0) * 0.024 * smoothstep(1.15, 0.1, r);
+  col += uAccent * grid;
   fragColor = vec4(col, 1.0);
-}`;
-
-  // Phase-space deduction field particles (reacts to mathematical harmonic click wave!)
-  const VS_FIELD = `#version 300 es
-precision highp float;
-layout(location=0) in vec3 aPosA;
-layout(location=1) in vec3 aPosB;
-layout(location=2) in vec4 aSeed;
-uniform mat4 uVP;
-uniform float uTime, uMorph, uBlend2D, uDpr, uPtrActive, uTrace, uWaveAge;
-uniform vec2 uPointer, uWavePos;
-out vec4 vSeed;
-out float vDepth, vPulse;
-void main() {
-  vec3 p = mix(aPosA, aPosB, uMorph);
-  float r = length(p.xz) + 0.08;
-  float ang = uTime * (0.045 + aSeed.y * 0.09) / (0.4 + r * 0.85);
-  float ca = cos(ang), sa = sin(ang);
-  vec3 q = vec3(p.x * ca - p.z * sa, p.y, p.x * sa + p.z * ca);
-  q.y += sin(uTime * 0.6 + aSeed.x * 36.0 + r * 3.0) * 0.014;
-  q.z *= (1.0 - uBlend2D * 0.88);
-  vec4 clip = uVP * vec4(q, 1.0);
-  vec2 ndc = clip.xy / max(0.001, clip.w);
-
-  // Harmonic wave displacement from click point
-  float wAmp = 0.0;
-  if (uWaveAge < 3.2) {
-    vec2 dw = ndc - uWavePos;
-    float wd = length(dw) + 0.001;
-    float front = uWaveAge * 1.1;
-    float env = exp(-abs(wd - front) * 8.0) * exp(-uWaveAge * 1.1);
-    float osc = cos((wd - front) * 28.0) * env;
-    clip.xy += (dw / wd) * osc * 0.075 * clip.w;
-    wAmp = abs(env) * 1.5;
-  }
-
-  gl_Position = clip;
-  vDepth = clamp(1.0 / max(0.3, clip.w), 0.12, 1.6);
-  vSeed = aSeed;
-  float waveR = uTrace * 1.9;
-  float trP = exp(-abs(r - waveR) * 7.5) * step(0.01, uTrace) * step(uTrace, 0.99);
-  vPulse = clamp(trP + wAmp, 0.0, 2.0);
-  gl_PointSize = clamp((0.75 + aSeed.z * 1.7) * vDepth * uDpr * (1.0 + vPulse * 0.9), 1.0, 5.5);
-}`;
-
-  const FS_FIELD = `#version 300 es
-precision highp float;
-in vec4 vSeed;
-in float vDepth, vPulse;
-uniform vec3 uFieldA, uFieldB, uCoreCol;
-uniform float uTime;
-out vec4 fragColor;
-void main() {
-  vec2 d = gl_PointCoord - 0.5;
-  float r2 = dot(d, d);
-  if (r2 > 0.25) discard;
-  float core = exp(-r2 * 36.0);
-  vec3 col = mix(mix(uFieldA, uFieldB, vSeed.w), uCoreCol, clamp(core * 0.55 + vPulse * 0.55, 0.0, 1.0));
-  float alpha = core * (0.20 + 0.34 * vDepth) * (1.0 + vPulse * 1.6);
-  fragColor = vec4(col * alpha, alpha);
 }`;
 
   const VS_EDGES = `#version 300 es
@@ -14205,9 +14097,9 @@ uniform float uTime, uDim;
 uniform vec3 uCritCol, uBaseCol;
 out vec4 fragColor;
 void main() {
-  float pulse = pow(max(0.0, sin((vMeta.x * 6.2831 - uTime * (1.3 + vMeta.y * 1.1) + vMeta.z * 6.2831))), 12.0);
+  float pulse = pow(max(0.0, sin((vMeta.x * 6.2831 - uTime * (1.2 + vMeta.y * 0.9) + vMeta.z * 6.2831))), 14.0);
   vec3 col = mix(uBaseCol, uCritCol, vMeta.y);
-  float a = mix(0.065, 0.30, vMeta.y) * uDim + pulse * mix(0.16, 0.80, vMeta.y);
+  float a = mix(0.08, 0.34, vMeta.y) * uDim + pulse * mix(0.14, 0.72, vMeta.y);
   fragColor = vec4(col * a, a);
 }`;
 
@@ -14219,32 +14111,26 @@ layout(location=2) in vec3 aPosB;
 layout(location=3) in vec4 aMeta;
 uniform mat4 uVP;
 uniform vec2 uRes;
-uniform float uMorph, uBlend2D, uTime, uTrace;
+uniform float uMorph, uBlend2D;
 out vec2 vUv;
 out vec4 vMeta;
-out float vVis;
 void main() {
   vec3 p = mix(aPosA, aPosB, uMorph);
   p.z *= (1.0 - uBlend2D * 0.98);
   vec4 clip = uVP * vec4(p, 1.0);
-  float vis = step(aMeta.z, uTrace + 0.02);
-  float pop = smoothstep(aMeta.z - 0.08, aMeta.z + 0.02, uTrace);
-  float pxSize = aMeta.y * (1.0 + aMeta.w * 0.65) * pop;
+  float pxSize = aMeta.y * (1.0 + aMeta.w * 0.55);
   vec2 offset = aQuad * (pxSize / uRes) * 2.0 * clip.w;
   gl_Position = vec4(clip.xy + offset, clip.z, clip.w);
-  vUv = aQuad; vMeta = aMeta; vVis = vis * pop;
+  vUv = aQuad; vMeta = aMeta;
 }`;
 
-  // Precision Mathematical Node Glyphs (geometric rings & theorem diamonds — ZERO star spikes!)
   const FS_NODES = `#version 300 es
 precision highp float;
 in vec2 vUv;
 in vec4 vMeta;
-in float vVis;
 uniform vec3 uCoreCol, uCritCol, uAxiomCol, uNormCol;
 out vec4 fragColor;
 void main() {
-  if (vVis <= 0.01) discard;
   vec2 p = vUv;
   float r = length(p);
   if (r > 1.0) discard;
@@ -14254,19 +14140,17 @@ void main() {
   else if (kind > 1.5) col = uCritCol;
   else if (kind > 0.5) col = uAxiomCol;
 
-  float disc = exp(-r * r * 32.0) * 1.65;
+  float disc = exp(-r * r * 30.0) * 1.65;
   float ring = 0.0;
   if (kind > 2.5) {
-    // Target Theorem: precision double geometric diamond + outer circle
     float diam = abs(p.x) + abs(p.y);
-    ring = exp(-abs(diam - 0.58) * 26.0) * 1.15 + exp(-abs(r - 0.82) * 30.0) * 0.75;
+    ring = exp(-abs(diam - 0.58) * 26.0) * 1.15 + exp(-abs(r - 0.82) * 30.0) * 0.72;
   } else if (kind > 0.5 || hl > 0.85) {
-    // Axiom / Critical / Focused node: crisp mathematical orbital ring
     ring = exp(-abs(r - 0.62) * 28.0) * 0.90;
   }
-  float glow = exp(-r * 4.8) * (0.34 + 0.28 * hl);
-  float intensity = (disc + ring + glow) * (0.45 + 0.72 * hl) * vVis;
-  vec3 finalCol = mix(col, uCoreCol, clamp(disc * 0.55 + ring * 0.45, 0.0, 1.0));
+  float glow = exp(-r * 5.0) * (0.30 + 0.25 * hl);
+  float intensity = (disc + ring + glow) * (0.45 + 0.72 * hl);
+  vec3 finalCol = mix(col, uCoreCol, clamp(disc * 0.52 + ring * 0.44, 0.0, 1.0));
   fragColor = vec4(finalCol * intensity, intensity);
 }`;
 
@@ -14278,7 +14162,7 @@ out vec4 fragColor;
 void main() {
   vec3 c = texture(uTex, vUv).rgb;
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  fragColor = vec4(c * smoothstep(0.46, 1.32, lum), 1.0);
+  fragColor = vec4(c * smoothstep(0.50, 1.35, lum), 1.0);
 }`;
 
   const FS_BLUR = `#version 300 es
@@ -14305,9 +14189,8 @@ out vec4 fragColor;
 vec3 acesFilm(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
   vec2 d = vUv - 0.5;
-  float r2 = dot(d, d);
-  vec3 hdr = texture(uScene, vUv).rgb + texture(uBloom, vUv).rgb * 0.65;
-  vec3 col = acesFilm(hdr * 1.06) * (1.0 - r2 * 0.30);
+  vec3 hdr = texture(uScene, vUv).rgb + texture(uBloom, vUv).rgb * 0.55;
+  vec3 col = acesFilm(hdr * 1.05) * (1.0 - dot(d, d) * 0.28);
   fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 
@@ -14341,34 +14224,14 @@ void main() {
     if (!gl) return false;
     useFloatFBO = !!gl.getExtension('EXT_color_buffer_float');
     progBg = createProg(VS_FULL, FS_BG);
-    progField = createProg(VS_FIELD, FS_FIELD);
     progEdges = createProg(VS_EDGES, FS_EDGES);
     progNodes = createProg(VS_NODES, FS_NODES);
     progBright = createProg(VS_FULL, FS_BRIGHT);
     progBlur = createProg(VS_FULL, FS_BLUR);
     progComp = createProg(VS_FULL, FS_COMP);
-    if (!progBg || !progField || !progEdges || !progNodes || !progBright || !progBlur || !progComp) return false;
+    if (!progBg || !progEdges || !progNodes || !progBright || !progBlur || !progComp) return false;
 
     vaoQuad = gl.createVertexArray();
-
-    vaoField = gl.createVertexArray();
-    gl.bindVertexArray(vaoField);
-    vboFieldPosA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosA);
-    gl.bufferData(gl.ARRAY_BUFFER, layoutFieldPos[activeLayout], gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    vboFieldPosB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosB);
-    gl.bufferData(gl.ARRAY_BUFFER, layoutFieldPos[activeLayout], gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
-
-    const fSeeds = new Float32Array(fieldCount * 4);
-    const srng = mulberry32(proofDNA.hash ^ 0x517CC1B7);
-    for (let i = 0; i < fieldCount; ++i) {
-      fSeeds[i * 4 + 0] = srng(); fSeeds[i * 4 + 1] = srng();
-      fSeeds[i * 4 + 2] = Math.pow(srng(), 2.3); fSeeds[i * 4 + 3] = srng();
-    }
-    const vboFSeed = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vboFSeed);
-    gl.bufferData(gl.ARRAY_BUFFER, fSeeds, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
 
     vaoEdges = gl.createVertexArray();
     gl.bindVertexArray(vaoEdges);
@@ -14418,13 +14281,11 @@ void main() {
 
   function computeCone(rootIdx) {
     coneMask.fill(0);
-    if (rootIdx < 0) return { up: 0, down: 0 };
-    let up = 0, down = 0;
+    if (rootIdx < 0) return;
     const q = [rootIdx]; coneMask[rootIdx] = 1;
-    while (q.length) { const u = q.pop(); for (const v of adjOut[u]) if (!coneMask[v]) { coneMask[v] = 1; down++; q.push(v); } }
+    while (q.length) { const u = q.pop(); for (const v of adjOut[u]) if (!coneMask[v]) { coneMask[v] = 1; q.push(v); } }
     const q2 = [rootIdx];
-    while (q2.length) { const u = q2.pop(); for (const v of adjIn[u]) if (!coneMask[v]) { coneMask[v] = 1; up++; q2.push(v); } }
-    return { up, down };
+    while (q2.length) { const u = q2.pop(); for (const v of adjIn[u]) if (!coneMask[v]) { coneMask[v] = 1; q2.push(v); } }
   }
 
   function updateNodeMeta() {
@@ -14436,19 +14297,19 @@ void main() {
 
     for (let i = 0; i < N; ++i) {
       const n = nodes[i];
-      let kind = 0, sz = 8 + Math.min(12, Math.sqrt(n.degIn + n.degOut) * 2.2);
-      if (n.isTarget) { kind = 3; sz = 44; }
-      else if (n.isCrit) { kind = 2; sz = 20; }
+      let kind = 0, sz = 9 + Math.min(12, Math.sqrt(n.degIn + n.degOut) * 2.3);
+      if (n.isTarget) { kind = 3; sz = 40; }
+      else if (n.isCrit) { kind = 2; sz = 19; }
       else if (n.isAxiom) { kind = 1; sz = 22; }
 
-      let hl = 0.50;
-      if (hasSearch) hl = n.name.toLowerCase().includes(searchQuery) ? 1.35 : 0.07;
-      else if (hasFocus) hl = (i === focus) ? 1.50 : (coneMask[i] ? 0.92 : 0.10);
+      let hl = 0.52;
+      if (hasSearch) hl = n.name.toLowerCase().includes(searchQuery) ? 1.35 : 0.08;
+      else if (hasFocus) hl = (i === focus) ? 1.50 : (coneMask[i] ? 0.94 : 0.10);
       else if (n.isTarget || n.isCrit || n.isAxiom) hl = 0.96;
 
       meta[i * 4 + 0] = kind;
       meta[i * 4 + 1] = sz;
-      meta[i * 4 + 2] = Math.max(0.0, Math.min(1.0, n.isTarget ? 1.0 : (1.0 - (maxDepth - n.depth) / maxDepth)));
+      meta[i * 4 + 2] = 0;
       meta[i * 4 + 3] = hl;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, vboNodeMeta);
@@ -14469,8 +14330,6 @@ void main() {
       if (newId !== activeLayout) {
         prevLayout = activeLayout; activeLayout = newId; morphBlend = 0.0;
         if (gl) {
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutFieldPos[prevLayout]);
-          gl.bindBuffer(gl.ARRAY_BUFFER, vboFieldPosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutFieldPos[activeLayout]);
           gl.bindBuffer(gl.ARRAY_BUFFER, vboNodePosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutNodePos[prevLayout]);
           gl.bindBuffer(gl.ARRAY_BUFFER, vboNodePosB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutNodePos[activeLayout]);
           gl.bindBuffer(gl.ARRAY_BUFFER, vboEdgePosA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, layoutEdgePos[prevLayout]);
@@ -14509,7 +14368,7 @@ void main() {
     const tl = document.createElement('div');
     tl.className = 'dag-glass-tl';
     tl.innerHTML =
-      '<div class="dag-glass-kicker"><span class="dag-glass-dot"></span><span class="dag-kicker-txt">PROOF GRAPH &middot; ' + LAYOUTS[activeLayout].label.toUpperCase() + '</span></div>' +
+      '<div class="dag-glass-kicker"><span class="dag-glass-dot"></span><span class="dag-kicker-txt">PROOF GRAPH</span></div>' +
       '<div class="dag-glass-stats">' + nodes.length.toLocaleString() + ' NODES &middot; ' + edges.length.toLocaleString() + ' EDGES &middot; 120 FPS</div>';
     wrap.appendChild(tl);
     metaPlateEl = tl;
@@ -14538,9 +14397,7 @@ void main() {
 
     const sep0 = document.createElement('div'); sep0.className = 'dag-dock-sep'; dock.appendChild(sep0);
 
-    // Any-Color Live Theme Picker
-    const cWrap = document.createElement('div');
-    cWrap.className = 'dag-color-wrap';
+    const cWrap = document.createElement('div'); cWrap.className = 'dag-color-wrap';
     const cPick = document.createElement('input');
     cPick.type = 'color'; cPick.className = 'dag-color-pick'; cPick.value = theme.hex; cPick.title = 'Choose any theme color';
     cPick.addEventListener('input', (e) => applyThemeHex(e.target.value));
@@ -14562,11 +14419,6 @@ void main() {
     b2d.type = 'button'; b2d.textContent = '2D'; b2d.setAttribute('data-mode', '2d');
     b2d.addEventListener('click', (e) => { e.stopPropagation(); switchLayout(activeLayout, !is2D); });
     dock.appendChild(b2d);
-
-    const bTr = document.createElement('button');
-    bTr.type = 'button'; bTr.textContent = 'Trace';
-    bTr.addEventListener('click', (e) => { e.stopPropagation(); window.dagToggleIgnite(); });
-    dock.appendChild(bTr);
 
     wrap.appendChild(dock);
     syncDockButtons();
@@ -14631,14 +14483,14 @@ void main() {
     return best;
   }
 
-  function drawHudOverlay(w, h, dt) {
+  function drawHudOverlay(w, h) {
     if (!hudCtx || !projArr) return;
     hudCtx.clearRect(0, 0, w, h);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // 1. Crisp 3D Mathematical Coordinate Axes & Depth-Stratum Reference Rings
+    // 1. Clean 3D Mathematical Coordinate Axes & Depth Reference Ring
     const axLen = 1.65;
-    hudCtx.strokeStyle = 'rgba(226, 232, 240, 0.14)';
+    hudCtx.strokeStyle = 'rgba(226, 232, 240, 0.13)';
     hudCtx.lineWidth = 1.0 * dpr;
     hudCtx.beginPath();
     const axes = [[[-axLen, 0, 0], [axLen, 0, 0]], [[0, -axLen, 0], [0, axLen, 0]], [[0, 0, -axLen], [0, 0, axLen]]];
@@ -14647,7 +14499,6 @@ void main() {
       const b = projectPoint(axes[i][1][0], axes[i][1][1], axes[i][1][2], w, h);
       if (a && b) { hudCtx.moveTo(a[0], a[1]); hudCtx.lineTo(b[0], b[1]); }
     }
-    // Equatorial depth reference ring
     let ringSt = false;
     for (let s = 0; s <= 48; ++s) {
       const ang = (s / 48) * Math.PI * 2;
@@ -14657,72 +14508,67 @@ void main() {
     }
     hudCtx.stroke();
 
-    // 2. Mesmerizing Mathematical Click Ripples (Geometric Phase Rings + Harmonic Compass + Formula)
-    for (let i = clickWaves.length - 1; i >= 0; --i) {
-      const cw = clickWaves[i];
-      cw.t += dt;
-      if (cw.t > 2.2) { clickWaves.splice(i, 1); continue; }
-      const p = cw.t / 2.2;
-      const alpha = (1.0 - p) * (1.0 - p);
-      const baseR = (18 + cw.t * 175) * dpr;
-
-      hudCtx.save();
-      hudCtx.translate(cw.sx * dpr, cw.sy * dpr);
-      // Concentric Fibonacci / harmonic phase rings
-      const ratios = [1.0, 0.618, 0.382];
-      for (let k = 0; k < ratios.length; ++k) {
-        const rr = baseR * ratios[k];
-        hudCtx.strokeStyle = theme.hex;
-        hudCtx.globalAlpha = alpha * (0.75 - k * 0.18);
-        hudCtx.lineWidth = (k === 0 ? 1.5 : 1.0) * dpr;
-        hudCtx.beginPath();
-        hudCtx.arc(0, 0, rr, 0, Math.PI * 2);
-        hudCtx.stroke();
+    // 2. Collision-Free Floating Axioms, Theorems, Lemmas & Depth/Degree Numbers directly in 3D space!
+    const placed = []; // [x0, y0, x1, y1]
+    const pad = 4 * dpr;
+    function canPlace(x0, y0, x1, y1) {
+      if (x0 < 8 || y0 < 8 || x1 > w - 8 || y1 > h - 8) return false;
+      for (let i = 0; i < placed.length; ++i) {
+        const b = placed[i];
+        if (!(x1 + pad < b[0] || x0 - pad > b[2] || y1 + pad < b[1] || y0 - pad > b[3])) return false;
       }
-      // Rotating geometric inscribed hexagon / vector ticks
-      hudCtx.globalAlpha = alpha * 0.55;
-      hudCtx.lineWidth = 1.0 * dpr;
-      hudCtx.beginPath();
-      const rot = cw.t * 0.9;
-      for (let v = 0; v <= 6; ++v) {
-        const a = rot + (v / 6) * Math.PI * 2;
-        const x = Math.cos(a) * baseR * 0.618, y = Math.sin(a) * baseR * 0.618;
-        if (v === 0) hudCtx.moveTo(x, y); else hudCtx.lineTo(x, y);
-      }
-      hudCtx.stroke();
-
-      if (cw.label) {
-        hudCtx.globalAlpha = Math.min(1, alpha * 1.4);
-        hudCtx.font = '600 ' + (10 * dpr) + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
-        hudCtx.fillStyle = '#f8fafc';
-        hudCtx.fillText(cw.label, 12 * dpr, -12 * dpr);
-      }
-      hudCtx.restore();
+      placed.push([x0, y0, x1, y1]);
+      return true;
     }
 
-    // 3. Node Labels
-    const drawLabel = (idx, accent) => {
+    function drawFloatingTag(idx, force) {
       if (idx < 0 || projArr[idx * 3 + 2] <= 0) return;
       const x = projArr[idx * 3 + 0], y = projArr[idx * 3 + 1];
       const n = nodes[idx];
-      const label = n.name.length > 48 ? '…' + n.name.slice(-46) : n.name;
-      hudCtx.font = '500 ' + (10.5 * dpr) + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const tw = hudCtx.measureText(label).width;
-      const padX = 9 * dpr, boxH = 21 * dpr;
-      const bx = Math.min(w - tw - padX * 2 - 10, Math.max(10, x + 15 * dpr));
-      const by = Math.max(10, y - boxH * 0.5);
+      const isFocus = (idx === selectedIdx || idx === hoverIdx);
+      const isAx = n.isAxiom, isTgt = n.isTarget;
 
-      hudCtx.strokeStyle = accent; hudCtx.lineWidth = 1 * dpr;
-      hudCtx.beginPath(); hudCtx.moveTo(x + 4 * dpr, y); hudCtx.lineTo(bx, by + boxH * 0.5); hudCtx.stroke();
-      hudCtx.fillStyle = 'rgba(4, 7, 14, 0.84)';
-      hudCtx.beginPath(); hudCtx.roundRect(bx, by, tw + padX * 2, boxH, 3 * dpr); hudCtx.fill(); hudCtx.stroke();
-      hudCtx.fillStyle = '#f8fafc'; hudCtx.textBaseline = 'middle';
-      hudCtx.fillText(label, bx + padX, by + boxH * 0.52);
-    };
+      let text = n.shortName;
+      if (isTgt) text = '⊢ ' + n.shortName + '  [d=' + n.depth + ']';
+      else if (isAx) text = 'AX · ' + n.shortName;
+      else text = n.shortName + '  d=' + n.depth + ' (' + n.degIn + '→' + n.degOut + ')';
 
-    if (!uiHidden && targetIdx >= 0) drawLabel(targetIdx, theme.hex);
-    if (selectedIdx >= 0 && selectedIdx !== targetIdx) drawLabel(selectedIdx, '#f0c05a');
-    if (hoverIdx >= 0 && hoverIdx !== selectedIdx && hoverIdx !== targetIdx) drawLabel(hoverIdx, 'rgba(255, 255, 255, 0.72)');
+      const fSize = (isTgt || isFocus ? 10.5 : (isAx ? 10 : 9.2)) * dpr;
+      hudCtx.font = (isTgt || isAx || isFocus ? '600 ' : '400 ') + fSize + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const tw = hudCtx.measureText(text).width;
+      const px = 6 * dpr, bh = (isTgt || isFocus ? 20 : 17) * dpr;
+      const bx = x + 11 * dpr, by = y - bh * 0.5;
+      if (!force && !canPlace(bx, by, bx + tw + px * 2, by + bh)) return;
+      if (force) placed.push([bx, by, bx + tw + px * 2, by + bh]);
+
+      // Hairline leader from exact 3D node to floating label
+      const borderCol = isFocus ? '#ffffff' : (isTgt ? theme.hex : (isAx ? '#f0c05a' : 'rgba(148,163,184,0.28)'));
+      hudCtx.strokeStyle = borderCol;
+      hudCtx.lineWidth = (isFocus || isTgt ? 1.1 : 0.75) * dpr;
+      hudCtx.beginPath(); hudCtx.moveTo(x + 3 * dpr, y); hudCtx.lineTo(bx, y); hudCtx.stroke();
+
+      hudCtx.fillStyle = isFocus ? 'rgba(6, 10, 20, 0.92)' : (isTgt || isAx ? 'rgba(6, 10, 20, 0.80)' : 'rgba(6, 10, 20, 0.58)');
+      hudCtx.beginPath(); hudCtx.roundRect(bx, by, tw + px * 2, bh, 3 * dpr); hudCtx.fill();
+      if (isTgt || isAx || isFocus) hudCtx.stroke();
+
+      hudCtx.fillStyle = isFocus ? '#ffffff' : (isTgt ? '#f8fafc' : (isAx ? '#f0c05a' : 'rgba(226,232,240,0.82)'));
+      hudCtx.textBaseline = 'middle';
+      hudCtx.fillText(text, bx + px, by + bh * 0.52);
+    }
+
+    // Priority 1: Focused & hovered node
+    if (selectedIdx >= 0) drawFloatingTag(selectedIdx, true);
+    if (hoverIdx >= 0 && hoverIdx !== selectedIdx) drawFloatingTag(hoverIdx, true);
+    // Priority 2: Target Theorem + Axioms + top load-bearing lemmas (more appear as you zoom in!)
+    const maxLabels = Math.min(44, Math.max(14, Math.round(52 / Math.max(0.8, cam.dist))));
+    const focus = selectedIdx >= 0 ? selectedIdx : hoverIdx;
+    for (let k = 0; k < labelPriority.length && placed.length < maxLabels; ++k) {
+      const idx = labelPriority[k];
+      if (idx === selectedIdx || idx === hoverIdx) continue;
+      if (focus >= 0 && !coneMask[idx] && !nodes[idx].isAxiom && !nodes[idx].isTarget) continue;
+      if (searchQuery && !nodes[idx].name.toLowerCase().includes(searchQuery)) continue;
+      drawFloatingTag(idx, false);
+    }
 
     if (metaPlateEl) {
       const k = metaPlateEl.querySelector('.dag-kicker-txt');
@@ -14758,7 +14604,6 @@ void main() {
     if (!gl || !fboScene) return;
     const tSec = ts * 0.001;
     const damp = 1.0 - Math.exp(-dt * 11.0);
-    if (gpuWaveAge < 9.0) gpuWaveAge += dt;
 
     if (!dragging && !is2D) {
       applyOrbitDelta(-(cam.autoSpin + cam.vx) * dt, -cam.vy * dt);
@@ -14774,11 +14619,6 @@ void main() {
     const sm = morphBlend * morphBlend * (3.0 - 2.0 * morphBlend);
     blend2D += ((is2D ? 1.0 : 0.0) - blend2D) * (1.0 - Math.exp(-dt * 8.0));
 
-    if (traceActive) {
-      traceProgress += dt * 0.34;
-      if (traceProgress >= 1.05) { traceProgress = 1.0; traceActive = false; }
-    }
-
     const proj = new Float32Array(16), view = new Float32Array(16);
     mat4Perspective(proj, 0.80, fbW / Math.max(1, fbH), 0.05, 50.0);
     const fwdDir = qRotateVec(cam.q, [0, 0, 1]);
@@ -14786,7 +14626,6 @@ void main() {
     const eye = [cam.panX + fwdDir[0] * cam.dist, cam.panY + fwdDir[1] * cam.dist, cam.panZ + fwdDir[2] * cam.dist];
     mat4LookAt(view, eye, [cam.panX, cam.panY, cam.panZ], upDir);
     mat4Mul(viewProj, proj, view);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene);
     gl.viewport(0, 0, fbW, fbH);
@@ -14794,30 +14633,11 @@ void main() {
 
     gl.useProgram(progBg); gl.bindVertexArray(vaoQuad);
     gl.uniform2f(gl.getUniformLocation(progBg, 'uRes'), fbW, fbH);
-    gl.uniform2f(gl.getUniformLocation(progBg, 'uWavePos'), gpuWavePos[0], gpuWavePos[1]);
-    gl.uniform1f(gl.getUniformLocation(progBg, 'uTime'), tSec);
-    gl.uniform1f(gl.getUniformLocation(progBg, 'uWaveAge'), gpuWaveAge);
     gl.uniform3fv(gl.getUniformLocation(progBg, 'uBgTint'), theme.bgTint);
     gl.uniform3fv(gl.getUniformLocation(progBg, 'uAccent'), theme.primary);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-
-    gl.useProgram(progField); gl.bindVertexArray(vaoField);
-    gl.uniformMatrix4fv(gl.getUniformLocation(progField, 'uVP'), false, viewProj);
-    gl.uniform1f(gl.getUniformLocation(progField, 'uTime'), tSec);
-    gl.uniform1f(gl.getUniformLocation(progField, 'uMorph'), sm);
-    gl.uniform1f(gl.getUniformLocation(progField, 'uBlend2D'), blend2D);
-    gl.uniform1f(gl.getUniformLocation(progField, 'uDpr'), dpr);
-    gl.uniform2f(gl.getUniformLocation(progField, 'uPointer'), pointerNdcX, pointerNdcY);
-    gl.uniform2f(gl.getUniformLocation(progField, 'uWavePos'), gpuWavePos[0], gpuWavePos[1]);
-    gl.uniform1f(gl.getUniformLocation(progField, 'uPtrActive'), pointerActive ? 1.0 : 0.0);
-    gl.uniform1f(gl.getUniformLocation(progField, 'uTrace'), traceActive ? traceProgress : 0.0);
-    gl.uniform1f(gl.getUniformLocation(progField, 'uWaveAge'), gpuWaveAge);
-    gl.uniform3fv(gl.getUniformLocation(progField, 'uFieldA'), theme.primary);
-    gl.uniform3fv(gl.getUniformLocation(progField, 'uFieldB'), theme.secondary);
-    gl.uniform3fv(gl.getUniformLocation(progField, 'uCoreCol'), theme.core);
-    gl.drawArrays(gl.POINTS, 0, fieldCount);
 
     if (edgeVertCount > 0) {
       gl.useProgram(progEdges); gl.bindVertexArray(vaoEdges);
@@ -14827,7 +14647,7 @@ void main() {
       gl.uniform1f(gl.getUniformLocation(progEdges, 'uTime'), tSec);
       gl.uniform3fv(gl.getUniformLocation(progEdges, 'uCritCol'), theme.crit);
       gl.uniform3fv(gl.getUniformLocation(progEdges, 'uBaseCol'), theme.primary);
-      gl.uniform1f(gl.getUniformLocation(progEdges, 'uDim'), (selectedIdx >= 0 || hoverIdx >= 0) ? 0.40 : 1.0);
+      gl.uniform1f(gl.getUniformLocation(progEdges, 'uDim'), (selectedIdx >= 0 || hoverIdx >= 0) ? 0.38 : 1.0);
       gl.drawArrays(gl.LINES, 0, edgeVertCount);
     }
 
@@ -14836,8 +14656,6 @@ void main() {
     gl.uniform2f(gl.getUniformLocation(progNodes, 'uRes'), fbW, fbH);
     gl.uniform1f(gl.getUniformLocation(progNodes, 'uMorph'), sm);
     gl.uniform1f(gl.getUniformLocation(progNodes, 'uBlend2D'), blend2D);
-    gl.uniform1f(gl.getUniformLocation(progNodes, 'uTime'), tSec);
-    gl.uniform1f(gl.getUniformLocation(progNodes, 'uTrace'), traceActive ? traceProgress : 1.0);
     gl.uniform3fv(gl.getUniformLocation(progNodes, 'uCoreCol'), theme.core);
     gl.uniform3fv(gl.getUniformLocation(progNodes, 'uCritCol'), theme.crit);
     gl.uniform3fv(gl.getUniformLocation(progNodes, 'uAxiomCol'), theme.axiom);
@@ -14869,23 +14687,7 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     projectNodes(fbW, fbH);
-    drawHudOverlay(fbW, fbH, dt);
-  }
-
-  function triggerMathWave(lx, ly, rect, hitIdx) {
-    const ndcX = (lx / Math.max(1, rect.width)) * 2.0 - 1.0;
-    const ndcY = -((ly / Math.max(1, rect.height)) * 2.0 - 1.0);
-    gpuWavePos = [ndcX, ndcY];
-    gpuWaveAge = 0.0;
-
-    let label = 'ψ(r,t) = e^(−γr) cos(kr − ωt)';
-    if (hitIdx >= 0) {
-      const c = computeCone(hitIdx);
-      label = 'Cone(v): ' + c.up + ' deps · ' + c.down + ' derived';
-      traceActive = true; traceProgress = 0.0;
-    }
-    clickWaves.push({ sx: lx, sy: ly, t: 0.0, label });
-    if (clickWaves.length > 4) clickWaves.shift();
+    drawHudOverlay(fbW, fbH);
   }
 
   function bindEvents() {
@@ -14906,9 +14708,6 @@ void main() {
     target.addEventListener('pointermove', (e) => {
       const rect = target.getBoundingClientRect();
       const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
-      pointerNdcX = (lx / Math.max(1, rect.width)) * 2.0 - 1.0;
-      pointerNdcY = -((ly / Math.max(1, rect.height)) * 2.0 - 1.0);
-      pointerActive = true;
       if (dragging) {
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
         lastX = e.clientX; lastY = e.clientY;
@@ -14932,14 +14731,11 @@ void main() {
       target.style.cursor = hoverIdx >= 0 ? 'pointer' : 'grab';
       if (Math.hypot(e.clientX - downX, e.clientY - downY) < 5) {
         const rect = target.getBoundingClientRect();
-        const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
-        const hit = pickNode(lx, ly);
+        const hit = pickNode(e.clientX - rect.left, e.clientY - rect.top);
         selectedIdx = (hit === selectedIdx) ? -1 : hit;
         updateNodeMeta();
-        triggerMathWave(lx, ly, rect, hit);
       }
     });
-    target.addEventListener('pointerleave', () => { pointerActive = false; });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     target.addEventListener('dblclick', (e) => {
       if (e.target && e.target.closest && e.target.closest('.dag-dock, .dag-glass-tr')) return;
@@ -14987,7 +14783,7 @@ void main() {
   window.initDag = function () { if (!gl) boot(); };
   window.drawDag = function () { const i = document.getElementById('dag-search'); searchQuery = i ? i.value.trim().toLowerCase() : ''; updateNodeMeta(); };
   window.dagSearch = function () { window.drawDag(); };
-  window.dagToggleIgnite = function () { traceActive = true; traceProgress = 0.0; };
+  window.dagToggleIgnite = function () {};
   window.dagReset = function () {
     const inp = glCanvas && glCanvas.parentElement && glCanvas.parentElement.querySelector('.dag-dock input[type=text]');
     if (inp) inp.value = '';
