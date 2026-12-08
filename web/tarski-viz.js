@@ -251,6 +251,7 @@
       '.viz-dock button.active{color:#fff;background:rgba(88,196,221,0.14);border-color:rgba(88,196,221,0.38);}\n' +
       '.viz-dock button.active::after{content:"";position:absolute;left:20%;right:20%;bottom:2px;height:1.5px;background:#58c4dd;box-shadow:0 0 8px #58c4dd;}\n' +
       '.viz-dock-sep{width:1px;height:16px;background:rgba(255,255,255,0.12);margin:0 4px;flex-shrink:0;}\n' +
+      '.viz-full.ui-hidden .viz-top-left,.viz-full.ui-hidden .viz-dock,.viz-full.ui-hidden .viz-readout,.viz-full.ui-hidden .viz-telemetry,.viz-full.ui-hidden .viz-fs-btn{opacity:0!important;pointer-events:none!important;}\n' +
       '.viz-readout{position:absolute;left:16px;bottom:68px;z-index:20;pointer-events:none;padding:8px 12px;background:rgba(7,9,15,0.74);border:1px solid rgba(255,255,255,0.09);border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;color:#e2e8f0;line-height:1.5;}\n';
     document.head.appendChild(st);
   }
@@ -275,6 +276,7 @@
         '</div>' +
         '<div class="viz-top-right">' +
           '<div class="viz-telemetry"></div>' +
+          '<button type="button" class="viz-btn viz-hide-btn">Hide UI</button>' +
           '<button type="button" class="viz-btn viz-fs-btn">Fullscreen</button>' +
         '</div>' +
         '<div class="viz-readout"></div>' +
@@ -357,6 +359,10 @@
     }
 
     fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFs(); });
+    const hideBtn = shell.querySelector('.viz-hide-btn');
+    function toggleVizUI() { const on = shell.classList.toggle('ui-hidden'); if (hideBtn) hideBtn.textContent = on ? 'Show UI' : 'Hide UI'; }
+    if (hideBtn) hideBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleVizUI(); });
+    window.addEventListener('keydown', (e) => { const tg = (document.activeElement && document.activeElement.tagName) || ''; if (tg === 'INPUT' || tg === 'TEXTAREA') return; if (e.key === 'h' || e.key === 'H') { const sec = document.getElementById('tab-viz'); if (!sec || !sec.classList.contains('hidden')) toggleVizUI(); } });
     MODELS.forEach(m => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = m.label; b.setAttribute('data-model', String(m.id));
