@@ -575,7 +575,7 @@ static const char *const STUDIO_HTML_CHUNKS[] = {
     "      </div>\n"
     "      <input id=\"live-q\" type=\"text\" autocomplete=\"off\" placeholder=\"Filter theorems or authors...\" style=\"max-width:280px\" oninput=\"livePage=1;renderLiveTable()\">\n"
     "    </div>\n"
-    "    <div style=\"overflow-x:auto\"><table><colgroup><col style=\"width:33%\"><col style=\"width:10%\"><col style=\"width:8%\"><col style=\"width:7%\"><col style=\"width:7%\"><col style=\"width:9%\"><col style=\"width:7%\"><col style=\"width:19%\"></colgroup><thead><tr><th>Problem &amp; Author</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Wall</th><th>Ed25519</th><th>Source</th><th>Actions</th></tr></thead><tbody id=\"live-body\"><tr><td colspan=\"8\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
+    "    <div style=\"overflow-x:auto\"><table><colgroup><col style=\"width:27%\"><col style=\"width:16%\"><col style=\"width:8%\"><col style=\"width:7%\"><col style=\"width:7%\"><col style=\"width:9%\"><col style=\"width:7%\"><col style=\"width:19%\"></colgroup><thead><tr><th>Problem &amp; Author</th><th>Verdict</th><th>Kernels</th><th>Cone</th><th>Wall</th><th>Ed25519</th><th>Source</th><th>Actions</th></tr></thead><tbody id=\"live-body\"><tr><td colspan=\"8\" style=\"color:var(--muted)\">Loading...</td></tr></tbody></table></div>\n"
     "    <div id=\"live-pager\" class=\"pager\"></div>\n"
     "  </section>\n"
     "  <section id=\"tab-verify\" class=\"tab-panel card\">\n"

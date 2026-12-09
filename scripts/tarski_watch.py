@@ -407,7 +407,7 @@ def main() -> int:
             rel = mod.replace(".", "/")
             ol = repo_path / ".lake" / "build" / "lib" / "lean" / (rel + ".olean")
             lf = repo_path / (rel + ".lean")
-            sz = lf.stat().st_size if lf.exists() else 10**9
+            sz = ol.stat().st_size if ol.exists() else (lf.stat().st_size if lf.exists() else 10**9)
             return (0 if ol.exists() else 1, sz)
         candidates.sort(key=_cand_key)
         already_targets = {x.get("target") for x in audited}

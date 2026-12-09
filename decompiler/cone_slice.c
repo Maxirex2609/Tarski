@@ -99,6 +99,23 @@ static void mark_decl_family(ConeState *cs, uint32_t d) {
     }
 }
 
+static void mark_support_decls(ConeState *cs, const char *const *names, size_t count) {
+    const TarskiEnv *env = cs->env;
+    char buf[64];
+    for (uint32_t d = 0u; d < env->decl_count; ++d) {
+        uint32_t nid = env->decl_name_id[d];
+        if (nid == 0u || nid == TARSKI_ID_NONE || nid >= env->name_cap) continue;
+        size_t n = tarski_env_format_name(env, nid, buf, sizeof(buf));
+        if (n == 0u || n >= sizeof(buf)) continue;
+        for (size_t i = 0u; i < count; ++i) {
+            if (strcmp(buf, names[i]) == 0) {
+                mark_decl_family(cs, d);
+                break;
+            }
+        }
+    }
+}
+
 static void push_expr(ConeState *cs, uint32_t eid) {
     const TarskiEnv *env = cs->env;
     if (eid == TARSKI_ID_NONE || eid >= env->expr_cap || cs->expr_keep[eid]) return;
@@ -410,6 +427,8 @@ bool tarski_cone_slice_write(
         name_remap[0] = 0u;
         level_remap[0] = 0u;
 
+        bool marked_nat_support = false;
+        bool marked_str_support = false;
         mark_decl_family(&cs, target_decl_idx);
 
         while (cs.decl_qh < cs.decl_qt) {
@@ -436,6 +455,22 @@ bool tarski_cone_slice_write(
                     mark_level(&cs, env->expr_aux[eid]);
                 } else if (ek == TARSKI_EXPR_CONST || ek == TARSKI_EXPR_MDATA) {
                     scan_span_aux_refs(&cs, env->expr_span[eid], false);
+                } else if (ek == TARSKI_EXPR_NATVAL) {
+                    if (!marked_nat_support) {
+                        marked_nat_support = true;
+                        static const char *const kNatSupport[] = { "Nat", "Nat.add", "Nat.sub", "Nat.mul", "Nat.div", "Nat.mod", "Nat.pow", "Nat.beq", "Nat.ble" };
+                        mark_support_decls(&cs, kNatSupport, sizeof(kNatSupport) / sizeof(kNatSupport[0]));
+                    }
+                } else if (ek == TARSKI_EXPR_STRVAL) {
+                    if (!marked_str_support) {
+                        marked_str_support = true;
+                        static const char *const kStrSupport[] = {
+                            "Nat", "List", "Char", "Char.ofNat",
+                            "UInt8", "UInt32", "ByteArray",
+                            "String", "String.mk", "String.ofList", "String.ofByteArray"
+                        };
+                        mark_support_decls(&cs, kStrSupport, sizeof(kStrSupport) / sizeof(kStrSupport[0]));
+                    }
                 }
 
                 uint8_t cc = env->expr_child_count[eid];

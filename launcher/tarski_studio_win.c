@@ -17,7 +17,7 @@ static bool is_studio_listening(void) {
     struct sockaddr_in addr;
     ZeroMemory(&addr, sizeof(addr));
     addr.sin_family = AF_INET;
-    addr.sin_port = htons(8080);
+    addr.sin_port = htons(18080);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
     bool ok = (connect(sock, (const struct sockaddr *)&addr, (int)sizeof(addr)) == 0);
@@ -26,7 +26,7 @@ static bool is_studio_listening(void) {
 }
 
 static bool launch_wsl_studio(void) {
-    wchar_t cmd[] = L"wsl.exe -e bash -lc \"cd ~/tarski && ./tarski serve --port 8080\"";
+    wchar_t cmd[] = L"wsl.exe -e bash -lc \"cd ~/tarski && ./tarski serve --port 18080\"";
 
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
@@ -62,8 +62,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
 
     bool open_report = (lpCmdLine != NULL && strstr(lpCmdLine, "--report") != NULL);
     const wchar_t *target_url = open_report
-        ? L"http://127.0.0.1:8080/api/last-report"
-        : L"http://127.0.0.1:8080";
+        ? L"http://127.0.0.1:18080/api/last-report"
+        : L"http://127.0.0.1:18080";
 
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -84,7 +84,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
             return 1;
         }
 
-        /* Poll 127.0.0.1:8080 every 250 ms for up to 15 seconds */
+        /* Poll 127.0.0.1:18080 every 250 ms for up to 15 seconds */
         for (int attempt = 0; attempt < 60; ++attempt) {
             Sleep(250);
             if (is_studio_listening()) {
@@ -99,7 +99,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
     if (!ready) {
         MessageBoxW(
             NULL,
-            L"TARSKI Verification Studio did not respond on http://127.0.0.1:8080 within 15 seconds.\n\nVerify ~/tarski/tarski is built in WSL.",
+            L"TARSKI Verification Studio did not respond on http://127.0.0.1:18080 within 15 seconds.\n\nVerify ~/tarski/tarski is built in WSL.",
             L"TARSKI Studio",
             MB_OK | MB_ICONERROR
         );
