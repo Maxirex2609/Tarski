@@ -57,10 +57,10 @@ for n, idx in enumerate(targets, 1):
         rc, out, err = run_pg([
             str(ROOT / "tarski"), "audit", str(REPO),
             "--module", mod, "--target", tgt,
-            "--export", str(exp_f), "--skip-build", "--fast", "--jobs", "1",
+            "--export", str(exp_f), "--skip-build", "--fast", "--timeout", "600000", "--jobs", "1",
             "--receipt", str(rec_f), "--ladder", str(lad_f),
             "--html", str(htm_f), "--badge", str(bdg_f),
-        ], ROOT, 240)
+        ], ROOT, 900)
         if rec_f.exists():
             rec = json.loads(rec_f.read_text(errors="replace"))
             v = rec.get("verdict", "REJECTED_KERNEL")
