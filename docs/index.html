@@ -262,9 +262,9 @@ main {
 }
 .sculpture-tooltip {
   position: absolute;
-  bottom: 42px;
+  top: 282px;
   left: 50%;
-  transform: translateX(-50%) translateY(8px);
+  transform: translateX(-50%) translateY(6px);
   width: 240px;
   padding: 12px 14px;
   border-radius: 10px;
@@ -1402,95 +1402,154 @@ footer {
 })();
 
 /* =========================================================================
-   2. FOUR HARDWARE-ACCELERATED WEBGL THREE.JS VOLUMETRIC VOXEL SCULPTURES
+   2. FOUR CUSTOM GLSL MICRO-VOXEL 3D SCULPTURES (Obsidian + Layered Crimson)
    ========================================================================= */
 (function() {
   if (typeof THREE === "undefined") return;
 
-  function buildVoxelData(kind) {
-    var voxels = [];
+  var VERT = [
+    "attribute float aShade;",
+    "attribute float aPhase;",
+    "attribute float aSize;",
+    "uniform float uTime;",
+    "uniform float uHover;",
+    "uniform float uPixelRatio;",
+    "varying float vShade;",
+    "varying float vDepth;",
+    "varying float vPulse;",
+    "void main() {",
+    "  vec3 p = position;",
+    "  float wave = sin(uTime * 2.1 + aPhase + p.y * 3.2) * (0.018 + 0.032 * uHover);",
+    "  p += normalize(position + vec3(0.0001)) * wave;",
+    "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
+    "  float dist = max(1.5, -mv.z);",
+    "  gl_Position = projectionMatrix * mv;",
+    "  gl_PointSize = aSize * uPixelRatio * (3.6 / dist) * (1.0 + 0.16 * uHover);",
+    "  vDepth = clamp((mv.z + 6.4) / 2.6, 0.12, 1.0);",
+    "  vShade = aShade;",
+    "  vPulse = 0.5 + 0.5 * sin(uTime * 2.4 + aPhase);",
+    "}"
+  ].join("\n");
+
+  var FRAG = [
+    "uniform float uHover;",
+    "varying float vShade;",
+    "varying float vDepth;",
+    "varying float vPulse;",
+    "void main() {",
+    "  vec2 uv = gl_PointCoord - vec2(0.5);",
+    "  float d = max(abs(uv.x), abs(uv.y));",
+    "  if (d > 0.48) discard;",
+    "  float edge = smoothstep(0.48, 0.14, d);",
+    "  float lum = clamp(vShade * 0.72 + vDepth * 0.42 + vPulse * 0.16 + uHover * 0.18, 0.0, 1.0);",
+    "  vec3 cDark  = vec3(0.11, 0.09, 0.10);",
+    "  vec3 cDeep  = vec3(0.46, 0.02, 0.07);",
+    "  vec3 cCrim  = vec3(0.86, 0.04, 0.14);",
+    "  vec3 cHot   = vec3(1.00, 0.22, 0.34);",
+    "  vec3 cSpark = vec3(1.00, 0.76, 0.80);",
+    "  vec3 col = mix(cDark, cDeep, smoothstep(0.12, 0.42, lum));",
+    "  col = mix(col, cCrim, smoothstep(0.38, 0.70, lum));",
+    "  col = mix(col, cHot,  smoothstep(0.68, 0.90, lum));",
+    "  col = mix(col, cSpark, smoothstep(0.90, 1.00, lum));",
+    "  float alpha = edge * (0.28 + 0.72 * vDepth);",
+    "  gl_FragColor = vec4(col, alpha);",
+    "}"
+  ].join("\n");
+
+  function buildCloud(kind) {
+    var pos = [], shade = [], phase = [], size = [];
+    function pushPt(x, y, z, sh, sz) {
+      pos.push(x, y, z);
+      shade.push(sh);
+      phase.push(x * 2.3 + y * 3.1 + z * 1.9);
+      size.push(sz);
+    }
+
     if (kind === "slicer") {
-      // 9x9x9 hollow architectural voxel frame + blazing inner ruby core
-      var n = 9, step = 0.23, half = (n - 1) * step / 2;
+      // Dense 3D hollow architectural cube frame + glowing inner ruby core (like Modal's cube)
+      var n = 20, step = 0.098, half = (n - 1) * step / 2;
       for (var x = 0; x < n; x++) {
         for (var y = 0; y < n; y++) {
           for (var z = 0; z < n; z++) {
-            var e = (x <= 1 || x >= n - 2 ? 1 : 0) + (y <= 1 || y >= n - 2 ? 1 : 0) + (z <= 1 || z >= n - 2 ? 1 : 0);
-            var core = (x >= 3 && x <= 5 && y >= 3 && y <= 5 && z >= 3 && z <= 5);
-            if (e >= 2 || core) {
-              voxels.push({
-                x: x * step - half, y: y * step - half, z: z * step - half,
-                scale: core ? 0.18 : 0.145,
-                core: core,
-                phase: x * 0.6 + y * 0.8 + z * 0.5
-              });
+            var bx = (x <= 2 || x >= n - 3) ? 1 : 0;
+            var by = (y <= 2 || y >= n - 3) ? 1 : 0;
+            var bz = (z <= 2 || z >= n - 3) ? 1 : 0;
+            var onEdge = (bx + by + bz >= 2);
+            var inCore = (x >= 7 && x <= 12 && y >= 7 && y <= 12 && z >= 7 && z <= 12);
+            if ((onEdge && Math.random() < 0.72) || (inCore && Math.random() < 0.55)) {
+              var j = 0.015;
+              var px = x * step - half + (Math.random() - 0.5) * j;
+              var py = y * step - half + (Math.random() - 0.5) * j;
+              var pz = z * step - half + (Math.random() - 0.5) * j;
+              var lit = inCore ? (0.72 + Math.random() * 0.28) : (0.25 + 0.55 * ((px + py + 1.8) / 3.6));
+              pushPt(px, py, pz, lit, inCore ? 4.4 : 3.5);
             }
           }
         }
       }
     } else if (kind === "gauntlet") {
-      // 4 stacked volumetric voxel compute slabs (4 independent kernels)
+      // 4 dense stacked volumetric plates (4 independent kernels, rich crimson/obsidian depth)
       var layers = [-0.72, -0.24, 0.24, 0.72];
-      var g = 9, sp = 0.21, h = (g - 1) * sp / 2;
+      var g = 22, sp = 0.088, h = (g - 1) * sp / 2;
       for (var li = 0; li < layers.length; li++) {
         for (var gx = 0; gx < g; gx++) {
           for (var gz = 0; gz < g; gz++) {
-            if ((gx + gz) % 2 === 0 || gx === 0 || gx === g - 1 || gz === 0 || gz === g - 1) {
-              var rim = (gx === 0 || gx === g - 1 || gz === 0 || gz === g - 1);
-              voxels.push({
-                x: gx * sp - h, y: layers[li], z: gz * sp - h,
-                scale: rim ? 0.15 : 0.135,
-                core: rim || li === 3,
-                layer: li,
-                phase: li * 1.4 + gx * 0.3 + gz * 0.3
-              });
+            var rim = (gx <= 1 || gx >= g - 2 || gz <= 1 || gz >= g - 2);
+            if (rim || Math.random() < 0.58) {
+              var px2 = gx * sp - h + (Math.random() - 0.5) * 0.014;
+              var py2 = layers[li] + (Math.random() - 0.5) * 0.055;
+              var pz2 = gz * sp - h + (Math.random() - 0.5) * 0.014;
+              var lit2 = rim ? (0.68 + 0.28 * (li / 3)) : (0.2 + 0.55 * (li / 3) + Math.random() * 0.15);
+              pushPt(px2, py2, pz2, lit2, rim ? 4.2 : 3.3);
             }
           }
         }
       }
     } else if (kind === "manifold") {
-      // High-density 3D parametric elliptic torus (y^2 = x^3 + ax + b over C)
-      var R = 0.86, r = 0.36;
-      for (var u = 0; u < 38; u++) {
-        var phi = (u / 38) * Math.PI * 2;
-        for (var v = 0; v < 16; v++) {
-          var theta = (v / 16) * Math.PI * 2;
-          voxels.push({
-            x: (R + r * Math.cos(theta)) * Math.cos(phi),
-            y: r * Math.sin(theta),
-            z: (R + r * Math.cos(theta)) * Math.sin(phi),
-            scale: (v % 4 === 0) ? 0.125 : 0.095,
-            core: (v % 4 === 0) || (u % 8 === 0),
-            phase: phi * 2 + theta
-          });
-        }
+      // 3,200-particle volumetric elliptic torus with luminous meridian filaments
+      var R = 0.84, r = 0.37;
+      for (var i = 0; i < 3200; i++) {
+        var phi = Math.random() * Math.PI * 2;
+        var theta = Math.random() * Math.PI * 2;
+        var rr = r * (0.88 + 0.14 * Math.random());
+        var px3 = (R + rr * Math.cos(theta)) * Math.cos(phi);
+        var py3 = rr * Math.sin(theta);
+        var pz3 = (R + rr * Math.cos(theta)) * Math.sin(phi);
+        var ny = Math.sin(theta), nx = Math.cos(theta) * Math.cos(phi);
+        var lit3 = 0.28 + 0.68 * Math.max(0, 0.5 * nx + 0.7 * ny + 0.4);
+        pushPt(px3, py3, pz3, lit3, (i % 7 === 0) ? 4.2 : 3.1);
       }
     } else if (kind === "seal") {
-      // Stepped volumetric voxel prism / cryptographic ziggurat (Modal-beating ruby shine)
-      var levels = 9, sp2 = 0.19;
-      for (var ly = 0; ly < levels; ly++) {
-        var span = levels - ly;
-        var off = (span - 1) * sp2 / 2;
-        var yy = (ly - 4) * sp2;
+      // Dense stepped volumetric voxel prism (like Modal's terraced crystal, in glowing crimson/obsidian)
+      var steps = 16, sp3 = 0.105;
+      for (var ly = 0; ly < steps; ly++) {
+        var span = steps - ly;
+        var off = (span - 1) * sp3 / 2;
+        var yy = (ly - steps / 2) * sp3 * 0.95;
         for (var ix = 0; ix < span; ix++) {
           for (var iz = 0; iz < span; iz++) {
-            var shell = (ix === 0 || ix === span - 1 || iz === 0 || iz === span - 1 || ly === 0 || ly === levels - 1);
-            if (shell) {
-              voxels.push({
-                x: ix * sp2 - off, y: -yy, z: iz * sp2 - off,
-                scale: 0.155,
-                core: (ix === span - 1 || iz === span - 1 || ly >= levels - 2),
-                phase: ly * 0.55 + ix * 0.25 + iz * 0.25
-              });
+            var shell = (ix <= 1 || ix >= span - 2 || iz <= 1 || iz >= span - 2 || ly === 0 || ly >= steps - 2);
+            if (shell && Math.random() < 0.78) {
+              var px4 = ix * sp3 - off + (Math.random() - 0.5) * 0.015;
+              var pz4 = iz * sp3 - off + (Math.random() - 0.5) * 0.015;
+              var frontFace = (ix >= span - 2 || iz >= span - 2) ? 0.38 : 0.0;
+              var lit4 = Math.min(1.0, 0.24 + (ly / steps) * 0.45 + frontFace + Math.random() * 0.14);
+              pushPt(px4, -yy, pz4, lit4, frontFace > 0 ? 4.4 : 3.4);
             }
           }
         }
       }
     }
-    return voxels;
+
+    var gOut = new THREE.BufferGeometry();
+    gOut.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    gOut.setAttribute("aShade", new THREE.Float32BufferAttribute(shade, 1));
+    gOut.setAttribute("aPhase", new THREE.Float32BufferAttribute(phase, 1));
+    gOut.setAttribute("aSize", new THREE.Float32BufferAttribute(size, 1));
+    return gOut;
   }
 
-  function mountWebGLSculpture(canvasId, kind) {
+  function mountCloud(canvasId, kind) {
     var canvas = document.getElementById(canvasId);
     if (!canvas) return;
     var slot = canvas.parentElement;
@@ -1498,66 +1557,32 @@ footer {
     var renderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-    } catch (e) {
-      return;
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.35;
+    } catch (e) { return; }
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
 
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
-    camera.position.set(0, 0.2, 5.1);
+    camera.position.set(0, 0.15, 4.9);
 
-    // Dramatic 3-point physical studio lighting for intense ruby/white-hot specular shine
-    var amb = new THREE.AmbientLight(0x3a0710, 0.9);
-    scene.add(amb);
-
-    var keyLight = new THREE.DirectionalLight(0xfff1f3, 2.2);
-    keyLight.position.set(3.2, 4.0, 3.8);
-    scene.add(keyLight);
-
-    var crimsonCore = new THREE.PointLight(0xff1e3c, 3.4, 12, 1.4);
-    crimsonCore.position.set(-1.6, 1.2, 2.2);
-    scene.add(crimsonCore);
-
-    var rimLight = new THREE.DirectionalLight(0xdbe8ff, 1.2);
-    rimLight.position.set(-3.5, -2.5, -2.5);
-    scene.add(rimLight);
-
-    var voxels = buildVoxelData(kind);
-    var geom = new THREE.BoxGeometry(1, 1, 1);
-    var mat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      metalness: 0.38,
-      roughness: 0.16,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.1,
-      emissive: 0x3a030c,
-      emissiveIntensity: 0.72
+    var geom = buildCloud(kind);
+    var uniforms = {
+      uTime: { value: Math.random() * 10 },
+      uHover: { value: 0 },
+      uPixelRatio: { value: dpr }
+    };
+    var mat = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      uniforms: uniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
     });
 
-    var mesh = new THREE.InstancedMesh(geom, mat, voxels.length);
-    var dummy = new THREE.Object3D();
-    var colHot = new THREE.Color(0xff4d6d);
-    var colRuby = new THREE.Color(0xd90429);
-    var colSilver = new THREE.Color(0xd4d4dc);
-
-    for (var i = 0; i < voxels.length; i++) {
-      var v = voxels[i];
-      dummy.position.set(v.x, v.y, v.z);
-      dummy.scale.setScalar(v.scale);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, v.core ? (i % 3 === 0 ? colHot : colRuby) : colSilver);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-
-    var group = new THREE.Group();
-    group.add(mesh);
-    group.rotation.set(0.42, 0.62, 0);
-    scene.add(group);
+    var points = new THREE.Points(geom, mat);
+    points.rotation.set(0.42, 0.65, 0);
+    scene.add(points);
 
     function resize() {
       var r = canvas.getBoundingClientRect();
@@ -1570,7 +1595,7 @@ footer {
     window.addEventListener("resize", resize);
 
     var hovered = false, dragging = false, lx = 0, ly = 0;
-    var vx = 0, vy = 0.006;
+    var vx = 0, vy = 0.0052;
     slot.addEventListener("mouseenter", function() { hovered = true; });
     slot.addEventListener("mouseleave", function() { hovered = false; dragging = false; });
     slot.addEventListener("mousedown", function(e) { dragging = true; lx = e.clientX; ly = e.clientY; });
@@ -1578,54 +1603,31 @@ footer {
       if (!dragging) return;
       var dx = e.clientX - lx, dy = e.clientY - ly;
       lx = e.clientX; ly = e.clientY;
-      group.rotation.y += dx * 0.012;
-      group.rotation.x += dy * 0.012;
+      points.rotation.y += dx * 0.011;
+      points.rotation.x += dy * 0.011;
       vx = dy * 0.002; vy = dx * 0.002;
     });
     window.addEventListener("mouseup", function() { dragging = false; });
 
-    var t = Math.random() * 8;
-    var targetScale = 1.0;
     function animate() {
-      t += 0.025;
+      uniforms.uTime.value += 0.022;
+      uniforms.uHover.value += ((hovered ? 1.0 : 0.0) - uniforms.uHover.value) * 0.08;
       if (!dragging) {
-        group.rotation.y += vy;
-        group.rotation.x += vx;
+        points.rotation.y += vy;
+        points.rotation.x += vx;
         vx *= 0.93;
-        vy = vy * 0.95 + (hovered ? 0.011 : 0.0055) * 0.05;
+        vy = vy * 0.95 + (hovered ? 0.0105 : 0.005) * 0.05;
       }
-      var desired = hovered ? 1.09 : 1.0;
-      targetScale += (desired - targetScale) * 0.1;
-      group.scale.setScalar(targetScale);
-
-      // Orbit the crimson highlight light smoothly for living metallic shine
-      crimsonCore.position.x = Math.cos(t * 0.9) * 2.4;
-      crimsonCore.position.y = Math.sin(t * 0.7) * 1.8;
-      crimsonCore.intensity = hovered ? 4.8 : 3.4;
-
-      // Subtle living voxel wave on gauntlet & slicer
-      if (kind === "gauntlet" || kind === "slicer") {
-        for (var j = 0; j < voxels.length; j++) {
-          var v2 = voxels[j];
-          var pulse = 1 + 0.14 * Math.sin(t * 2.4 + v2.phase);
-          dummy.position.set(v2.x, v2.y + (kind === "gauntlet" ? Math.sin(t * 1.8 + v2.phase) * 0.025 : 0), v2.z);
-          dummy.scale.setScalar(v2.scale * (v2.core ? pulse : 1));
-          dummy.updateMatrix();
-          mesh.setMatrixAt(j, dummy.matrix);
-        }
-        mesh.instanceMatrix.needsUpdate = true;
-      }
-
       renderer.render(scene, camera);
       requestAnimationFrame(animate);
     }
     animate();
   }
 
-  mountWebGLSculpture("c3d-slicer", "slicer");
-  mountWebGLSculpture("c3d-gauntlet", "gauntlet");
-  mountWebGLSculpture("c3d-manifold", "manifold");
-  mountWebGLSculpture("c3d-seal", "seal");
+  mountCloud("c3d-slicer", "slicer");
+  mountCloud("c3d-gauntlet", "gauntlet");
+  mountCloud("c3d-manifold", "manifold");
+  mountCloud("c3d-seal", "seal");
 })();
 
 /* =========================================================================
