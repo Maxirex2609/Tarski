@@ -1,0 +1,46 @@
+name: TARSKI Formal Verification Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  tarski-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Elan / Lean 4 toolchain
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean 4 project
+        run: lake build
+
+      - name: Run TARSKI Multi-Kernel Audit
+        run: |
+          tarski keygen --dir .tarski_ci_keys
+          tarski audit . \
+            --target MyPkg.my_theorem \
+            --fast \
+            --jobs 4 \
+            --key .tarski_ci_keys \
+            --receipt tarski.receipt.json \
+            --ladder tarski.ladder.json \
+            --html tarski_report.html \
+            --badge tarski_badge.svg
+          tarski verify tarski.receipt.json
+
+      - name: Upload Verification Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarski-verification-artifacts
+          path: |
+            tarski.receipt.json
+            tarski.ladder.json
+            tarski_report.html
+            tarski_badge.svg
