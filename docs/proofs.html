@@ -1335,6 +1335,7 @@ theorem weakBSD (E : Affine Q) [E.IsElliptic] :
     <span>Source: github.com/openai/math (Family 386)</span>
   </footer>
 
+
 <!-- TARSKI_BLUEPRINT_START -->
 <section id="bsd-blueprint-bridge" class="bp-section">
   <div class="bp-header">
@@ -1351,7 +1352,7 @@ theorem weakBSD (E : Affine Q) [E.IsElliptic] :
     </div>
     <div class="bp-stat">
       <div class="bp-stat-val" id="bp-stat-edges">349</div>
-      <div class="bp-stat-lbl">Resolved Paper Dependency Edges (ef / \cref)</div>
+      <div class="bp-stat-lbl">Resolved Paper Dependency Edges (\ref / \cref)</div>
     </div>
     <div class="bp-stat">
       <div class="bp-stat-val" id="bp-stat-matched">433</div>
@@ -1420,9 +1421,9 @@ theorem weakBSD (E : Affine Q) [E.IsElliptic] :
         window.renderMathInElement(el, {
           delimiters: [
             {left: "$$", right: "$$", display: true},
-            {left: "\[", right: "\]", display: true},
+            {left: "\\[", right: "\\]", display: true},
             {left: "$", right: "$", display: false},
-            {left: "\(", right: "\)", display: false}
+            {left: "\\(", right: "\\)", display: false}
           ],
           throwOnError: false,
           strict: false
@@ -1544,7 +1545,7 @@ theorem weakBSD (E : Affine Q) [E.IsElliptic] :
       html += '</div>';
     }
     if (!s.uses.length && !s.used_by.length) {
-      html += '<div class="bp-note">No direct \ref/\cref edges to other numbered statements recorded in this block.</div>';
+      html += '<div class="bp-note">No direct \\ref/\\cref edges to other numbered statements recorded in this block.</div>';
     }
 
     html += '<div class="bp-subhead">Lean 4 Formalization Bridge</div>';

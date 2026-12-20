@@ -356,7 +356,7 @@ KATEX_HEAD = """<!-- TARSKI_KATEX_START -->
 </style>
 <!-- TARSKI_KATEX_END -->"""
 
-BP_SECTION = """<!-- TARSKI_BLUEPRINT_START -->
+BP_SECTION = r"""<!-- TARSKI_BLUEPRINT_START -->
 <section id="bsd-blueprint-bridge" class="bp-section">
   <div class="bp-header">
     <div>
