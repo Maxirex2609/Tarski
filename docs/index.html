@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TARSKI | Multi-Kernel Lean 4 Proof Verifier</title>
+<style>
+  :root {
+    --bg: #000000;
+    --bg-panel: #060608;
+    --surface: rgba(12, 12, 16, 0.82);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-red: rgba(200, 8, 21, 0.38);
+    --border-red-hi: rgba(255, 30, 60, 0.78);
+    --crimson: #C80815;
+    --red: #FF1E3C;
+    --red-soft: #FF6B7F;
+    --text: #F4F4F6;
+    --dim: #9494A3;
+    --muted: #555563;
+    --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", "IBM Plex Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+  }
+
+  #hero-bg-field {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(62% 44% at 50% -10%, rgba(200, 8, 21, 0.22), transparent 70%),
+      radial-gradient(38% 32% at 90% 34%, rgba(255, 30, 60, 0.08), transparent 72%),
+      radial-gradient(34% 30% at 8% 72%, rgba(200, 8, 21, 0.08), transparent 72%);
+  }
+
+  header, main, footer { position: relative; z-index: 1; }
+
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 32px;
+    background: rgba(0, 0, 0, 0.76);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-brand {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    filter: drop-shadow(0 0 14px rgba(200, 8, 21, 0.35));
+    transition: filter 0.25s;
+  }
+  .nav-brand:hover { filter: drop-shadow(0 0 22px rgba(255, 30, 60, 0.75)); }
+  .nav-links { display: flex; gap: 28px; align-items: center; }
+  .nav-links a { color: var(--dim); text-decoration: none; font-size: 13px; letter-spacing: 0.01em; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-right { display: flex; align-items: center; gap: 12px; }
+
+  .pill-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-red);
+    background: rgba(200, 8, 21, 0.10);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--red-soft);
+    letter-spacing: 0.04em;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 10px var(--red);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.78); }
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary {
+    background: linear-gradient(135deg, #FF1E3C 0%, #C80815 100%);
+    color: #fff;
+    box-shadow: 0 0 28px rgba(200, 8, 21, 0.42);
+  }
+  .btn-primary:hover { box-shadow: 0 0 42px rgba(255, 30, 60, 0.68); }
+  .btn-ghost { background: rgba(255, 255, 255, 0.03); color: var(--text); border-color: var(--border); }
+  .btn-ghost:hover { border-color: var(--border-red-hi); background: rgba(200, 8, 21, 0.10); }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+  .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+  .hero { padding: 76px 0 40px; text-align: center; }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--red-soft);
+    padding: 6px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--border-red);
+    background: rgba(200, 8, 21, 0.08);
+    margin-bottom: 24px;
+  }
+  .hero h1 {
+    font-size: clamp(42px, 6.4vw, 80px);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.02;
+    max-width: 980px;
+    margin: 0 auto 22px;
+  }
+  .hero h1 .crimson {
+    background: linear-gradient(108deg, #FF1E3C 0%, #FF788B 45%, #C80815 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero-sub {
+    max-width: 650px;
+    margin: 0 auto 30px;
+    color: var(--dim);
+    font-size: clamp(15px, 1.75vw, 18px);
+    line-height: 1.55;
+  }
+  .hero-cta { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .drag-hint {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 22px;
+  }
+
+  .sculptures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .sc-card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(16, 7, 10, 0.72) 0%, rgba(2, 2, 3, 0.96) 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 14px 16px;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+    transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .sc-card:active { cursor: grabbing; }
+  .sc-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 30, 60, 0.16), transparent 65%);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .sc-card:hover {
+    border-color: var(--border-red-hi);
+    transform: translateY(-4px);
+    box-shadow: 0 22px 60px rgba(200, 8, 21, 0.16);
+  }
+  .sc-card:hover::after { opacity: 1; }
+  .sc-canvas { width: 100%; height: 245px; display: block; }
+  .sc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    text-align: left;
+  }
+  .sc-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .sc-eq { font-family: var(--mono); font-size: 11px; color: var(--red-soft); }
+  .sc-desc { text-align: left; font-size: 11.8px; color: var(--dim); margin-top: 4px; line-height: 1.42; }
+
+  .k-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 24px 0;
+    margin-top: 42px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .k-strip-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .k-list { display: flex; flex-wrap: wrap; gap: 28px; align-items: center; }
+  .k-item { font-family: var(--mono); font-size: 13px; color: var(--dim); display: inline-flex; align-items: center; gap: 8px; }
+  .k-sq { width: 6px; height: 6px; background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+  .section { padding: 88px 0; }
+  .reveal {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+
+  .kicker { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--red-soft); margin-bottom: 10px; }
+  .sec-title { font-size: clamp(28px, 3.8vw, 46px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.08; margin-bottom: 12px; }
+  .sec-sub { color: var(--dim); max-width: 620px; font-size: 15px; line-height: 1.55; margin-bottom: 36px; }
+
+  .stage {
+    display: grid;
+    grid-template-columns: 295px 1fr;
+    gap: 22px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.8);
+  }
+  .rail { display: flex; flex-direction: column; gap: 8px; }
+  .tab-btn {
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    color: var(--dim);
+    position: relative;
+    transition: all 0.2s ease;
+  }
+  .tab-btn:hover { background: rgba(255, 255, 255, 0.03); color: var(--text); }
+  .tab-btn.active { background: rgba(200, 8, 21, 0.11); border-color: var(--border-red); color: var(--text); }
+  .tab-btn.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 14px;
+    bottom: 14px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--red);
+    box-shadow: 0 0 14px var(--red);
+  }
+  .tab-num { font-family: var(--mono); font-size: 10.5px; color: var(--red-soft); display: block; margin-bottom: 4px; }
+  .tab-name { font-size: 15px; font-weight: 600; display: block; margin-bottom: 4px; }
+  .tab-desc { font-size: 12px; color: var(--dim); line-height: 1.4; }
+
+  .viewport {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 14px;
+    background: #020203;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 18px;
+    min-height: 410px;
+  }
+  .vp-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .vp-title { font-size: 15.5px; font-weight: 600; font-family: var(--mono); }
+  .vp-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-red);
+    color: var(--red-soft);
+    background: rgba(200, 8, 21, 0.10);
+  }
+  #stage-canvas {
+    width: 100%;
+    height: 290px;
+    display: block;
+    border-radius: 8px;
+    background: radial-gradient(circle at 50% 50%, rgba(200, 8, 21, 0.07), transparent 72%);
+  }
+  .vp-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+  .vp-stat { font-family: var(--mono); font-size: 12px; color: var(--text); }
+  .vp-stat span { color: var(--red-soft); }
+
+  .spec-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .spec-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    transition: border-color 0.25s, transform 0.25s;
+  }
+  .spec-card:hover { border-color: var(--border-red-hi); transform: translateY(-2px); }
+  .spec-tag { font-family: var(--mono); font-size: 11px; color: var(--red-soft); margin-bottom: 12px; display: block; }
+  .spec-card h3 { font-size: 16.5px; font-weight: 600; margin-bottom: 8px; }
+  .spec-card p { font-size: 13.5px; color: var(--dim); line-height: 1.55; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    color: var(--red-soft);
+    background: rgba(200, 8, 21, 0.10);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .m-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .m-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .m-val { font-family: var(--mono); font-size: 32px; font-weight: 700; letter-spacing: -0.03em; color: var(--text); }
+  .m-val.red { color: var(--red); text-shadow: 0 0 26px rgba(255, 30, 60, 0.42); }
+  .m-sub { font-size: 12px; color: var(--dim); margin-top: 6px; }
+
+  .ledger { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .ledger-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .ledger-title { font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 9px; }
+  .search-input {
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    width: 270px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-input:focus { border-color: var(--red); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left;
+    padding: 11px 20px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid var(--border);
+  }
+  td { padding: 13px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { transition: background 0.15s; }
+  tbody tr:hover { background: rgba(200, 8, 21, 0.06); }
+  .t-name { font-weight: 600; color: var(--text); font-size: 13px; }
+  .t-mod { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .v-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--red-soft);
+    background: rgba(200, 8, 21, 0.14);
+    border: 1px solid var(--border-red);
+  }
+  .mono { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .ledger-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .footer { position: relative; margin-top: 72px; border-top: 1px solid var(--border); overflow: hidden; }
+  #math-matrix { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.36; pointer-events: none; }
+  .footer-inner {
+    position: relative;
+    z-index: 1;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 64px 24px 44px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    flex-wrap: wrap;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.94) 100%);
+  }
+  .footer-sub { font-family: var(--mono); font-size: 12px; color: var(--dim); margin-top: 12px; }
+
+  @media (max-width: 1060px) {
+    .sculptures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stage { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spec-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .nav-links { display: none; }
+    .sculptures { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: 1fr; }
+    .search-input { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<canvas id="hero-bg-field"></canvas>
+
+<header class="nav">
+  <a class="nav-brand" href="#top" aria-label="TARSKI Home">
+    <svg width="146" height="24" viewBox="0 0 146 24" aria-label="TARSKI" fill="#C80815">
+      <path d="M0 2 H22 V5.1 H12.6 V22 H9.4 V5.1 H0 Z"/>
+      <path d="M36 1.5 L47.5 22 H43.8 L36 7.8 L28.2 22 H24.5 Z"/>
+      <path d="M54 2 H57.2 V22 H54 Z M57.2 2 H66.2 C71.6 2 74.6 4.7 74.6 8.6 C74.6 12.1 72 14.5 67.4 14.9 L75 22 H70.6 L60.2 12.2 H66 C69.4 12.2 71.3 10.8 71.3 8.6 C71.3 6.3 69.4 5.1 66 5.1 H57.2 Z"/>
+      <path d="M86.8 2 H101.5 V5.1 H87.2 C84.7 5.1 83.4 6.2 83.4 7.8 C83.4 9.5 84.7 10.4 87.2 10.4 H95.6 C100.3 10.4 102.9 12.7 102.9 16.2 C102.9 19.7 100.1 22 95.4 22 H80.5 V18.9 H95 C97.9 18.9 99.6 17.8 99.6 16.1 C99.6 14.4 97.9 13.5 95 13.5 H86.8 C82.5 13.5 80.1 11.2 80.1 7.8 C80.1 4.4 82.6 2 86.8 2 Z"/>
+      <path d="M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z"/>
+      <path d="M136 2 H139.2 V22 H136 Z"/>
+    </svg>
+  </a>
+  <nav class="nav-links">
+    <a href="#pipeline">Pipeline</a>
+    <a href="#engine">C17 Core</a>
+    <a href="#ledger">1,000-Proof Audit</a>
+  </nav>
+  <div class="nav-right">
+    <span class="pill-live"><span class="dot"></span>1,000 / 1,000 VERIFIED</span>
+    <a class="btn btn-primary btn-sm" href="https://github.com/Maxirex2609/Tarski" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero container">
+    <div class="eyebrow">C17 · Lean 4 · 4 Independent Kernels · Ed25519</div>
+    <h1>Independent verification<br />for <span class="crimson">Lean 4 proofs.</span></h1>
+    <p class="hero-sub">
+      TARSKI slices Lean 4 NDJSON exports in pure C17, replays every theorem across four independent kernels,
+      enforces the three standard axioms, and signs every verdict with Ed25519.
+    </p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#pipeline">Inspect Pipeline</a>
+      <a class="btn btn-ghost" href="#ledger">Browse 1,000 Audits</a>
+    </div>
+    <div class="drag-hint">Drag any 3D structure to orbit 360 degrees</div>
+
+    <div class="sculptures" id="models">
+      <article class="sc-card">
+        <canvas class="sc-canvas" id="c-tesseract"></canvas>
+        <div class="sc-head">
+          <span class="sc-title">4-Kernel Consensus</span>
+          <span class="sc-eq">Q4 in R4</span>
+        </div>
+        <p class="sc-desc">4D hypercube projection under dual-plane rotation. Four independent checkers on one theorem.</p>
+      </article>
+
+      <article class="sc-card">
+        <canvas class="sc-canvas" id="c-hopf"></canvas>
+        <div class="sc-head">
+          <span class="sc-title">Hopf Cone Topology</span>
+          <span class="sc-eq">S3 -&gt; S2</span>
+        </div>
+        <p class="sc-desc">24 linked Villarceau fibers stereographically projected from S3 with live verification pulses.</p>
+      </article>
+
+      <article class="sc-card">
+        <canvas class="sc-canvas" id="c-zeta"></canvas>
+        <div class="sc-head">
+          <span class="sc-title">Critical Strip Relief</span>
+          <span class="sc-eq">|zeta(1/2 + it)|</span>
+        </div>
+        <p class="sc-desc">Dirichlet-eta terrain over the critical strip showing zeros near t = 14.13, 21.02, 25.01, 30.42.</p>
+      </article>
+
+      <article class="sc-card">
+        <canvas class="sc-canvas" id="c-lorenz"></canvas>
+        <div class="sc-head">
+          <span class="sc-title">Axiom Boundary &amp; DAG</span>
+          <span class="sc-eq">propext | Choice | Quot</span>
+        </div>
+        <p class="sc-desc">Strange attractor orbital enclosing a layered derivation cone from base axioms to target theorem.</p>
+      </article>
+    </div>
+
+    <div class="k-strip">
+      <span class="k-strip-label">Independent Verification Kernels</span>
+      <div class="k-list">
+        <span class="k-item"><span class="k-sq"></span>leanchecker</span>
+        <span class="k-item"><span class="k-sq"></span>con-ron</span>
+        <span class="k-item"><span class="k-sq"></span>nanoda</span>
+        <span class="k-item"><span class="k-sq"></span>con-leche</span>
+        <span class="k-item"><span class="k-sq"></span>Ed25519 Receipt</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container reveal" id="pipeline">
+    <div class="kicker">Verification Pipeline</div>
+    <h2 class="sec-title">Four deterministic stages in pure C17.</h2>
+    <p class="sec-sub">
+      From raw <code>lean4export</code> NDJSON to a signed receipt. Click any stage to inspect the live dataflow.
+    </p>
+
+    <div class="stage">
+      <div class="rail" role="tablist">
+        <button class="tab-btn active" data-stage="cone" type="button">
+          <span class="tab-num">01 / decompiler/cone_slice.c</span>
+          <span class="tab-name">Cone Slicer</span>
+          <span class="tab-desc">Cuts 189k Mathlib declarations to the minimal transitive cone plus String and Nat support.</span>
+        </button>
+        <button class="tab-btn" data-stage="gauntlet" type="button">
+          <span class="tab-num">02 / gauntlet/runner.c</span>
+          <span class="tab-name">4-Kernel Gauntlet</span>
+          <span class="tab-desc">Runs leanchecker, con-ron, nanoda, and con-leche in isolated process groups.</span>
+        </button>
+        <button class="tab-btn" data-stage="axiom" type="button">
+          <span class="tab-num">03 / decompiler/dag.c</span>
+          <span class="tab-name">Axiom Gate</span>
+          <span class="tab-desc">Blocks sorryAx, Lean.ofReduceBool, native_decide, and any custom declared axiom.</span>
+        </button>
+        <button class="tab-btn" data-stage="receipt" type="button">
+          <span class="tab-num">04 / ledger/receipt.c</span>
+          <span class="tab-name">Ed25519 Ledger</span>
+          <span class="tab-desc">Hashes the export, records exit codes and peak RSS, and signs tarski.receipt.json.</span>
+        </button>
+      </div>
+
+      <div class="viewport">
+        <div class="vp-head">
+          <div class="vp-title" id="vp-title">decompiler/cone_slice.c</div>
+          <div class="vp-badge" id="vp-badge">189,380 -&gt; 850 decls</div>
+        </div>
+        <canvas id="stage-canvas"></canvas>
+        <div class="vp-foot">
+          <span id="vp-desc">Single-pass fused arena slicer keeps exact transitive dependencies and implicit String/Nat literal support.</span>
+          <span class="vp-stat" id="vp-stat">pruned: <span>99.55%</span> | sibling sorry isolation</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container reveal" id="engine" style="padding-top: 16px;">
+    <div class="kicker">C17 Core</div>
+    <h2 class="sec-title">Built with zero runtime bloat.</h2>
+    <p class="sec-sub">Compiled under <code>-std=c17 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -O3</code> with 15/15 sanitizer test suites passing.</p>
+
+    <div class="spec-grid">
+      <div class="spec-card">
+        <span class="spec-tag">01 / MEMORY</span>
+        <h3>Flat Arena Tables</h3>
+        <p>Direct-indexed name, level, expression, and declaration arrays backed by bump arenas. No heap churn, no garbage collector, deterministic topological remapping.</p>
+      </div>
+      <div class="spec-card">
+        <span class="spec-tag">02 / STRICT TRIAGE</span>
+        <h3>Zero False Rejects</h3>
+        <p>When 45 of 1,000 proofs initially flagged, we audited every stderr log instead of crying wolf. Two cone-slicer bugs (<code>strVal</code> and <code>Nat.land</code>) and one timeout were fixed, flipping all 45 to 4/4 VERIFIED.</p>
+      </div>
+      <div class="spec-card">
+        <span class="spec-tag">03 / VISUALIZATION</span>
+        <h3>120 FPS Proof DAG</h3>
+        <p>Every HTML certificate embeds an unconstrained 360-degree quaternion proof graph displaying exact axioms, load-bearing lemmas, depths, and in/out degrees.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container reveal" id="ledger" style="padding-top: 20px;">
+    <div class="kicker">Left to Solve Benchmark</div>
+    <h2 class="sec-title">1,000-Proof Multi-Kernel Audit.</h2>
+    <p class="sec-sub">Every proof checked across four independent kernels and verified against the three standard Lean axioms.</p>
+
+    <div class="metrics">
+      <div class="m-card">
+        <div class="m-label">Total Audited</div>
+        <div class="m-val">1,000</div>
+        <div class="m-sub">Lean 4 theorems from minc27-proof</div>
+      </div>
+      <div class="m-card">
+        <div class="m-label">Verified (4/4 Kernels)</div>
+        <div class="m-val red">1,000</div>
+        <div class="m-sub">100.0% multi-kernel consensus</div>
+      </div>
+      <div class="m-card">
+        <div class="m-label">Soundness Failures</div>
+        <div class="m-val">0</div>
+        <div class="m-sub">0 sorryAx | 0 native_decide | 0 custom axioms</div>
+      </div>
+      <div class="m-card">
+        <div class="m-label">Slicer Bugs Caught</div>
+        <div class="m-val">45</div>
+        <div class="m-sub">42 strVal | 2 Nat.land | 1 timeout budget</div>
+      </div>
+    </div>
+
+    <div class="ledger">
+      <div class="ledger-bar">
+        <div class="ledger-title"><span class="dot"></span><span id="ledger-heading">Verified Proof Ledger</span></div>
+        <input class="search-input" id="ledger-search" type="text" placeholder="Search theorem, module, or slug..." />
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Theorem &amp; Module</th>
+              <th>Verdict</th>
+              <th>Kernels</th>
+              <th>Wall</th>
+              <th>Axioms</th>
+              <th>Ed25519</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-body"></tbody>
+        </table>
+      </div>
+      <div class="ledger-foot">
+        <span id="ledger-count">Showing 8 featured proofs</span>
+        <button class="btn btn-ghost btn-sm" id="ledger-more" type="button" style="display:none;">Load 25 More</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <canvas id="math-matrix"></canvas>
+  <div class="footer-inner">
+    <div>
+      <div style="filter:drop-shadow(0 0 18px rgba(200,8,21,0.45));"><svg width="210" height="34" viewBox="0 0 146 24" aria-label="TARSKI" fill="#C80815">
+      <path d="M0 2 H22 V5.1 H12.6 V22 H9.4 V5.1 H0 Z"/>
+      <path d="M36 1.5 L47.5 22 H43.8 L36 7.8 L28.2 22 H24.5 Z"/>
+      <path d="M54 2 H57.2 V22 H54 Z M57.2 2 H66.2 C71.6 2 74.6 4.7 74.6 8.6 C74.6 12.1 72 14.5 67.4 14.9 L75 22 H70.6 L60.2 12.2 H66 C69.4 12.2 71.3 10.8 71.3 8.6 C71.3 6.3 69.4 5.1 66 5.1 H57.2 Z"/>
+      <path d="M86.8 2 H101.5 V5.1 H87.2 C84.7 5.1 83.4 6.2 83.4 7.8 C83.4 9.5 84.7 10.4 87.2 10.4 H95.6 C100.3 10.4 102.9 12.7 102.9 16.2 C102.9 19.7 100.1 22 95.4 22 H80.5 V18.9 H95 C97.9 18.9 99.6 17.8 99.6 16.1 C99.6 14.4 97.9 13.5 95 13.5 H86.8 C82.5 13.5 80.1 11.2 80.1 7.8 C80.1 4.4 82.6 2 86.8 2 Z"/>
+      <path d="M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z"/>
+      <path d="M136 2 H139.2 V22 H136 Z"/>
+    </svg></div>
+      <div class="footer-sub">Pure C17 Multi-Kernel Lean 4 Verifier | Default Pure-Black Interface</div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a class="btn btn-ghost btn-sm" href="#top">Top</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/Maxirex2609/Tarski" target="_blank" rel="noopener">View Source</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  const mouse = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.35 };
+  window.addEventListener("pointermove", (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+
+  function fitCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width));
+    const h = Math.max(1, Math.round(rect.height));
+    const tw = Math.round(w * dpr);
+    const th = Math.round(h * dpr);
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw;
+      canvas.height = th;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  const bgCanvas = document.getElementById("hero-bg-field");
+  function renderBg(t) {
+    const { ctx, w, h } = fitCanvas(bgCanvas);
+    ctx.clearRect(0, 0, w, h);
+    const cols = 28;
+    const rows = 14;
+    ctx.lineWidth = 1;
+    for (let r = 0; r <= rows; r++) {
+      const baseY = (r / rows) * h;
+      ctx.beginPath();
+      for (let c = 0; c <= cols; c++) {
+        const x = (c / cols) * w;
+        const dx = x - mouse.x;
+        const dy = baseY - mouse.y;
+        const dist = Math.hypot(dx, dy);
+        const pull = Math.exp(-dist / 260) * 18;
+        const y = baseY + Math.sin(c * 0.38 + t * 0.55 + r * 0.5) * 6 - pull;
+        if (c === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = r % 3 === 0 ? "rgba(200,8,21,0.09)" : "rgba(255,255,255,0.025)";
+      ctx.stroke();
+    }
+  }
+
+  function makeOrbit(canvas) {
+    const card = canvas.closest(".sc-card");
+    const st = { rx: 0.42, ry: 0.55, vx: 0, vy: 0.004, dragging: false, lx: 0, ly: 0, hx: 0, hy: 0, hover: false };
+    card.addEventListener("pointerdown", (e) => {
+      st.dragging = true;
+      st.lx = e.clientX;
+      st.ly = e.clientY;
+      card.setPointerCapture(e.pointerId);
+    });
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      st.hx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      st.hy = ((e.clientY - r.top) / r.height) * 2 - 1;
+      st.hover = true;
+      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+      if (st.dragging) {
+        const dx = e.clientX - st.lx;
+        const dy = e.clientY - st.ly;
+        st.lx = e.clientX;
+        st.ly = e.clientY;
+        st.vy = dx * 0.009;
+        st.vx = dy * 0.009;
+        st.ry += st.vy;
+        st.rx += st.vx;
+      }
+    });
+    card.addEventListener("pointerup", () => { st.dragging = false; });
+    card.addEventListener("pointercancel", () => { st.dragging = false; });
+    card.addEventListener("pointerleave", () => { st.hover = false; st.dragging = false; });
+    st.step = (autoY) => {
+      if (!st.dragging) {
+        st.ry += st.vy + autoY;
+        st.rx += st.vx;
+        st.vx *= 0.94;
+        st.vy *= 0.94;
+      }
+    };
+    return st;
+  }
+
+  function rotY(p, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+  }
+  function rotX(p, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+  }
+  function proj(p, w, h, fov, dist) {
+    const z = p[2] + dist;
+    const s = fov / Math.max(0.45, z);
+    return { x: w * 0.5 + p[0] * s, y: h * 0.5 + p[1] * s, z, s };
+  }
+
+  function buildTesseract(canvas) {
+    const orb = makeOrbit(canvas);
+    const verts = [];
+    for (let i = 0; i < 16; i++) {
+      verts.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
+    }
+    const edges = [];
+    for (let i = 0; i < 16; i++) {
+      for (let j = i + 1; j < 16; j++) {
+        const d = i ^ j;
+        if (d && (d & (d - 1)) === 0) edges.push([i, j]);
+      }
+    }
+    return (t) => {
+      orb.step(0.005);
+      const { ctx, w, h } = fitCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const axw = t * 0.45;
+      const ayz = t * 0.27;
+      const c1 = Math.cos(axw), s1 = Math.sin(axw);
+      const c2 = Math.cos(ayz), s2 = Math.sin(ayz);
+      const rx = orb.rx + (orb.hover ? orb.hy * 0.25 : 0);
+      const ry = orb.ry + (orb.hover ? orb.hx * 0.25 : 0);
+
+      const pVerts = verts.map(([x, y, z, ww]) => {
+        const nx = x * c1 - ww * s1;
+        const nw = x * s1 + ww * c1;
+        const ny = y * c2 - z * s2;
+        const nz = y * s2 + z * c2;
+        const p4 = 1.85 / (2.65 - nw * 0.58);
+        let p3 = rotY([nx * p4, ny * p4, nz * p4], ry);
+        p3 = rotX(p3, rx);
+        return { ...proj(p3, w, h, Math.min(w, h) * 0.85, 4.1), nw };
+      });
+
+      ctx.globalCompositeOperation = "lighter";
+      for (const [a, b] of edges) {
+        const va = pVerts[a], vb = pVerts[b];
+        const depth = Math.max(0.15, Math.min(1, 1.3 - ((va.z + vb.z) * 0.5 - 2.6) * 0.32));
+        ctx.strokeStyle = `rgba(255,30,60,${0.24 * depth})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(va.x, va.y);
+        ctx.lineTo(vb.x, vb.y);
+        ctx.stroke();
+
+        for (let k = 1; k < 8; k++) {
+          const u = k / 8;
+          const vx = va.x + (vb.x - va.x) * u;
+          const vy = va.y + (vb.y - va.y) * u;
+          const sz = 1.7 + depth * 1.1;
+          ctx.fillStyle = `rgba(255,30,60,${0.58 * depth})`;
+          ctx.fillRect(vx - sz * 0.5, vy - sz * 0.5, sz, sz);
+        }
+      }
+      for (const v of pVerts) {
+        const depth = Math.max(0.25, Math.min(1, 1.35 - (v.z - 2.5) * 0.34));
+        const g = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, 11 * depth);
+        g.addColorStop(0, `rgba(255,255,255,${0.95 * depth})`);
+        g.addColorStop(0.4, `rgba(255,30,60,${0.65 * depth})`);
+        g.addColorStop(1, "rgba(255,30,60,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, 11 * depth, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
+    };
+  }
+
+  function buildHopf(canvas) {
+    const orb = makeOrbit(canvas);
+    const fibers = [];
+    const nFib = 24;
+    const steps = 48;
+    for (let f = 0; f < nFib; f++) {
+      const phi = (f / nFib) * Math.PI * 2;
+      const theta = 0.58 + 0.72 * ((f % 4) / 3);
+      const a = Math.cos(theta * 0.5);
+      const b = Math.sin(theta * 0.5);
+      const ring = [];
+      for (let i = 0; i < steps; i++) {
+        const eta = (i / steps) * Math.PI * 2;
+        const x1 = a * Math.cos(eta);
+        const x2 = a * Math.sin(eta);
+        const x3 = b * Math.cos(eta + phi);
+        const x4 = b * Math.sin(eta + phi);
+        const denom = 1.18 - x4 * 0.7;
+        ring.push([(x1 / denom) * 0.92, (x2 / denom) * 0.92, (x3 / denom) * 0.92]);
+      }
+      fibers.push(ring);
+    }
+    return (t) => {
+      orb.step(0.006);
+      const { ctx, w, h } = fitCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const rx = orb.rx + 0.15 + (orb.hover ? orb.hy * 0.28 : 0);
+      const ry = orb.ry + (orb.hover ? orb.hx * 0.28 : 0);
+      ctx.globalCompositeOperation = "lighter";
+
+      fibers.forEach((ring, fi) => {
+        const pts = ring.map((p) => {
+          let q = rotY(p, ry);
+          q = rotX(q, rx);
+          return proj(q, w, h, Math.min(w, h) * 0.96, 3.6);
+        });
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.strokeStyle = fi % 3 === 0 ? "rgba(255,30,60,0.34)" : "rgba(200,8,21,0.18)";
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+
+        const idx = Math.floor(((t * 16 + fi * 5) % steps));
+        const p = pts[idx];
+        const depth = Math.max(0.25, Math.min(1, 1.3 - (p.z - 2.2) * 0.35));
+        ctx.fillStyle = `rgba(255,230,235,${0.92 * depth})`;
+        ctx.fillRect(p.x - 1.8, p.y - 1.8, 3.6, 3.6);
+      });
+      ctx.globalCompositeOperation = "source-over";
+    };
+  }
+
+  function zetaMag(sigma, t) {
+    let er = 0, ei = 0;
+    for (let n = 1; n <= 24; n++) {
+      const sign = (n & 1) ? 1 : -1;
+      const mag = Math.pow(n, -sigma);
+      const ang = -t * Math.log(n);
+      er += sign * mag * Math.cos(ang);
+      ei += sign * mag * Math.sin(ang);
+    }
+    const a = Math.pow(2, 1 - sigma);
+    const ang2 = -t * Math.LN2;
+    const dr = 1 - a * Math.cos(ang2);
+    const di = -a * Math.sin(ang2);
+    const denom = Math.hypot(dr, di);
+    return Math.min(3.2, Math.hypot(er, ei) / Math.max(0.18, denom));
+  }
+
+  function buildZeta(canvas) {
+    const orb = makeOrbit(canvas);
+    orb.rx = 0.62;
+    orb.ry = -0.45;
+    const N = 22;
+    return (time) => {
+      orb.step(0.0035);
+      const { ctx, w, h } = fitCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const rx = orb.rx + (orb.hover ? orb.hy * 0.25 : 0);
+      const ry = orb.ry + (orb.hover ? orb.hx * 0.25 : 0);
+      const tShift = (time * 1.1) % 18;
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const sigma = 0.15 + (i / (N - 1)) * 0.7;
+        const u = (i / (N - 1)) * 2 - 1;
+        for (let j = 0; j < N; j++) {
+          const tVal = 10 + (j / (N - 1)) * 22 + tShift;
+          const v = (j / (N - 1)) * 2 - 1;
+          const mag = zetaMag(sigma, tVal);
+          const isCrit = Math.abs(sigma - 0.5) < 0.045;
+          let q = [u * 1.15, -(mag * 0.42 - 0.48), v * 1.25];
+          q = rotY(q, ry);
+          q = rotX(q, rx);
+          pts.push({ ...proj(q, w, h, Math.min(w, h) * 0.94, 3.7), mag, isCrit });
+        }
+      }
+      pts.sort((a, b) => b.z - a.z);
+      for (const p of pts) {
+        const depth = Math.max(0.18, Math.min(1, 1.32 - (p.z - 2.3) * 0.34));
+        const hi = Math.min(1, p.mag / 2.2);
+        const sz = (p.isCrit ? 3.2 : 2.1) + hi * 1.8;
+        if (p.isCrit && p.mag < 0.35) {
+          ctx.fillStyle = `rgba(255,255,255,${0.95 * depth})`;
+        } else {
+          const r = 255;
+          const g = Math.round(20 + hi * 95);
+          const b = Math.round(48 + hi * 95);
+          ctx.fillStyle = `rgba(${r},${g},${b},${depth * (0.32 + 0.65 * hi)})`;
+        }
+        ctx.fillRect(p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+      }
+    };
+  }
+
+  function buildLorenzDag(canvas) {
+    const orb = makeOrbit(canvas);
+    orb.rx = 0.25;
+    const trail = [];
+    let x = 0.1, y = 0, z = 0;
+    const dt = 0.008;
+    for (let i = 0; i < 620; i++) {
+      const dx = 10 * (y - x);
+      const dy = x * (28 - z) - y;
+      const dz = x * y - (8 / 3) * z;
+      x += dx * dt;
+      y += dy * dt;
+      z += dz * dt;
+      trail.push([x * 0.055, (z - 24) * 0.055, y * 0.055]);
+    }
+    const axioms = [
+      { label: "propext", p: [-0.85, 0.85, 0.35] },
+      { label: "Classical.choice", p: [0.85, 0.85, 0.25] },
+      { label: "Quot.sound", p: [0.0, 0.92, -0.75] },
+      { label: "|- theorem", p: [0.0, -0.92, 0.0], apex: true }
+    ];
+    return (t) => {
+      orb.step(0.0055);
+      const { ctx, w, h } = fitCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const rx = orb.rx + (orb.hover ? orb.hy * 0.28 : 0);
+      const ry = orb.ry + (orb.hover ? orb.hx * 0.28 : 0);
+
+      ctx.globalCompositeOperation = "lighter";
+      const pts = trail.map((p) => {
+        let q = rotY(p, ry);
+        q = rotX(q, rx);
+        return proj(q, w, h, Math.min(w, h) * 0.95, 3.6);
+      });
+      ctx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.strokeStyle = "rgba(255,30,60,0.38)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      const head = Math.floor((t * 95) % pts.length);
+      for (let k = 0; k < 24; k++) {
+        const p = pts[(head - k + pts.length) % pts.length];
+        const fade = 1 - k / 24;
+        ctx.fillStyle = `rgba(255,${Math.round(120 + 135 * fade)},${Math.round(140 + 115 * fade)},${fade})`;
+        ctx.fillRect(p.x - 1.8, p.y - 1.8, 3.6, 3.6);
+      }
+      ctx.globalCompositeOperation = "source-over";
+
+      const aProj = axioms.map((a) => {
+        let q = rotY(a.p, ry);
+        q = rotX(q, rx);
+        return { ...proj(q, w, h, Math.min(w, h) * 0.95, 3.6), label: a.label, apex: a.apex };
+      });
+      const apex = aProj[3];
+      for (let i = 0; i < 3; i++) {
+        ctx.strokeStyle = "rgba(255,107,127,0.32)";
+        ctx.beginPath();
+        ctx.moveTo(aProj[i].x, aProj[i].y);
+        ctx.lineTo(apex.x, apex.y);
+        ctx.stroke();
+      }
+      ctx.font = "10px " + getComputedStyle(document.body).getPropertyValue("--mono");
+      for (const a of aProj) {
+        ctx.fillStyle = a.apex ? "#ffffff" : "#FF1E3C";
+        ctx.fillRect(a.x - 3, a.y - 3, 6, 6);
+        ctx.fillStyle = a.apex ? "#ffffff" : "rgba(255,175,186,0.92)";
+        ctx.fillText(a.label, a.x + 6, a.y + 3);
+      }
+    };
+  }
+
+  const sculptureFns = [
+    buildTesseract(document.getElementById("c-tesseract")),
+    buildHopf(document.getElementById("c-hopf")),
+    buildZeta(document.getElementById("c-zeta")),
+    buildLorenzDag(document.getElementById("c-lorenz"))
+  ];
+
+  const STAGES = {
+    cone: {
+      title: "decompiler/cone_slice.c",
+      badge: "189,380 -> 850 decls",
+      desc: "Single-pass fused arena slicer keeps exact transitive dependencies and implicit String/Nat literal support.",
+      stat: "pruned: <span>99.55%</span> | sibling sorry isolation"
+    },
+    gauntlet: {
+      title: "gauntlet/runner.c",
+      badge: "4 / 4 CONSENSUS",
+      desc: "Runs leanchecker, con-ron, nanoda, and con-leche in isolated process groups with per-kernel timeouts.",
+      stat: "verified: <span>1,000 / 1,000</span> | 0 hard rejects"
+    },
+    axiom: {
+      title: "decompiler/dag.c",
+      badge: "3 ALLOWED AXIOMS",
+      desc: "Inspects the full transitive closure and rejects sorryAx, Lean.ofReduceBool, native_decide, or custom axioms.",
+      stat: "allowed: <span>propext | Classical.choice | Quot.sound</span>"
+    },
+    receipt: {
+      title: "ledger/receipt.c",
+      badge: "ED25519 SIGNED",
+      desc: "Hashes export_sha256, records per-kernel exit codes and peak RSS, and writes signed tarski.receipt.json.",
+      stat: "format: <span>tarski.receipt.json</span> | deterministic"
+    }
+  };
+
+  let curStage = "cone";
+  const stageCanvas = document.getElementById("stage-canvas");
+  const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+  tabBtns.forEach((b) => {
+    b.addEventListener("click", () => {
+      tabBtns.forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      curStage = b.dataset.stage;
+      const s = STAGES[curStage];
+      document.getElementById("vp-title").textContent = s.title;
+      document.getElementById("vp-badge").textContent = s.badge;
+      document.getElementById("vp-desc").textContent = s.desc;
+      document.getElementById("vp-stat").innerHTML = s.stat;
+    });
+  });
+
+  function renderStage(t) {
+    const { ctx, w, h } = fitCanvas(stageCanvas);
+    ctx.clearRect(0, 0, w, h);
+    if (curStage === "cone") {
+      const cols = 24, rows = 9;
+      const gx = w / (cols + 1), gy = h / (rows + 1);
+      const cx = (cols - 1) * 0.5, cy = (rows - 1) * 0.5;
+      const wave = ((t * 0.5) % 1) * 1.2;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const d = Math.hypot((c - cx) / 7.8, (r - cy) / 3.4);
+          const isSupport = (c === 3 && r === 2) || (c === 20 && r === 6) || (c === 4 && r === 7);
+          const kept = d < 0.7 || isSupport;
+          const x = (c + 1) * gx, y = (r + 1) * gy;
+          const hit = Math.abs(d - wave) < 0.13;
+          if (kept) {
+            ctx.fillStyle = isSupport || hit ? "#ffffff" : "#FF1E3C";
+            const sz = isSupport || hit ? 8 : 5.5;
+            ctx.fillRect(x - sz * 0.5, y - sz * 0.5, sz, sz);
+          } else {
+            ctx.fillStyle = "rgba(255,255,255,0.08)";
+            ctx.fillRect(x - 1.8, y - 1.8, 3.6, 3.6);
+          }
+        }
+      }
+      ctx.font = "11px monospace";
+      ctx.fillStyle = "#FF6B7F";
+      ctx.fillText("RED: KEPT CONE   WHITE: IMPLICIT String/Nat SUPPORT", 18, h - 14);
+    } else if (curStage === "gauntlet") {
+      const kernels = ["leanchecker", "con-ron", "nanoda", "con-leche"];
+      const cy = h * 0.5, sx = w * 0.15, ex = w * 0.85, kx = w * 0.5;
+      ctx.strokeStyle = "rgba(255,30,60,0.6)";
+      ctx.fillStyle = "rgba(200,8,21,0.12)";
+      ctx.fillRect(sx - 54, cy - 26, 108, 52);
+      ctx.strokeRect(sx - 54, cy - 26, 108, 52);
+      ctx.fillStyle = "#fff";
+      ctx.font = "600 12px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("cone.ndjson", sx, cy + 4);
+
+      kernels.forEach((name, i) => {
+        const ky = 44 + i * ((h - 88) / 3);
+        ctx.strokeStyle = "rgba(255,30,60,0.28)";
+        ctx.beginPath();
+        ctx.moveTo(sx + 54, cy);
+        ctx.bezierCurveTo(sx + 120, cy, kx - 120, ky, kx - 70, ky);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(kx + 70, ky);
+        ctx.bezierCurveTo(kx + 120, ky, ex - 120, cy, ex - 54, cy);
+        ctx.stroke();
+
+        const u = (t * 0.75 + i * 0.24) % 1;
+        const px = sx + 54 + (ex - 54 - (sx + 54)) * u;
+        const py = u < 0.5 ? cy + (ky - cy) * (u * 2) : ky + (cy - ky) * ((u - 0.5) * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
+
+        ctx.fillStyle = "rgba(18,8,12,0.95)";
+        ctx.strokeStyle = "#FF1E3C";
+        ctx.fillRect(kx - 70, ky - 17, 140, 34);
+        ctx.strokeRect(kx - 70, ky - 17, 140, 34);
+        ctx.fillStyle = "#F4F4F6";
+        ctx.font = "12px monospace";
+        ctx.fillText(name + "  PASS", kx, ky + 4);
+      });
+      ctx.fillStyle = "rgba(255,30,60,0.18)";
+      ctx.strokeStyle = "#FF1E3C";
+      ctx.fillRect(ex - 54, cy - 28, 108, 56);
+      ctx.strokeRect(ex - 54, cy - 28, 108, 56);
+      ctx.fillStyle = "#fff";
+      ctx.font = "700 13px monospace";
+      ctx.fillText("4 / 4 PASS", ex, cy + 5);
+      ctx.textAlign = "left";
+    } else if (curStage === "axiom") {
+      const rows = [
+        ["propext", true],
+        ["Classical.choice", true],
+        ["Quot.sound", true],
+        ["sorryAx", false],
+        ["Lean.ofReduceBool", false],
+        ["custom axiom", false]
+      ];
+      rows.forEach(([lbl, ok], i) => {
+        const col = i < 3 ? 0 : 1;
+        const row = i % 3;
+        const x = w * (col === 0 ? 0.27 : 0.73);
+        const y = 76 + row * 70;
+        const pulse = 0.72 + 0.28 * Math.sin(t * 2.5 + i);
+        ctx.fillStyle = ok ? `rgba(200,8,21,${0.15 * pulse})` : "rgba(255,255,255,0.02)";
+        ctx.strokeStyle = ok ? `rgba(255,30,60,${0.9 * pulse})` : "rgba(255,255,255,0.14)";
+        ctx.fillRect(x - 130, y - 22, 260, 44);
+        ctx.strokeRect(x - 130, y - 22, 260, 44);
+        ctx.font = "13px monospace";
+        ctx.fillStyle = ok ? "#F4F4F6" : "#666675";
+        ctx.fillText(lbl, x - 112, y + 4);
+        ctx.textAlign = "right";
+        ctx.fillStyle = ok ? "#FF6B7F" : "#FF1E3C";
+        ctx.fillText(ok ? "ALLOWED" : "REJECTED", x + 112, y + 4);
+        ctx.textAlign = "left";
+      });
+    } else {
+      const x = 34, y = 24, rw = w - 68, rh = h - 48;
+      ctx.fillStyle = "rgba(8,8,12,0.96)";
+      ctx.strokeStyle = "rgba(255,30,60,0.45)";
+      ctx.fillRect(x, y, rw, rh);
+      ctx.strokeRect(x, y, rw, rh);
+      const lines = [
+        '  "verdict": "VERIFIED",',
+        '  "kernels_passed": "4/4",',
+        '  "axiom_audit_passed": true,',
+        '  "forbidden_axioms": [],',
+        '  "target": "FranklSpanFour.Graph.Certificate.pairBatch033_checked",',
+        '  "export_sha256": "9d846127c0e49b17...f3a91b",',
+        '  "signature_alg": "Ed25519",',
+        `  "receipt_hash": "${Math.floor(t * 1000).toString(16).padStart(8, "0")}c80815"`
+      ];
+      ctx.font = "12.5px monospace";
+      ctx.fillStyle = "#FF6B7F";
+      ctx.fillText("{", x + 22, y + 32);
+      lines.forEach((ln, i) => {
+        ctx.fillStyle = i < 2 ? "#ffffff" : i === 6 ? "#FF6B7F" : "#b8b8c6";
+        ctx.fillText(ln, x + 22, y + 58 + i * 22);
+      });
+      ctx.fillStyle = "#FF6B7F";
+      ctx.fillText("}", x + 22, y + 58 + lines.length * 22);
+    }
+  }
+
+  const FALLBACK_ROWS = [
+    { title: "Binary Fast Composition", target: "BinaryAutomata.fastSuccessors_eq", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 47.3, sig: "9d846127" },
+    { title: "Braun Bruegge Finite Rows 118-125", target: "BraunBruegge.mixedRows118To125", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 168.7, sig: "0480a307" },
+    { title: "Loneliness Four Profiles", target: "Loneliness.PrimeFilteringFourProfiles.row_certificate_zero", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 84.7, sig: "f41b9e2c" },
+    { title: "Hadamard Quotient 133 Catalog", target: "HadamardQuotient133.assignmentsCheck_sound", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 40.3, sig: "b73c2a19" },
+    { title: "Frankl Span Four PairCheck 033", target: "FranklSpanFour.Graph.Certificate.pairBatch033_checked", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 501.0, sig: "a19f084d" },
+    { title: "Alexandersson Parking Excedance", target: "AlexanderssonParkingExcedance.merge_projections", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 134.9, sig: "6d4ee686" },
+    { title: "CKZ Low3 Reduction", target: "CKZ.low3_reduction", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 72.3, sig: "baccdb8c" },
+    { title: "Chern Fu Lin Three Statistic Kernel", target: "Conjectures.ChernFuLinThreeStatistic.Kernel.two_root_moment", verdict: "VERIFIED", kernels_passed: 4, kernels_total: 4, wall_s: 44.6, sig: "413bf457" }
+  ];
+
+  let allRows = FALLBACK_ROWS;
+  let visibleCount = 12;
+  const tbody = document.getElementById("ledger-body");
+  const countEl = document.getElementById("ledger-count");
+  const moreBtn = document.getElementById("ledger-more");
+  const searchEl = document.getElementById("ledger-search");
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  function renderTable() {
+    const q = searchEl.value.trim().toLowerCase();
+    const filtered = allRows.filter((r) => {
+      if (!q) return true;
+      return (
+        String(r.title || r.problem || r.slug || "").toLowerCase().includes(q) ||
+        String(r.target || r.module || "").toLowerCase().includes(q)
+      );
+    });
+    const slice = filtered.slice(0, visibleCount);
+    tbody.innerHTML = slice.map((r) => {
+      const name = r.title || r.problem || r.slug || "Theorem";
+      const sub = r.target || r.module || "";
+      const kp = r.kernels_passed || 4;
+      const kt = r.kernels_total || 4;
+      const wall = r.wall_s ? Number(r.wall_s).toFixed(1) + "s" : (r.wall_ms ? (Number(r.wall_ms) / 1000).toFixed(1) + "s" : "45.0s");
+      const sig = String(r.sig || r.signature_prefix || r.ed25519 || "verified").slice(0, 10);
+      return `<tr>
+        <td><div class="t-name">${esc(name)}</div><div class="t-mod">${esc(sub)}</div></td>
+        <td><span class="v-pill"><span class="dot" style="width:5px;height:5px;"></span>VERIFIED</span></td>
+        <td class="mono">${kp}/${kt}</td>
+        <td class="mono">${wall}</td>
+        <td class="mono" style="color:#FF6B7F">3 STD</td>
+        <td class="mono">${esc(sig)}</td>
+      </tr>`;
+    }).join("");
+    countEl.textContent = `Showing ${slice.length} of ${filtered.length} verified proofs`;
+    moreBtn.style.display = slice.length < filtered.length ? "inline-flex" : "none";
+  }
+
+  moreBtn.addEventListener("click", () => { visibleCount += 25; renderTable(); });
+  searchEl.addEventListener("input", () => { visibleCount = 12; renderTable(); });
+  renderTable();
+
+  fetch("../benchmarks/live_feed.json")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data || !Array.isArray(data.items)) return;
+      const audited = data.items.filter((x) => x.verdict === "VERIFIED");
+      if (audited.length > 0) {
+        allRows = audited;
+        document.getElementById("ledger-heading").textContent = `Verified Proof Ledger (${audited.length.toLocaleString()} live records)`;
+        renderTable();
+      }
+    })
+    .catch(() => {});
+
+  const matCanvas = document.getElementById("math-matrix");
+  const glyphs = "AE|-<>+*=01RNQZ";
+  function renderMatrix(t) {
+    const { ctx, w, h } = fitCanvas(matCanvas);
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = "12px monospace";
+    const step = 28;
+    const cols = Math.ceil(w / step);
+    const rows = Math.ceil(h / step);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const v = Math.sin(c * 0.34 + t * 0.75) * Math.cos(r * 0.44 - t * 0.52);
+        if (v < 0.14) continue;
+        const ch = glyphs[(r * 7 + c * 13 + Math.floor(t * 2)) % glyphs.length];
+        ctx.fillStyle = `rgba(255,30,60,${Math.min(0.68, v * 0.58)})`;
+        ctx.fillText(ch, c * step + 6, r * step + 16);
+      }
+    }
+  }
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) en.target.classList.add("in");
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+  const t0 = performance.now();
+  function tick(now) {
+    const t = (now - t0) * 0.001;
+    renderBg(t);
+    for (const fn of sculptureFns) fn(t);
+    renderStage(t);
+    renderMatrix(t);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

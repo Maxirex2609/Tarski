@@ -60,7 +60,8 @@ static void print_usage(const char *prog) {
         "  --explain <path>    Optional UNVERIFIED_AI_EXPLANATION JSON for HTML report (never signed)\n"
         "  --html <path>       HTML/Canvas report output path (default: tarski_report.html)\n"
         "  --badge <path>      SVG verification badge output path (default: tarski_badge.svg)\n"
-        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n",
+        "  --timeout <ms>      Per-kernel timeout in milliseconds (default: 120000)\n"
+        "  --no-slice          Bypass cone-slicer and feed full unsliced NDJSON to kernels\n",
         prog, prog, prog, prog, prog, prog, prog, prog, prog);
 }
 
@@ -570,6 +571,7 @@ int main(int argc, char **argv) {
     bool skip_build = false;
     bool fast_mode = false;
     bool show_internals = false;
+    bool no_slice = false;
     uint32_t max_jobs = 4u;
     uint32_t timeout_ms = 120000u;
 
@@ -608,6 +610,8 @@ int main(int argc, char **argv) {
             fast_mode = true;
         } else if (strcmp(argv[i], "--show-internals") == 0) {
             show_internals = true;
+        } else if (strcmp(argv[i], "--no-slice") == 0) {
+            no_slice = true;
         } else {
             fprintf(stderr, "error: unknown or incomplete option '%s'\n", argv[i]);
             return 1;
@@ -702,6 +706,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    (void)tarski_dag_collect_spec_defs(&dag, &env, &audit);
     if (!tarski_dag_hash_audit_nodes(&dag, &env, &audit)) {
         fprintf(stderr, "error: failed to hash audited AST nodes\n");
         tarski_audit_result_destroy(&audit);
@@ -753,7 +758,7 @@ int main(int argc, char **argv) {
     memset(&cone_stats, 0, sizeof(cone_stats));
     bool has_cone = false;
     uint64_t t_cone_start = now_ms();
-    if (audit.target_found) {
+    if (audit.target_found && !no_slice) {
         snprintf(cone_path, sizeof(cone_path), "/tmp/tarski_cone_%ld.ndjson", (long)getpid());
         has_cone = tarski_cone_slice_write(&env, audit.target_node, cone_path, &cone_stats);
     }

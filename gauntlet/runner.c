@@ -104,6 +104,7 @@ bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
     }
 
     if (pid == 0) {
+        (void)setpgid(0, 0);
         close(pipefd[0]);
 
         if (spec->cwd && spec->cwd[0] != '\0') {
@@ -158,6 +159,7 @@ bool tarski_exec_sandboxed(const TarskiExecSpec *spec, TarskiExecResult *out) {
         uint64_t elapsed = monotonic_ms() - t_start;
         if (elapsed >= (uint64_t)timeout_ms) {
             timed_out = true;
+            (void)kill(-pid, SIGKILL);
             (void)kill(pid, SIGKILL);
             break;
         }
@@ -354,6 +356,7 @@ void tarski_gauntlet_run_checks_ex(
             }
 
             if (pid == 0) {
+        (void)setpgid(0, 0);
                 close(pipefd[0]);
                 if (cwd && cwd[0] != '\0') {
                     if (chdir(cwd) != 0) _exit(126);
@@ -395,6 +398,7 @@ void tarski_gauntlet_run_checks_ex(
             if (!slots[s].active) continue;
             if (now - slots[s].start_ms >= (uint64_t)slots[s].timeout_ms) {
                 slots[s].timed_out = true;
+                (void)kill(-slots[s].pid, SIGKILL);
                 (void)kill(slots[s].pid, SIGKILL);
                 int wstatus = 0;
                 struct rusage ru;

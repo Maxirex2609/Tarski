@@ -18,8 +18,9 @@ static bool is_allowed_axiom(const char *name) {
 static bool is_forbidden_symbol(const char *name) {
     return strcmp(name, "sorryAx") == 0 ||
            strcmp(name, "Lean.ofReduceBool") == 0 ||
+           strcmp(name, "Lean.ofReduceNat") == 0 ||
            strcmp(name, "Lean.trustCompiler") == 0 ||
-           strstr(name, "_native") != NULL;
+           strstr(name, "._native") != NULL;
 }
 
 static bool is_compiler_aux_name(const char *name) {
@@ -187,6 +188,9 @@ bool tarski_dag_hash_audit_nodes(TarskiDag *dag, const TarskiEnv *env, const Tar
     hash_single_node(dag, env, audit->target_node, stack, stack_cap);
     for (uint32_t i = 0u; i < audit->custom_def_count; ++i) {
         hash_single_node(dag, env, audit->custom_defs[i], stack, stack_cap);
+    }
+    for (uint32_t i = 0u; i < audit->spec_def_count; ++i) {
+        hash_single_node(dag, env, audit->spec_def_nodes[i], stack, stack_cap);
     }
 
     free(stack);
@@ -607,6 +611,133 @@ bool tarski_dag_audit_target(const TarskiDag *dag, const char *target_name, Tars
     return tarski_dag_audit_target_ex(dag, target_name, false, out);
 }
 
+
+static bool push_expr_id(uint32_t **stack, uint32_t *sp, uint32_t *cap, uint32_t eid) {
+    if (*sp == *cap) {
+        uint32_t new_cap = (*cap == 0u) ? 64u : (*cap * 2u);
+        uint32_t *ns = (uint32_t *)realloc(*stack, (size_t)new_cap * sizeof(uint32_t));
+        if (!ns) return false;
+        *stack = ns;
+        *cap = new_cap;
+    }
+    (*stack)[(*sp)++] = eid;
+    return true;
+}
+
+bool tarski_dag_collect_spec_defs(const TarskiDag *dag, const TarskiEnv *env, TarskiAuditResult *audit) {
+    if (!dag || !env || !audit) return false;
+    free(audit->spec_def_nodes);
+    audit->spec_def_nodes = NULL;
+    audit->spec_def_count = 0u;
+
+    if (!audit->target_found || audit->target_node >= env->decl_count) {
+        return true;
+    }
+
+    uint32_t decl_n = env->decl_count;
+    uint32_t expr_cap = (env->expr_cap > 0u) ? env->expr_cap : 1u;
+    uint8_t *node_vis = (uint8_t *)calloc((size_t)decl_n, 1u);
+    uint8_t *expr_vis = (uint8_t *)calloc((size_t)expr_cap, 1u);
+    uint32_t *node_q = (uint32_t *)malloc((size_t)decl_n * sizeof(uint32_t));
+    uint32_t stack_cap = 256u;
+    uint32_t *estack = (uint32_t *)malloc((size_t)stack_cap * sizeof(uint32_t));
+    uint32_t spec_cap = 32u;
+    uint32_t *specs = (uint32_t *)malloc((size_t)spec_cap * sizeof(uint32_t));
+    if (!node_vis || !expr_vis || !node_q || !estack || !specs) {
+        free(node_vis);
+        free(expr_vis);
+        free(node_q);
+        free(estack);
+        free(specs);
+        return false;
+    }
+
+    uint32_t qh = 0u;
+    uint32_t qt = 0u;
+    uint32_t spec_count = 0u;
+    bool ok = true;
+
+    node_vis[audit->target_node] = 1u;
+    node_q[qt++] = audit->target_node;
+
+    while (qh < qt && ok) {
+        uint32_t cur_nid = node_q[qh++];
+        uint32_t sp = 0u;
+
+        uint32_t teid = env->decl_type_expr[cur_nid];
+        if (teid < env->expr_cap && env->expr_kind[teid] != 0u && !expr_vis[teid]) {
+            expr_vis[teid] = 1u;
+            ok = push_expr_id(&estack, &sp, &stack_cap, teid);
+        }
+
+        /* For non-target, non-theorem definitions, also unfold their value body so
+         * helper definitions hidden behind a top-level spec predicate are exposed. */
+        if (ok && cur_nid != audit->target_node && dag->node_kind[cur_nid] != TARSKI_DECL_THEOREM) {
+            uint32_t veid = env->decl_val_expr[cur_nid];
+            if (veid < env->expr_cap && env->expr_kind[veid] != 0u && !expr_vis[veid]) {
+                expr_vis[veid] = 1u;
+                ok = push_expr_id(&estack, &sp, &stack_cap, veid);
+            }
+        }
+
+        while (sp > 0u && ok) {
+            uint32_t eid = estack[--sp];
+            uint8_t ek = env->expr_kind[eid];
+
+            if (ek == TARSKI_EXPR_CONST || ek == TARSKI_EXPR_PROJ) {
+                uint32_t name_id = env->expr_name_id[eid];
+                if (name_id < env->name_cap) {
+                    uint32_t dep_nid = env->name_to_decl[name_id];
+                    if (dep_nid != TARSKI_ID_NONE && dep_nid < decl_n && !node_vis[dep_nid]) {
+                        node_vis[dep_nid] = 1u;
+                        if ((dag->node_flags[dep_nid] & TARSKI_NODE_BOILERPLATE) == 0u) {
+                            if (spec_count == spec_cap) {
+                                uint32_t new_cap = spec_cap * 2u;
+                                uint32_t *ns = (uint32_t *)realloc(specs, (size_t)new_cap * sizeof(uint32_t));
+                                if (!ns) {
+                                    ok = false;
+                                    break;
+                                }
+                                specs = ns;
+                                spec_cap = new_cap;
+                            }
+                            specs[spec_count++] = dep_nid;
+                            node_q[qt++] = dep_nid;
+                        }
+                    }
+                }
+            }
+
+            uint8_t cc = env->expr_child_count[eid];
+            uint32_t kids[3] = { env->expr_c0[eid], env->expr_c1[eid], env->expr_c2[eid] };
+            for (uint8_t k = 0u; k < cc && k < 3u; ++k) {
+                uint32_t kid = kids[k];
+                if (kid < env->expr_cap && env->expr_kind[kid] != 0u && !expr_vis[kid]) {
+                    expr_vis[kid] = 1u;
+                    if (!push_expr_id(&estack, &sp, &stack_cap, kid)) {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    free(node_vis);
+    free(expr_vis);
+    free(node_q);
+    free(estack);
+
+    if (!ok) {
+        free(specs);
+        return false;
+    }
+
+    audit->spec_def_nodes = specs;
+    audit->spec_def_count = spec_count;
+    return true;
+}
+
 void tarski_audit_result_destroy(TarskiAuditResult *res) {
     if (!res) {
         return;
@@ -614,6 +745,7 @@ void tarski_audit_result_destroy(TarskiAuditResult *res) {
     free(res->allowed_axioms);
     free(res->forbidden_axioms);
     free(res->custom_defs);
+    free(res->spec_def_nodes);
     free(res->pruned_nodes);
     free(res->pruned_edges);
     memset(res, 0, sizeof(*res));

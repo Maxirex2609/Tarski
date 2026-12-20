@@ -458,7 +458,7 @@ bool tarski_cone_slice_write(
                 } else if (ek == TARSKI_EXPR_NATVAL) {
                     if (!marked_nat_support) {
                         marked_nat_support = true;
-                        static const char *const kNatSupport[] = { "Nat", "Nat.add", "Nat.sub", "Nat.mul", "Nat.div", "Nat.mod", "Nat.pow", "Nat.beq", "Nat.ble" };
+                        static const char *const kNatSupport[] = { "Nat", "Nat.add", "Nat.sub", "Nat.mul", "Nat.div", "Nat.mod", "Nat.pow", "Nat.beq", "Nat.ble", "Nat.pred", "Nat.gcd", "Nat.land", "Nat.lor", "Nat.xor", "Nat.shiftLeft", "Nat.shiftRight" };
                         mark_support_decls(&cs, kNatSupport, sizeof(kNatSupport) / sizeof(kNatSupport[0]));
                     }
                 } else if (ek == TARSKI_EXPR_STRVAL) {

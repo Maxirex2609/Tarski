@@ -48,6 +48,7 @@ bool tarski_badge_write_svg(const TarskiReceiptInput *in, const char *out_path) 
             bg_right = "#C80815";
             snprintf(right_label, sizeof(right_label), "REJECTED \xC2\xB7 AXIOM");
             break;
+        case TARSKI_VERDICT_TIMEOUT:
         case TARSKI_VERDICT_REJECTED_SPEC:
             bg_right = "#C80815";
             snprintf(right_label, sizeof(right_label), "REJECTED \xC2\xB7 SPEC");

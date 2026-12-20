@@ -24,6 +24,15 @@ TarskiVerdict tarski_compute_verdict(
         return TARSKI_VERDICT_REJECTED_SPEC;
     }
     if (gauntlet && gauntlet->kernels_failed > 0u) {
+        bool has_hard_fail = false;
+        bool has_timeout = false;
+        for (uint32_t i = 0u; i < gauntlet->kernel_count; ++i) {
+            if (gauntlet->kernels[i].status == TARSKI_KERNEL_FAIL) has_hard_fail = true;
+            else if (gauntlet->kernels[i].status == TARSKI_KERNEL_TIMEOUT) has_timeout = true;
+        }
+        if (!has_hard_fail && has_timeout) {
+            return TARSKI_VERDICT_TIMEOUT;
+        }
         return TARSKI_VERDICT_REJECTED_KERNEL;
     }
     if (gauntlet && gauntlet->consensus_passed) {
@@ -117,6 +126,18 @@ static void sb_append_json_str(StrBuf *sb, const char *s) {
         }
     }
     sb_append_ch(sb, '"');
+}
+
+
+static void sb_append_digest_hex(StrBuf *sb, const uint8_t digest[TARSKI_SHA256_DIGEST_SIZE]) {
+    static const char kHex[] = "0123456789abcdef";
+    char hex[TARSKI_SHA256_DIGEST_SIZE * 2u + 1u];
+    for (size_t i = 0u; i < TARSKI_SHA256_DIGEST_SIZE; ++i) {
+        hex[i * 2u] = kHex[(digest[i] >> 4u) & 0x0Fu];
+        hex[i * 2u + 1u] = kHex[digest[i] & 0x0Fu];
+    }
+    hex[TARSKI_SHA256_DIGEST_SIZE * 2u] = '\0';
+    sb_append_json_str(sb, hex);
 }
 
 static void sb_append_node_array(StrBuf *sb, const TarskiDag *dag, const uint32_t *nodes, uint32_t count) {
@@ -219,6 +240,10 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
             sb_append_u64(&sb, kr->duration_ms);
             sb_append_cstr(&sb, ", \"peak_rss_kb\": ");
             sb_append_u64(&sb, kr->peak_rss_kb);
+            if (kr->status != TARSKI_KERNEL_PASS && kr->output_snippet[0] != '\0') {
+                sb_append_cstr(&sb, ", \"diagnostic\": ");
+                sb_append_json_str(&sb, kr->output_snippet);
+            }
             sb_append_cstr(&sb, (i + 1u < in->gauntlet->kernel_count) ? "},\n" : "}\n");
         }
         sb_append_cstr(&sb, "    ]\n");
@@ -245,6 +270,26 @@ bool tarski_receipt_write_json(const TarskiReceiptInput *in, const char *out_pat
     sb_append_node_array(&sb, in->dag, a->forbidden_axioms, a->forbidden_axiom_count);
     sb_append_cstr(&sb, ",\n    \"custom_defs\": ");
     sb_append_node_array(&sb, in->dag, a->custom_defs, a->custom_def_count);
+
+    sb_append_cstr(&sb, ",\n    \"spec_definitions\": [");
+    for (uint32_t i = 0u; i < a->spec_def_count; ++i) {
+        uint32_t snid = a->spec_def_nodes[i];
+        const char *ssig = in->sigs ? tarski_sig_get(in->sigs, snid) : NULL;
+        sb_append_cstr(&sb, (i == 0u) ? "\n      {\"id\": " : ",\n      {\"id\": ");
+        sb_append_u64(&sb, snid);
+        sb_append_cstr(&sb, ", \"name\": ");
+        sb_append_json_str(&sb, tarski_dag_node_name(in->dag, snid));
+        sb_append_cstr(&sb, ", \"kind\": ");
+        sb_append_json_str(&sb, tarski_decl_kind_str(in->dag->node_kind[snid]));
+        sb_append_cstr(&sb, ", \"signature\": ");
+        sb_append_json_str(&sb, ssig ? ssig : "");
+        sb_append_cstr(&sb, ", \"type_hash\": ");
+        sb_append_digest_hex(&sb, in->dag->node_type_hash[snid]);
+        sb_append_cstr(&sb, ", \"val_hash\": ");
+        sb_append_digest_hex(&sb, in->dag->node_val_hash[snid]);
+        sb_append_cstr(&sb, "}");
+    }
+    sb_append_cstr(&sb, (a->spec_def_count > 0u) ? "\n    ]" : "]");
 
     sb_append_cstr(&sb, ",\n    \"pruned_nodes\": [\n");
     for (uint32_t i = 0u; i < a->pruned_node_count; ++i) {

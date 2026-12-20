@@ -61,6 +61,10 @@ typedef struct TarskiAuditResult {
     uint32_t *custom_defs;
     uint32_t custom_def_count;
 
+    /* Unfolded specification definitions reachable strictly from target_node's TYPE. */
+    uint32_t *spec_def_nodes;
+    uint32_t spec_def_count;
+
     /* Pruned proof DAG: load-bearing non-boilerplate nodes + reachable axioms. */
     uint32_t *pruned_nodes;
     uint32_t pruned_node_count;
@@ -75,6 +79,10 @@ bool tarski_dag_build_from_env(TarskiDag *dag, const TarskiEnv *env);
 
 /* Computes structural AST hashes on demand for target_node and custom_defs after audit. */
 bool tarski_dag_hash_audit_nodes(TarskiDag *dag, const TarskiEnv *env, const TarskiAuditResult *audit);
+
+/* Unfolds all non-boilerplate definitions/inductives/axioms referenced by the target
+ * theorem's type expression so readers can audit the formal statement itself. */
+bool tarski_dag_collect_spec_defs(const TarskiDag *dag, const TarskiEnv *env, TarskiAuditResult *audit);
 
 bool tarski_dag_build_from_buffer(TarskiDag *dag, const char *buf, size_t len);
 bool tarski_dag_build_from_file(TarskiDag *dag, const char *path);
