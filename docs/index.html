@@ -1927,7 +1927,112 @@ footer {
         '</table>' +
         '<details><summary>Inspect Raw Signed JSON Receipt</summary><pre>' + esc(JSON.stringify(receiptObj, null, 2)) + '</pre></details>' +
         '<div class="bar"><button class="btn" onclick="window.print()">Print / Save Official PDF</button></div>' +
-        '</div><!-- TARSKI_CMDK_START -->
+        '</div></body></html>'
+      );
+      w.document.close();
+    });
+
+    modal.classList.add("open");
+  }
+
+  document.getElementById("modal-close").addEventListener("click", function() {
+    document.getElementById("cert-modal").classList.remove("open");
+  });
+  document.getElementById("cert-modal").addEventListener("click", function(e) {
+    if (e.target === this) this.classList.remove("open");
+  });
+
+  var activeEra = "featured";
+  document.querySelectorAll("#canon-tabs .canon-tab").forEach(function(tab) {
+    tab.addEventListener("click", function() {
+      activeEra = tab.getAttribute("data-era");
+      document.querySelectorAll("#canon-tabs .canon-tab").forEach(function(t) { t.classList.remove("active"); });
+      tab.classList.add("active");
+      renderCanon();
+    });
+  });
+
+  function renderCanon() {
+    var q = (document.getElementById("canon-search").value || "").trim().toLowerCase();
+    var list = hofData.filter(function(item, idx) {
+      var hay = ((item.title || item.name || "") + " " + (item.author || "") + " " + (item.target || "")).toLowerCase();
+      if (q) return hay.indexOf(q) !== -1;
+      if (activeEra === "featured") return idx < 9;
+      if (activeEra === "number") return /prime|fermat|euler|wilson|reciprocity|chinese|irrational|zeta|basel|dirichlet|pigeonhole/.test(hay);
+      if (activeEra === "algebra") return !(/prime|fermat|euler|wilson|reciprocity|chinese|irrational|zeta|basel|dirichlet|pigeonhole/.test(hay));
+      return true;
+    });
+    var grid = document.getElementById("canon-grid");
+    grid.innerHTML = "";
+    list.forEach(function(item, idx) {
+      var rank = String(item.rank || (idx + 1)).padStart(2, "0");
+      var wall = item.wall_ms != null ? (item.wall_ms / 1000).toFixed(2) + "s" : (item.wall_s != null ? item.wall_s + "s" : "");
+      var decls = item.cone_decls != null ? item.cone_decls.toLocaleString() + " decls" : "";
+      var btn = document.createElement("button");
+      btn.className = "canon-cell";
+      btn.innerHTML =
+        '<div>' +
+          '<div class="canon-top"><span>' + esc(rank) + '</span><span class="canon-status"><span class="canon-dot"></span>4/4</span></div>' +
+          '<div class="canon-title">' + esc(item.title || item.name || item.slug) + '</div>' +
+          '<div class="canon-author">' + esc(item.author || "") + '</div>' +
+        '</div>' +
+        '<div class="canon-foot"><span>' + esc(wall + (wall && decls ? " · " : "") + decls) + '</span><span class="canon-open">Receipt -&gt;</span></div>';
+      btn.addEventListener("click", function() { openCertificate(item); });
+      grid.appendChild(btn);
+    });
+  }
+
+  function renderLedger() {
+    var q = (document.getElementById("ledger-search").value || "").trim().toLowerCase();
+    var list = feedData.filter(function(item) {
+      if (!q) return true;
+      return ((item.title || "") + " " + (item.module || "") + " " + (item.slug || "") + " " + (item.target || "")).toLowerCase().indexOf(q) !== -1;
+    });
+    var slice = list.slice(0, ledgerLimit);
+    var tbody = document.getElementById("ledger-body");
+    tbody.innerHTML = "";
+    slice.forEach(function(item) {
+      var tr = document.createElement("tr");
+      var wall = item.wall_ms != null ? (item.wall_ms / 1000).toFixed(1) + "s" : "0.0s";
+      var kp = item.kernels_passed != null ? item.kernels_passed : 4;
+      var kt = item.kernels_total != null ? item.kernels_total : 4;
+      tr.innerHTML =
+        '<td><div class="td-title">' + esc(item.title || item.slug) + '</div><div class="td-mod">' + esc(item.module || "") + '</div></td>' +
+        '<td><span class="verdict-clean"><span class="canon-dot"></span>VERIFIED</span></td>' +
+        '<td class="td-mono">' + kp + '/' + kt + '</td>' +
+        '<td class="td-mono">' + esc(wall) + '</td>' +
+        '<td class="td-mono">3 STD</td>' +
+        '<td class="td-mono" style="color:#a1a1aa;">Inspect -&gt;</td>';
+      tr.addEventListener("click", function() { openCertificate(item); });
+      tbody.appendChild(tr);
+    });
+    document.getElementById("ledger-status").textContent = list.length.toLocaleString() + " audited records";
+    document.getElementById("ledger-showing").textContent = "Showing " + slice.length + " of " + list.length.toLocaleString();
+    document.getElementById("ledger-load-more").style.display = slice.length < list.length ? "inline-block" : "none";
+  }
+
+  document.getElementById("canon-search").addEventListener("input", renderCanon);
+  document.getElementById("ledger-search").addEventListener("input", function() { ledgerLimit = 25; renderLedger(); });
+  document.getElementById("ledger-load-more").addEventListener("click", function() { ledgerLimit += 25; renderLedger(); });
+
+  fetchWithFallback(
+    "../benchmarks/hall_of_fame_results.json",
+    "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/benchmarks/hall_of_fame_results.json"
+  ).then(function(d) {
+    hofData = Array.isArray(d) ? d : (d.results || d.theorems || d.items || []);
+    renderCanon();
+  });
+
+  fetchWithFallback(
+    "../benchmarks/live_feed.json",
+    "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/benchmarks/live_feed.json"
+  ).then(function(d) {
+    feedData = Array.isArray(d) ? d : (d.proofs || d.results || d.items || []);
+    renderLedger();
+  });
+})();
+</script>
+<!-- TARSKI_CMDK_START -->
 <div class="cmdk-backdrop" id="cmdk-modal">
   <div class="cmdk-box">
     <div class="cmdk-top">
@@ -2055,110 +2160,5 @@ footer {
 })();
 </script>
 <!-- TARSKI_CMDK_END -->
-</body></html>'
-      );
-      w.document.close();
-    });
-
-    modal.classList.add("open");
-  }
-
-  document.getElementById("modal-close").addEventListener("click", function() {
-    document.getElementById("cert-modal").classList.remove("open");
-  });
-  document.getElementById("cert-modal").addEventListener("click", function(e) {
-    if (e.target === this) this.classList.remove("open");
-  });
-
-  var activeEra = "featured";
-  document.querySelectorAll("#canon-tabs .canon-tab").forEach(function(tab) {
-    tab.addEventListener("click", function() {
-      activeEra = tab.getAttribute("data-era");
-      document.querySelectorAll("#canon-tabs .canon-tab").forEach(function(t) { t.classList.remove("active"); });
-      tab.classList.add("active");
-      renderCanon();
-    });
-  });
-
-  function renderCanon() {
-    var q = (document.getElementById("canon-search").value || "").trim().toLowerCase();
-    var list = hofData.filter(function(item, idx) {
-      var hay = ((item.title || item.name || "") + " " + (item.author || "") + " " + (item.target || "")).toLowerCase();
-      if (q) return hay.indexOf(q) !== -1;
-      if (activeEra === "featured") return idx < 9;
-      if (activeEra === "number") return /prime|fermat|euler|wilson|reciprocity|chinese|irrational|zeta|basel|dirichlet|pigeonhole/.test(hay);
-      if (activeEra === "algebra") return !(/prime|fermat|euler|wilson|reciprocity|chinese|irrational|zeta|basel|dirichlet|pigeonhole/.test(hay));
-      return true;
-    });
-    var grid = document.getElementById("canon-grid");
-    grid.innerHTML = "";
-    list.forEach(function(item, idx) {
-      var rank = String(item.rank || (idx + 1)).padStart(2, "0");
-      var wall = item.wall_ms != null ? (item.wall_ms / 1000).toFixed(2) + "s" : (item.wall_s != null ? item.wall_s + "s" : "");
-      var decls = item.cone_decls != null ? item.cone_decls.toLocaleString() + " decls" : "";
-      var btn = document.createElement("button");
-      btn.className = "canon-cell";
-      btn.innerHTML =
-        '<div>' +
-          '<div class="canon-top"><span>' + esc(rank) + '</span><span class="canon-status"><span class="canon-dot"></span>4/4</span></div>' +
-          '<div class="canon-title">' + esc(item.title || item.name || item.slug) + '</div>' +
-          '<div class="canon-author">' + esc(item.author || "") + '</div>' +
-        '</div>' +
-        '<div class="canon-foot"><span>' + esc(wall + (wall && decls ? " · " : "") + decls) + '</span><span class="canon-open">Receipt -&gt;</span></div>';
-      btn.addEventListener("click", function() { openCertificate(item); });
-      grid.appendChild(btn);
-    });
-  }
-
-  function renderLedger() {
-    var q = (document.getElementById("ledger-search").value || "").trim().toLowerCase();
-    var list = feedData.filter(function(item) {
-      if (!q) return true;
-      return ((item.title || "") + " " + (item.module || "") + " " + (item.slug || "") + " " + (item.target || "")).toLowerCase().indexOf(q) !== -1;
-    });
-    var slice = list.slice(0, ledgerLimit);
-    var tbody = document.getElementById("ledger-body");
-    tbody.innerHTML = "";
-    slice.forEach(function(item) {
-      var tr = document.createElement("tr");
-      var wall = item.wall_ms != null ? (item.wall_ms / 1000).toFixed(1) + "s" : "0.0s";
-      var kp = item.kernels_passed != null ? item.kernels_passed : 4;
-      var kt = item.kernels_total != null ? item.kernels_total : 4;
-      tr.innerHTML =
-        '<td><div class="td-title">' + esc(item.title || item.slug) + '</div><div class="td-mod">' + esc(item.module || "") + '</div></td>' +
-        '<td><span class="verdict-clean"><span class="canon-dot"></span>VERIFIED</span></td>' +
-        '<td class="td-mono">' + kp + '/' + kt + '</td>' +
-        '<td class="td-mono">' + esc(wall) + '</td>' +
-        '<td class="td-mono">3 STD</td>' +
-        '<td class="td-mono" style="color:#a1a1aa;">Inspect -&gt;</td>';
-      tr.addEventListener("click", function() { openCertificate(item); });
-      tbody.appendChild(tr);
-    });
-    document.getElementById("ledger-status").textContent = list.length.toLocaleString() + " audited records";
-    document.getElementById("ledger-showing").textContent = "Showing " + slice.length + " of " + list.length.toLocaleString();
-    document.getElementById("ledger-load-more").style.display = slice.length < list.length ? "inline-block" : "none";
-  }
-
-  document.getElementById("canon-search").addEventListener("input", renderCanon);
-  document.getElementById("ledger-search").addEventListener("input", function() { ledgerLimit = 25; renderLedger(); });
-  document.getElementById("ledger-load-more").addEventListener("click", function() { ledgerLimit += 25; renderLedger(); });
-
-  fetchWithFallback(
-    "../benchmarks/hall_of_fame_results.json",
-    "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/benchmarks/hall_of_fame_results.json"
-  ).then(function(d) {
-    hofData = Array.isArray(d) ? d : (d.results || d.theorems || d.items || []);
-    renderCanon();
-  });
-
-  fetchWithFallback(
-    "../benchmarks/live_feed.json",
-    "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/benchmarks/live_feed.json"
-  ).then(function(d) {
-    feedData = Array.isArray(d) ? d : (d.proofs || d.results || d.items || []);
-    renderLedger();
-  });
-})();
-</script>
 </body>
 </html>

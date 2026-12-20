@@ -8,8 +8,8 @@ with open(INDEX_PATH, "r", encoding="utf-8") as f:
     html = f.read()
 
 # 1. Inject Three.js r160 UMD in <head> (idempotent)
-THREE_TAG = '<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>'
-if "three@0.160.0" not in html:
+THREE_TAG = '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>'
+if "three.js/r128" not in html:
     html = html.replace("</head>", THREE_TAG + "\n</head>", 1)
 
 # 2. Add Command Palette CSS + subtle Cmd+K button in navbar
@@ -191,18 +191,18 @@ WEBGL_3D_JS = r'''/* ===========================================================
     camera.position.set(0, 0.2, 5.1);
 
     // Dramatic 3-point physical studio lighting for intense ruby/white-hot specular shine
-    var amb = new THREE.AmbientLight(0x28050b, 1.2);
+    var amb = new THREE.AmbientLight(0x3a0710, 0.9);
     scene.add(amb);
 
-    var keyLight = new THREE.DirectionalLight(0xfff1f3, 3.6);
+    var keyLight = new THREE.DirectionalLight(0xfff1f3, 2.2);
     keyLight.position.set(3.2, 4.0, 3.8);
     scene.add(keyLight);
 
-    var crimsonCore = new THREE.PointLight(0xff1e3c, 9.5, 10, 1.6);
+    var crimsonCore = new THREE.PointLight(0xff1e3c, 3.4, 12, 1.4);
     crimsonCore.position.set(-1.6, 1.2, 2.2);
     scene.add(crimsonCore);
 
-    var rimLight = new THREE.DirectionalLight(0xdbe8ff, 1.8);
+    var rimLight = new THREE.DirectionalLight(0xdbe8ff, 1.2);
     rimLight.position.set(-3.5, -2.5, -2.5);
     scene.add(rimLight);
 
@@ -282,7 +282,7 @@ WEBGL_3D_JS = r'''/* ===========================================================
       // Orbit the crimson highlight light smoothly for living metallic shine
       crimsonCore.position.x = Math.cos(t * 0.9) * 2.4;
       crimsonCore.position.y = Math.sin(t * 0.7) * 1.8;
-      crimsonCore.intensity = hovered ? 13.5 : 9.5;
+      crimsonCore.intensity = hovered ? 4.8 : 3.4;
 
       // Subtle living voxel wave on gauntlet & slicer
       if (kind === "gauntlet" || kind === "slicer") {
@@ -444,7 +444,7 @@ CMDP_HTML_JS = r'''<!-- TARSKI_CMDK_START -->
 <!-- TARSKI_CMDK_END -->'''
 
 html = re.sub(r'<!-- TARSKI_CMDK_START -->.*?<!-- TARSKI_CMDK_END -->\s*', '', html, flags=re.S)
-html = html.replace("</body>", CMDP_HTML_JS + "\n</body>", 1)
+pos = html.rfind("</body>"); assert pos != -1; html = html[:pos] + CMDP_HTML_JS + "\n" + html[pos:]
 
 assert "\u2014" not in html and "\u2013" not in html, "Em/en dash detected!"
 with open(INDEX_PATH, "w", encoding="utf-8") as f:
