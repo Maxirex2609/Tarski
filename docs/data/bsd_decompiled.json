@@ -1,0 +1,4063 @@
+{
+  "repo": "https://github.com/openai/math",
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "target_theorem": "WeierstrassCurve.Affine.Rat.weakBSD",
+  "bsd_total_files": 11816,
+  "radcom_total_files": 6383,
+  "extracted_module_count": 72,
+  "extracted_decl_count": 380,
+  "non_challenge_sorry_modules": [],
+  "axiom_modules": [],
+  "openai_comparator_nanoda": false,
+  "modules": {
+    "ComparatorChallenges.BSD": {
+      "module": "ComparatorChallenges.BSD",
+      "path": "lean/ComparatorChallenges/BSD.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/ComparatorChallenges/BSD.lean",
+      "lines": 61,
+      "imports": [],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "HasMeromorphicContinuation",
+          "line": 31,
+          "doc": "The $L$-series of `E` has the meromorphic continuation `L` if `L` is meromorphic on $\\mathbb{C}$ and agrees with `E.LSeries` on $\\operatorname{Re} s > 3/2$, where the series converges absolutely.",
+          "signature": "def HasMeromorphicContinuation (E : WeierstrassCurve K) (L : \u2102 \u2192 \u2102) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "WeakBSD",
+          "line": 46,
+          "doc": "Weak BSD asserts that the L-series admits a meromorphic continuation whose order at one equals the Mordell\u2013Weil rank.",
+          "signature": "def WeakBSD : Prop :="
+        },
+        {
+          "kind": "theorem",
+          "name": "weakBSD",
+          "line": 56,
+          "doc": "The **weak Birch and Swinnerton-Dyer conjecture** over `\u211a`, a Clay Millennium Prize Problem.",
+          "signature": "theorem weakBSD : NumberField.WeakBSD E := by ..."
+        }
+      ],
+      "sorry_in_source": true,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.BSD.WeakBSD": {
+      "module": "OAI.NumberTheory.BSD.WeakBSD",
+      "path": "lean/OAI/NumberTheory/BSD/WeakBSD.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/WeakBSD.lean",
+      "lines": 108,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM",
+        "OAI.NumberTheory.RankCircuits.LT.Coda",
+        "OAI.NumberTheory.RankCircuits.XL.Classic.Song",
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.EulerProof"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "atlas_coeff",
+          "line": 31,
+          "doc": "The matching local polynomials determine all coefficients of Mathlib's L-series.",
+          "signature": "private theorem atlas_coeff (E : WeierstrassCurve \u211a) [E.IsElliptic] (A : Atlas)\n    (hp : \u2200 q : Nat.Primes, (E.baseChange \u211a_[q]).localPolynomial \u2124_[q] = A.poly q)\n    (n : \u2115) : E.LFunction n = A.coeff n := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "lSeries_eq",
+          "line": 50,
+          "doc": "",
+          "signature": "private theorem lSeries_eq (E : WeierstrassCurve \u211a) [E.IsElliptic]\n    {L : \u2102 \u2192 \u2102} (hL : EllipticRank.IsLFunction E L) (s : \u2102) (hs : 3 / 2 < s.re) :\n    L s = E.LSeries s := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "HasMeromorphicContinuation",
+          "line": 71,
+          "doc": "The $L$-series of `E` has the meromorphic continuation `L` if `L` is meromorphic on $\\mathbb{C}$ and agrees with `E.LSeries` on $\\operatorname{Re} s > 3/2$, where the series converges absolutely.",
+          "signature": "def HasMeromorphicContinuation (E : WeierstrassCurve K) (L : \u2102 \u2192 \u2102) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "WeakBSD",
+          "line": 86,
+          "doc": "Weak BSD asserts that the L-series admits a meromorphic continuation whose order at one equals the Mordell\u2013Weil rank.",
+          "signature": "def WeakBSD : Prop :="
+        },
+        {
+          "kind": "theorem",
+          "name": "weakBSD",
+          "line": 96,
+          "doc": "The **weak Birch and Swinnerton-Dyer conjecture** over `\u211a`, a Clay Millennium Prize Problem.",
+          "signature": "theorem weakBSD : NumberField.WeakBSD E := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.BSD.RADCOM": {
+      "module": "OAI.NumberTheory.BSD.RADCOM",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM.lean",
+      "lines": 28,
+      "imports": [
+        "OAI.NumberTheory.BSD.Assembly",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part24",
+        "OAI.NumberTheory.BSD.RADCOM.ShortBridge",
+        "OAI.NumberTheory.EllipticRank"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "main",
+          "line": 11,
+          "doc": "The rank identity (on the given curve), including existence and uniqueness of the L-function.",
+          "signature": "public theorem main : MainStatement :="
+        },
+        {
+          "kind": "theorem",
+          "name": "lower",
+          "line": 15,
+          "doc": "The lower bound on the point rank.",
+          "signature": "public theorem lower : Lower :="
+        },
+        {
+          "kind": "theorem",
+          "name": "independent",
+          "line": 20,
+          "doc": "Vanishing to order at least `m` gives `m` points on that curve independent modulo torsion.",
+          "signature": "public theorem independent\n    (E : WeierstrassCurve \u211a) (hE : E.IsElliptic)\n    (L : \u2102 \u2192 \u2102) (hL : EllipticRank.IsLFunction E L)\n    (m : \u2115) (hm : (m : \u2115\u221e) \u2264 analyticOrderAt L 1) :\n    \u2203 P : Fin m \u2192 E.toAffine.Point,\n      \u2200 v : Fin m \u2192 \u2124, IsOfFinAddOrder (\u2211 i, v i \u2022 P i) \u2192 v = 0 :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.BSD.Assembly": {
+      "module": "OAI.NumberTheory.BSD.Assembly",
+      "path": "lean/OAI/NumberTheory/BSD/Assembly.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/Assembly.lean",
+      "lines": 16,
+      "imports": [
+        "OAI.NumberTheory.BSD.Statement"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "of_bounds",
+          "line": 8,
+          "doc": "The two rank bounds suffice. Supply both proofs at final assembly.",
+          "signature": "public theorem of_bounds (upper : EllipticRank.Upper) (lower : Lower) : MainStatement := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.BSD.Statement": {
+      "module": "OAI.NumberTheory.BSD.Statement",
+      "path": "lean/OAI/NumberTheory/BSD/Statement.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/Statement.lean",
+      "lines": 31,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Statement"
+      ],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "MainStatement",
+          "line": 17,
+          "doc": "The rank identity, including existence and uniqueness of the L-function.",
+          "signature": "def MainStatement : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "Lower",
+          "line": 25,
+          "doc": "A sufficient form of the new direction on the same curve and L-function.",
+          "signature": "def Lower : Prop :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.EllipticRank": {
+      "module": "OAI.NumberTheory.EllipticRank",
+      "path": "lean/OAI/NumberTheory/EllipticRank.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank.lean",
+      "lines": 13,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Main",
+        "OAI.NumberTheory.EllipticRank.Statement",
+        "OAI.NumberTheory.EllipticRank.UpperOfArithmetic",
+        "OAI.NumberTheory.RankCircuits.LT.Coda"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "upper",
+          "line": 10,
+          "doc": "",
+          "signature": "public theorem upper : Upper :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.EllipticRank.Statement": {
+      "module": "OAI.NumberTheory.EllipticRank.Statement",
+      "path": "lean/OAI/NumberTheory/EllipticRank/Statement.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank/Statement.lean",
+      "lines": 48,
+      "imports": [],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "pointRank",
+          "line": 20,
+          "doc": "Rank of E(\u211a): we use directly Mathlib's group `E.toAffine.Point` (including the point at infinity), as a \u2124-module.",
+          "signature": "def pointRank : Cardinal.{0} := Module.rank \u2124 E.toAffine.Point"
+        },
+        {
+          "kind": "def",
+          "name": "localFactor",
+          "line": 29,
+          "doc": "Euler factor: evaluate Mathlib's local polynomial at p^(\u2212s), then invert. `WeierstrassCurve.localPolynomial` uses a minimal model over \u2124\u209a after base change to \u211a\u209a. At good reduction the polynomial is 1 \u2212 a\u209aX + pX\u00b2, with a\u209a = p + 1 \u2212 the point count over the residue field. At bad r",
+          "signature": "def localFactor (s : \u2102) (p : Nat.Primes) : \u2102 :="
+        },
+        {
+          "kind": "def",
+          "name": "IsLFunction",
+          "line": 36,
+          "doc": "L is the Hasse\u2013Weil L-function, characterized as the entire continuation of the actual Euler product.",
+          "signature": "def IsLFunction (L : \u2102 \u2192 \u2102) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "Upper",
+          "line": 41,
+          "doc": "**Upper**.",
+          "signature": "def Upper : Prop :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.EllipticRank.UpperOfArithmetic": {
+      "module": "OAI.NumberTheory.EllipticRank.UpperOfArithmetic",
+      "path": "lean/OAI/NumberTheory/EllipticRank/UpperOfArithmetic.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank/UpperOfArithmetic.lean",
+      "lines": 21,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Statement",
+        "OAI.NumberTheory.RankCircuits.Analytic.HW.Radial",
+        "OAI.NumberTheory.RankCircuits.Arithmetic"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "upper_of_arithmetic",
+          "line": 12,
+          "doc": "To prove the Upper statement it suffices to obtain the OAI.NumberTheory.RankCircuits arithmetic conclusions including the existence statement (without assumptions).",
+          "signature": "public theorem upper_of_arithmetic (hex : CompletionExistence) (har : Arithmetic) : Upper := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.EllipticRank.Main": {
+      "module": "OAI.NumberTheory.EllipticRank.Main",
+      "path": "lean/OAI/NumberTheory/EllipticRank/Main.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank/Main.lean",
+      "lines": 25,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Desk.Premium",
+        "OAI.NumberTheory.EllipticRank.Down.Finish",
+        "OAI.NumberTheory.EllipticRank.Oscillator.Completion",
+        "OAI.NumberTheory.EllipticRank.Production",
+        "OAI.NumberTheory.RankCircuits.Arithmetic",
+        "OAI.NumberTheory.RankCircuits.Place.Complete",
+        "OAI.NumberTheory.RankCircuits.Tunnel.Stand"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "arithmetic",
+          "line": 15,
+          "doc": "",
+          "signature": "public theorem arithmetic : Arithmetic := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.RankCircuits.LT.Coda": {
+      "module": "OAI.NumberTheory.RankCircuits.LT.Coda",
+      "path": "lean/OAI/NumberTheory/RankCircuits/LT/Coda.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/LT/Coda.lean",
+      "lines": 13,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.LT.Might",
+        "OAI.NumberTheory.RankCircuits.XL.CommonFinal"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "modularity",
+          "line": 10,
+          "doc": "",
+          "signature": "theorem modularity : XL.Modularity :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.BSD.RADCOM.Hub.Spine": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.Hub.Spine",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/Hub/Spine.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/Hub/Spine.lean",
+      "lines": 170,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C02.Book.Keep",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Linear",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Lit.CoordTheory",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Lit.DiagHere",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Strong.Scaled",
+        "OAI.NumberTheory.BSD.RADCOM.C04.Exact.Theory",
+        "OAI.NumberTheory.BSD.RADCOM.C04.Join.Construction",
+        "OAI.NumberTheory.BSD.RADCOM.C05.Perm.Service",
+        "OAI.NumberTheory.BSD.RADCOM.C06.Euler.Transform",
+        "OAI.NumberTheory.BSD.RADCOM.C06.Stage",
+        "OAI.NumberTheory.BSD.RADCOM.C07.D.Stage",
+        "OAI.NumberTheory.BSD.RADCOM.C07.E.Push",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Pads",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Diagonal.PhaseTask",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Task",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Section.Task",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Spine",
+        "OAI.NumberTheory.BSD.RADCOM.C09.Spine",
+        "OAI.NumberTheory.BSD.RADCOM.C10.Spine",
+        "OAI.NumberTheory.BSD.RADCOM.C11.Stage",
+        "OAI.NumberTheory.BSD.RADCOM.C12.Stage",
+        "OAI.NumberTheory.BSD.RADCOM.C13.Stage",
+        "OAI.NumberTheory.BSD.RADCOM.C15.Stage",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Linear.Tower",
+        "OAI.NumberTheory.BSD.RADCOM.IsoSat.Service"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "perm",
+          "line": 36,
+          "doc": "",
+          "signature": "theorem perm [PermService] (W : Coh) [W.Coords] (sep : \u2203 d, Sep.CatSep d W.N) :\n    HasPerm W.N := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "saturated",
+          "line": 42,
+          "doc": "",
+          "signature": "theorem saturated [UPTheory] [Coh.IsoSatService.{1}]\n    {\u03b9 : Type 1} {U : Ultrafilter \u03b9} {V D : Coh} [V.Here] [D.Here]\n    (N : Joint U V D) [N.Here] (good : IsGoodUl U) :\n    D.IsoSat D.place :="
+        },
+        {
+          "kind": "theorem",
+          "name": "scalars",
+          "line": 48,
+          "doc": "",
+          "signature": "theorem scalars [UPTheory]\n    {\u03b9 : Type 1} {U : Ultrafilter \u03b9} {V D : Coh} [V.Coords] [D.Coords]\n    (N : Joint U V D) [N.Linear KB] (free : FreeUl U) :\n    Nonempty (D.Linear \u2102) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "inner",
+          "line": 57,
+          "doc": "The W\u2192V extension with coordinates.",
+          "signature": "theorem inner [UPTheory] [Coh.CoordTheory]\n    [Coh.Limit.Theory.{0}] [Coh.Limit.DiagTheory.{0}]\n    (W : Coh) [W.Coords] :\n    \u2203 (Uj : Ultrafilter \u2115), FreeUl Uj \u2227\n    \u2203 (V : Coh) (_ : V.Coords) (J : Joint Uj W V),\n      Shifted J \u2227 \u2203 \u03b4 : J.Const, \u03b4.Coords := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "calibrate",
+          "line": 77,
+          "doc": "",
+          "signature": "theorem calibrate [UPTheory] [C10.Spine] [C11.Stage]\n    {W V : Coh} [W.Coords] [V.Coords] [W.Scaled]\n    {Uj : Ultrafilter \u2115} [FreeUl Uj]\n    {J : Joint Uj W V} [Shifted J] (\u03b4 : J.Const) [\u03b4.Coords]\n    {a : \u2115} (ha : 0 < a) {G : QGroup} (hG : G.Full) (hp : HasPerm W.N)\n    {\u03a6 : CoreAction W G} [\u03a6.Optimal] (pad : \u03a6.PadSupply)\n    (room : \u2203 r : C10.Room W G a, r.\u03a6 = \u03a6 \u2227 r.Good) :\n    \u2203 (\u03b9 : Type 1) (U : Ultrafilter \u03b9), FreeUl U \u2227\n    \u2203 (D\u2080 : Coh) (_ : D\u2080.Here) (_ : D\u2080.Linear KB),\n    \u2203 L : Joint U V D\u2080, Shifted L ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "lowerShort",
+          "line": 97,
+          "doc": "",
+          "signature": "public theorem lowerShort\n    [UPTheory] [EvalTheory]\n    -- stages\n    [Tower.Existence] [C04.Construction] [C06.Stage] [C07.Stage]\n    [C09.Spine] [C10.Spine] [C11.Stage]\n    [C12.Installer] [C12.Stage] [C13.Stage] [C15.Stage]\n    -- additional inputs\n    [PermService] [RestrictionTheory]\n    [Coh.CoordTheory] [Coh.Limit.Theory.{0}] [Coh.Limit.DiagTheory.{0}]\n    [PhaseRF.PushThm] [BookData.Keep] [Coh.IsoSatService.{1}]\n    [Split.Spine.{1}] [C08.OptimizerTheory] [C08.PadTheory]\n    [C08.Persistence] [C08.Phas..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 0
+    },
+    "OAI.NumberTheory.RankCircuits.XL.Classic.Song": {
+      "module": "OAI.NumberTheory.RankCircuits.XL.Classic.Song",
+      "path": "lean/OAI/NumberTheory/RankCircuits/XL/Classic/Song.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/XL/Classic/Song.lean",
+      "lines": 86,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.XL.Classic.Growth"
+      ],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "tune",
+          "line": 18,
+          "doc": "",
+          "signature": "def tune (n : \u2115) : \u2102 := A.coeff n\n@[simp] theorem tune_zero : A.tune 0 = 0 := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "tune_summable",
+          "line": 21,
+          "doc": "",
+          "signature": "theorem tune_summable (hs : 3/2 < s.re) : Summable (term A.tune s) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "tune_product",
+          "line": 37,
+          "doc": "",
+          "signature": "theorem tune_product (hs : 3/2 < s.re) :\n    HasProd (fun q : Nat.Primes => \u2211' k : \u2115, term A.tune s (q.val ^ k)) (LSeries A.tune s) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "sum_rec",
+          "line": 46,
+          "doc": "",
+          "signature": "private theorem sum_rec {f : \u2115 \u2192 \u2102} {t d : \u2102} (hf : Summable f)\n    (h0 : f 0 = 1) (h1 : f 1 = t)\n    (hr : \u2200 k, f (k+2) = t * f (k+1) - d * f k) :\n    (1 - t + d)\u207b\u00b9 = \u2211' k, f k := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "factor",
+          "line": 59,
+          "doc": "",
+          "signature": "theorem factor (hs : 3/2 < s.re) (q : Nat.Primes) :\n    ((A.poly q).eval\u2082 (Int.castRingHom \u2102) ((q : \u2102)^(-s)))\u207b\u00b9 =\n      \u2211' k : \u2115, term A.tune s (q.val ^ k) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "euler",
+          "line": 79,
+          "doc": "",
+          "signature": "theorem euler (hs : 3/2 < s.re) :\n    HasProd (fun q : Nat.Primes =>\n      ((A.poly q).eval\u2082 (Int.castRingHom \u2102) ((q : \u2102)^(-s)))\u207b\u00b9) (LSeries A.tune s) := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.Transcendence.Modularity.GalEC.EulerProof": {
+      "module": "OAI.NumberTheory.Transcendence.Modularity.GalEC.EulerProof",
+      "path": "lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/EulerProof.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/EulerProof.lean",
+      "lines": 120,
+      "imports": [
+        "OAI.NumberTheory.Transcendence.Modularity.EC.Law",
+        "OAI.NumberTheory.Transcendence.Modularity.Euler",
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.Euler",
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.EulerGood",
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.Eventually",
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.Model"
+      ],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "pair",
+          "line": 24,
+          "doc": "",
+          "signature": "def pair (q : Nat.Primes) : \u2124 \u00d7 \u2124 :="
+        },
+        {
+          "kind": "lemma",
+          "name": "card_residue",
+          "line": 28,
+          "doc": "",
+          "signature": "private lemma card_residue (q : Nat.Primes) :\n    Nat.card (ResidueField \u2124_[q]) = q.val :="
+        },
+        {
+          "kind": "lemma",
+          "name": "LFunction_eq",
+          "line": 35,
+          "doc": "",
+          "signature": "lemma LFunction_eq :\n    W.LFunction = euler (fun q => (pair W q).1) (fun q => (pair W q).2) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "eulerCoeff_lin",
+          "line": 56,
+          "doc": "",
+          "signature": "private lemma eulerCoeff_lin (a : \u2124) (n : \u2115) :\n    eulerCoeff a 0 (n + 1) = a * eulerCoeff a 0 n := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "matches_prime",
+          "line": 62,
+          "doc": "",
+          "signature": "private lemma matches_prime (q : Nat.Primes) (F : WeierstrassCurve \u211a_[q])\n    [F.IsMinimal \u2124_[q]] (hi : \u2203 v : VariableChange \u211a_[q], v \u2022 W.baseChange \u211a_[q] = F) :\n    Matches q F (fun n => W.LFunction (q.val ^ n)) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "assemblyStepRecipe",
+          "line": 88,
+          "doc": "",
+          "signature": "theorem assemblyStepRecipe : EulerRecipe := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "redPair_trace",
+          "line": 96,
+          "doc": "",
+          "signature": "lemma redPair_trace {q : Nat.Primes} (M : EC \u2124_[q]) :\n    redPair (M.toWeierstrassCurve.map (residue \u2124_[q])) = (M.modelTrace, (q.val : \u2124)) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "Gives.pair_eq",
+          "line": 105,
+          "doc": "",
+          "signature": "lemma Gives.pair_eq {q : Nat.Primes} {M : EC \u2124_[q]} {E : EC \u211a} (h : M.Gives E) :\n    pair E.toWeierstrassCurve q = (E.a q, (q.val : \u2124)) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "assemblyStepEulerGood",
+          "line": 113,
+          "doc": "",
+          "signature": "theorem assemblyStepEulerGood : EulerGoodTheory := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.Join.Part24": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.Join.Part24",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/Join/Part24.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/Join/Part24.lean",
+      "lines": 187,
+      "imports": [
+        "OAI.NumberTheory.BSD.Assembly",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Comm",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Task",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Pads",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.PadsProof",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Proof",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Task",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Amplify",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.AmplifyBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Combine",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Correct",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.CorrectBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Execute",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.ExecuteBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Fitting",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.FittingBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Install",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.InstallBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Lift",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.LiftBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Read",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.ReadBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Reduce",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.ReduceBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Spine",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.SpineBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Theory",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Upgrade",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.UpgradeBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.VenueBuild",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.VenueTask",
+        "OAI.NumberTheory.BSD.RADCOM.HasOrder",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Spine",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part01",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part07",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part08",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part09",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part12",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part13",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part14",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part15",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part16",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part17",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part20",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part21",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part22",
+        "OAI.NumberTheory.BSD.RADCOM.Join.Part23",
+        "OAI.NumberTheory.BSD.RADCOM.ShortBridge",
+        "OAI.NumberTheory.BSD.Statement"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.C08.Approx.CommTask",
+          "line": 52,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.C08.Approx.CommTask :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.C08.Approx.CommTask :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.UpgradeTask",
+          "line": 56,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.UpgradeTask :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.UpgradeTask\n      (@_root_.OAI.NumberTheory.BSD.RADCOM.Join.Sheet.UPTheory) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.FittingTask",
+          "line": 64,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.FittingTask :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.FittingTask :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.LiftTask.",
+          "line": 68,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.LiftTask.{jv0} :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.LiftTask.{jv0}\n      (@_root_.OAI.NumberTheory.BSD.RADCOM.Join.Sheet.UPTheory) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.ReadTask",
+          "line": 75,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.ReadTask :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.ReadTask :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.VenueTask",
+          "line": 80,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.VenueTask :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.VenueTask :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.InstallTask.",
+          "line": 84,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.InstallTask.{jv0} :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.InstallTask.{jv0}\n      (@_root_.OAI.NumberTheory.BSD.RADCOM.Join.Sheet.UPTheory) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.CorrectTask",
+          "line": 93,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.CorrectTask :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.CorrectTask :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.ExecuteTask.",
+          "line": 98,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.ExecuteTask.{jv0} :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.ExecuteTask.{jv0}\n      (@_root_.OAI.NumberTheory.BSD.RADCOM.Join.Sheet.UPTheory) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.AmplifyTask.",
+          "line": 106,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.AmplifyTask.{jv0} :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.AmplifyTask.{jv0}\n      (@_root_.OAI.NumberTheory.BSD.RADCOM.Join.Sheet.UPTheory) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.ReduceTask",
+          "line": 113,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.ReduceTask :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.ReduceTask :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.Theory.",
+          "line": 117,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.Theory.{jv0} :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.Theory.{jv0}\n      (@_root_.OAI.NumberTheory.BSD.RADCOM.Join.Sheet.UPTheory) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Split.Spine.",
+          "line": 128,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Split.Spine.{jv0} :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.Split.Spine.{jv0}\n      (@_root_.OAI.NumberTheory.BSD.RADCOM.Join.Sheet.UPTheory) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.C08.PadTheory",
+          "line": 137,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.C08.PadTheory :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.C08.PadTheory :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.C08.Persistence",
+          "line": 142,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.C08.Persistence :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.C08.Persistence :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.LowerShort",
+          "line": 147,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.LowerShort :\n    @_root_.OAI.NumberTheory.BSD.RADCOM.LowerShort :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.Lower",
+          "line": 177,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.Lower :\n    @_root_.OAI.NumberTheory.BSD.Lower :="
+        },
+        {
+          "kind": "theorem",
+          "name": "OAI.NumberTheory.BSD.RADCOM.Join.MainStatement",
+          "line": 183,
+          "doc": "",
+          "signature": "public theorem OAI.NumberTheory.BSD.RADCOM.Join.MainStatement :\n    @_root_.OAI.NumberTheory.BSD.MainStatement :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.ShortBridge": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.ShortBridge",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/ShortBridge.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/ShortBridge.lean",
+      "lines": 64,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.HasOrder",
+        "OAI.NumberTheory.BSD.Statement",
+        "OAI.NumberTheory.RankCircuits.Analytic.HW.Model"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "reduce_short",
+          "line": 11,
+          "doc": "",
+          "signature": "theorem reduce_short (E : WeierstrassCurve \u211a) [E.IsElliptic] :\n    \u2203 (W : Curve) (c : VariableChange \u211a), c \u2022 E = W.weier \u211a := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "torsion_indep",
+          "line": 23,
+          "doc": "",
+          "signature": "theorem torsion_indep {G \u03b9 : Type*} [AddCommGroup G] [Fintype \u03b9] (p : \u03b9 \u2192 G) :\n    (\u2200 v : \u03b9 \u2192 \u2124, IsOfFinAddOrder (\u2211 i, v i \u2022 p i) \u2192 v = 0) \u2194\n      LinearIndependent \u2124 p := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "independent_of_short",
+          "line": 38,
+          "doc": "",
+          "signature": "public theorem independent_of_short (upper : OAI.NumberTheory.EllipticRank.Upper) (short : LowerShort)\n    (E : WeierstrassCurve \u211a) (hE : E.IsElliptic)\n    (L : \u2102 \u2192 \u2102) (hL : OAI.NumberTheory.EllipticRank.IsLFunction E L)\n    (m : \u2115) (hm : (m : \u2115\u221e) \u2264 analyticOrderAt L 1) :\n    \u2203 P : Fin m \u2192 E.toAffine.Point,\n      \u2200 v : Fin m \u2192 \u2124, IsOfFinAddOrder (\u2211 i, v i \u2022 P i) \u2192 v = 0 := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "lower_of_short",
+          "line": 59,
+          "doc": "",
+          "signature": "public theorem lower_of_short (upper : OAI.NumberTheory.EllipticRank.Upper) (short : LowerShort) : Lower := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.RankCircuits.Analytic.HW.Radial": {
+      "module": "OAI.NumberTheory.RankCircuits.Analytic.HW.Radial",
+      "path": "lean/OAI/NumberTheory/RankCircuits/Analytic/HW/Radial.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/Analytic/HW/Radial.lean",
+      "lines": 167,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.Arithmetic"
+      ],
+      "decls": [
+        {
+          "kind": "structure",
+          "name": "Continued",
+          "line": 20,
+          "doc": "",
+          "signature": "structure Continued (E : WeierstrassCurve \u211a) (L : \u2102 \u2192 \u2102) : Prop where\n  euler : Euler E L\n  diff : \u2200 {s : \u2102}, 1 < s.re \u2192 DifferentiableAt \u2102 L s"
+        },
+        {
+          "kind": "def",
+          "name": "Estimate",
+          "line": 24,
+          "doc": "",
+          "signature": "def Estimate (L : \u2102 \u2192 \u2102) (r : \u2115) : Prop :="
+        },
+        {
+          "kind": "theorem",
+          "name": "IsLFunction.continued",
+          "line": 28,
+          "doc": "",
+          "signature": "theorem IsLFunction.continued (h : IsLFunction E L) : Continued E L :="
+        },
+        {
+          "kind": "theorem",
+          "name": "logDeriv_congr",
+          "line": 31,
+          "doc": "",
+          "signature": "private theorem logDeriv_congr {z : \u2102} (h : L =\u1da0[\ud835\udcdd z] L') : logDeriv L z = logDeriv L' z := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "halfOpen",
+          "line": 34,
+          "doc": "",
+          "signature": "theorem halfOpen (c : \u211d) : IsOpen {s : \u2102 | c < s.re} :="
+        },
+        {
+          "kind": "theorem",
+          "name": "halfConvex",
+          "line": 37,
+          "doc": "",
+          "signature": "theorem halfConvex (c : \u211d) : Convex \u211d {s : \u2102 | c < s.re} :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Continued.analytic",
+          "line": 40,
+          "doc": "",
+          "signature": "theorem Continued.analytic (h : Continued E L) : AnalyticOnNhd \u2102 L {s | 1 < s.re} :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Euler.eq_near",
+          "line": 43,
+          "doc": "",
+          "signature": "theorem Euler.eq_near (h : Euler E L) (h' : Euler E L') : L =\u1da0[\ud835\udcdd 2] L' := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "Continued.eq",
+          "line": 47,
+          "doc": "",
+          "signature": "theorem Continued.eq (h : Continued E L) (h' : Continued E L') {s : \u2102} (hs : 1 < s.re) :\n    L s = L' s :="
+        },
+        {
+          "kind": "theorem",
+          "name": "IsLFunction.unique",
+          "line": 52,
+          "doc": "",
+          "signature": "theorem IsLFunction.unique (h : IsLFunction E L) (h' : IsLFunction E L') : L = L' :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Estimate.transfer",
+          "line": 56,
+          "doc": "",
+          "signature": "theorem Estimate.transfer {r} (h : Estimate L r) (h\u2081 : Continued E L) (h\u2082 : Continued E L') :\n    Estimate L' r := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "estimate_iff",
+          "line": 64,
+          "doc": "",
+          "signature": "theorem estimate_iff {r a : \u2115} (h : IsLFunction E L) (ha : analyticOrderAt L 1 = a) :\n    Estimate L r \u2194 r \u2264 a := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "radial_iff_separate",
+          "line": 99,
+          "doc": "",
+          "signature": "theorem radial_iff_separate : Radial E \u2194\n    \u2200 r : \u2115, (r : Cardinal) \u2264 pointRank E \u2192\n      \u2203 L, Continued E L \u2227 (\u2200 s : \u2102, 1 < s.re \u2192 L s \u2260 0) \u2227 Estimate L r := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "Radial.nonzero",
+          "line": 112,
+          "doc": "",
+          "signature": "theorem Radial.nonzero (h : Radial E) (hL : Continued E L) {s : \u2102} (hs : 1 < s.re) :\n    L s \u2260 0 := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "Radial.rankBound",
+          "line": 119,
+          "doc": "",
+          "signature": "theorem Radial.rankBound (h : Radial E) : RankBound E := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "IsCompletion.zero_iff",
+          "line": 133,
+          "doc": "",
+          "signature": "theorem IsCompletion.zero_iff (h : IsCompletion E L \u039b) {s : \u2102} (hs : 0 < s.re) :\n    \u039b s = 0 \u2194 L s = 0 := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "Radial.ellipticRH",
+          "line": 143,
+          "doc": "",
+          "signature": "theorem Radial.ellipticRH (h : Radial E) : EllipticRH E := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "IsCompletion.radial_iff",
+          "line": 155,
+          "doc": "For any actual completion the radial formulation is equivalent to the two conclusions for L and \u039b.",
+          "signature": "theorem IsCompletion.radial_iff (h : IsCompletion E L \u039b) :\n    Radial E \u2194\n      (\u2203 a : \u2115, analyticOrderAt L 1 = a \u2227 pointRank E \u2264 a) \u2227\n      \u2200 s : \u2102, \u039b s = 0 \u2192 s.re = 1 := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.RankCircuits.Arithmetic": {
+      "module": "OAI.NumberTheory.RankCircuits.Arithmetic",
+      "path": "lean/OAI/NumberTheory/RankCircuits/Arithmetic.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/Arithmetic.lean",
+      "lines": 78,
+      "imports": [],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "pointRank",
+          "line": 20,
+          "doc": "Rank of E(\u211a) (cardinal-valued so we need not assume finite generation). `Point` includes the point at infinity.",
+          "signature": "noncomputable def pointRank : Cardinal.{0} := Module.rank \u2124 E.toAffine.Point"
+        },
+        {
+          "kind": "def",
+          "name": "localFactor",
+          "line": 26,
+          "doc": "The Euler factor at a rational prime; using mathlib's local polynomial over \u211a\u209a, which uses a minimal Weierstrass model, Frobenius trace by point counting in good reduction, and split multiplicative / multiplicative reduction tests in bad reduction.",
+          "signature": "noncomputable def localFactor (s : \u2102) (p : Nat.Primes) : \u2102 :="
+        },
+        {
+          "kind": "def",
+          "name": "Euler",
+          "line": 32,
+          "doc": "The Euler product in its half-plane of absolute convergence.",
+          "signature": "def Euler (L : \u2102 \u2192 \u2102) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "IsLFunction",
+          "line": 36,
+          "doc": "L is the Hasse\u2013Weil L-function: entire continuation of the actual Euler product.",
+          "signature": "def IsLFunction (L : \u2102 \u2192 \u2102) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "IsCompletion",
+          "line": 42,
+          "doc": "\u039b is the completed L-function, with its functional equation. We quantify over conductor candidates as there is no need to compute the conductor. The normalization on Re s > 0 suffices by analytic continuation.",
+          "signature": "def IsCompletion (L \u039b : \u2102 \u2192 \u2102) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "RankBound",
+          "line": 50,
+          "doc": "Rank inequality, including finiteness of the order at 1.",
+          "signature": "def RankBound : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "EllipticRH",
+          "line": 55,
+          "doc": "Elliptic RH: every zero of the completed function is on the line Re s = 1.",
+          "signature": "def EllipticRH : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "Radial",
+          "line": 59,
+          "doc": "Direct radial/right half-plane formulation.",
+          "signature": "def Radial : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "Arithmetic",
+          "line": 70,
+          "doc": "The arithmetic branch.",
+          "signature": "def Arithmetic : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "CompletionExistence",
+          "line": 74,
+          "doc": "",
+          "signature": "def CompletionExistence : Prop :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.EllipticRank.Desk.Premium": {
+      "module": "OAI.NumberTheory.EllipticRank.Desk.Premium",
+      "path": "lean/OAI/NumberTheory/EllipticRank/Desk/Premium.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank/Desk/Premium.lean",
+      "lines": 13,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Desk.Luxury",
+        "OAI.NumberTheory.EllipticRank.Low.Final"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "luxury",
+          "line": 8,
+          "doc": "",
+          "signature": "theorem luxury : Luxury := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.EllipticRank.Down.Finish": {
+      "module": "OAI.NumberTheory.EllipticRank.Down.Finish",
+      "path": "lean/OAI/NumberTheory/EllipticRank/Down/Finish.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank/Down/Finish.lean",
+      "lines": 29,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Desk.Result",
+        "OAI.NumberTheory.EllipticRank.Down.Activate",
+        "OAI.NumberTheory.EllipticRank.Down.Test",
+        "OAI.NumberTheory.RankCircuits.Arithmetic",
+        "OAI.NumberTheory.RankCircuits.MW.Breeze.Coupons",
+        "OAI.NumberTheory.RankCircuits.SQ.Book.Tight",
+        "OAI.NumberTheory.RankCircuits.SQ.Endgame.Close",
+        "OAI.NumberTheory.RankCircuits.SQ.Passage",
+        "OAI.NumberTheory.RankCircuits.SQ.Transfer.Close",
+        "OAI.NumberTheory.RankCircuits.SQ.VF.Close",
+        "OAI.NumberTheory.RankCircuits.VF.Forge.Solver",
+        "OAI.NumberTheory.RankCircuits.VF.Producer",
+        "OAI.NumberTheory.RankCircuits.WFlags.Honor"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "finish",
+          "line": 19,
+          "doc": "",
+          "signature": "public theorem finish [PlaceAPI] (hp : PNT.Effective) (setup : Desk.Arranges)\n    (activate : [SQ.Passage] \u2192 [VF.Producer] \u2192 Activate) : Arithmetic := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.EllipticRank.Oscillator.Completion": {
+      "module": "OAI.NumberTheory.EllipticRank.Oscillator.Completion",
+      "path": "lean/OAI/NumberTheory/EllipticRank/Oscillator/Completion.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank/Oscillator/Completion.lean",
+      "lines": 24,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Bisq.Main",
+        "OAI.NumberTheory.EllipticRank.Down.Activate",
+        "OAI.NumberTheory.EllipticRank.Oscillator.Gaze.Final",
+        "OAI.NumberTheory.RankCircuits.Choir.Concert",
+        "OAI.NumberTheory.RankCircuits.Ukulele.Last"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "activate",
+          "line": 16,
+          "doc": "Choose the concert based on the filing. Each archive exhibiting that album and air then admits a flare.",
+          "signature": "theorem activate [PlaceAPI] [SQ.Passage] [VF.Producer] [Tunnel.Rails] : Activate := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.EllipticRank.Production": {
+      "module": "OAI.NumberTheory.EllipticRank.Production",
+      "path": "lean/OAI/NumberTheory/EllipticRank/Production.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/EllipticRank/Production.lean",
+      "lines": 46,
+      "imports": [
+        "OAI.NumberTheory.EllipticRank.Ambient.Fees",
+        "OAI.NumberTheory.EllipticRank.Ambient.Perform",
+        "OAI.NumberTheory.EllipticRank.Apex.Hospitality",
+        "OAI.NumberTheory.EllipticRank.Desk.Exit",
+        "OAI.NumberTheory.EllipticRank.Desk.Luxury",
+        "OAI.NumberTheory.EllipticRank.Desk.Result",
+        "OAI.NumberTheory.EllipticRank.FQ.Finish",
+        "OAI.NumberTheory.EllipticRank.Flux.Main",
+        "OAI.NumberTheory.EllipticRank.Gate.Audience",
+        "OAI.NumberTheory.EllipticRank.Geo.Relative",
+        "OAI.NumberTheory.EllipticRank.Particle.Ready",
+        "OAI.NumberTheory.EllipticRank.PlateBuild.Done",
+        "OAI.NumberTheory.EllipticRank.SAM.Sampling",
+        "OAI.NumberTheory.EllipticRank.Star.Main",
+        "OAI.NumberTheory.EllipticRank.XTR.Main",
+        "OAI.NumberTheory.EllipticRank.XTR.Music",
+        "OAI.NumberTheory.RankCircuits.Analytic.PNT",
+        "OAI.NumberTheory.RankCircuits.Spindle.Prism",
+        "OAI.NumberTheory.RankCircuits.W.Rules"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "production",
+          "line": 27,
+          "doc": "",
+          "signature": "public theorem production (lux : Desk.Luxury) : PNT.Effective \u2227 Desk.Arranges := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.RankCircuits.Place.Complete": {
+      "module": "OAI.NumberTheory.RankCircuits.Place.Complete",
+      "path": "lean/OAI/NumberTheory/RankCircuits/Place/Complete.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/Place/Complete.lean",
+      "lines": 95,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.Place.Frame",
+        "OAI.NumberTheory.RankCircuits.Place.Split",
+        "OAI.NumberTheory.RankCircuits.Place.Uniformizer",
+        "OAI.NumberTheory.RankCircuits.Place.Wild"
+      ],
+      "decls": [
+        {
+          "kind": "lemma",
+          "name": "round_avoid",
+          "line": 24,
+          "doc": "",
+          "signature": "private lemma round_avoid {\u03b9 : Type*} [Nonempty \u03b9] {X : Type*} {f : (\u03b9 \u2192 \u2124) \u2192 X}\n    (h : Function.Injective f) (x : X) (y : \u03b9 \u2192 \u211d) :\n    \u2203 v, f v \u2260 x \u2227 \u2200 i, |(v i : \u211d) - y i| \u2264 1 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "round_arch",
+          "line": 37,
+          "doc": "",
+          "signature": "lemma round_arch (a : Divisor K) (ha : adelicCost K \u2264 a.deg) (x : K) (y : Arch K \u2192 \u211d) :\n    \u2203 t : lat a, (t : K) \u2260 x \u2227 \u2200 i, |coord a i t - y i| \u2264 1 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "approx",
+          "line": 62,
+          "doc": "",
+          "signature": "lemma approx (a : Divisor K) (ha : adelicCost K \u2264 a.deg)\n    (b : Place K \u2192 K) (hb : \u2200\u1da0 v in cofinite, b v = 0)\n    (hb' : \u2200 {v w : Place K}, v.abs = w.abs \u2192 b v = b w) :\n    \u2203 x \u2260 0, \u2200 v : Place K, v.abs (x - b v) \u2264 exp (a v) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "placeAPI",
+          "line": 84,
+          "doc": "",
+          "signature": "theorem placeAPI : PlaceAPI where\n  approx := AdFrame.approx\n  unram_iff := unram_iff_inertia\n  unram_norm := Unram.le_inv_p\n  frobeniusAt_spec := pad_frob_spec\n  eq_frobeniusAt := pad_frob_unique\n  frobeniusAt_norm v x := DFunLike.congr_fun (pad_frob_spec v).av x\n  diffLog_le _ _ _ _ _ := PadTrace.diff_bound\n  rdLog_le _ _ _ _ := PadTrace.rd_bound\n  exists_split := pad_exists_split"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.RankCircuits.Tunnel.Stand": {
+      "module": "OAI.NumberTheory.RankCircuits.Tunnel.Stand",
+      "path": "lean/OAI/NumberTheory/RankCircuits/Tunnel/Stand.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/Tunnel/Stand.lean",
+      "lines": 66,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.Tunnel.Tariff",
+        "OAI.NumberTheory.RankCircuits.VF.Rebate",
+        "OAI.NumberTheory.RankCircuits.VF.RichRegion",
+        "OAI.NumberTheory.RankCircuits.VF.Sideways",
+        "OAI.NumberTheory.RankCircuits.WFlags.Degree"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "we_eq",
+          "line": 17,
+          "doc": "",
+          "signature": "private theorem we_eq {G m g : Scale} (l : g \u2264 m) (r : m \u2264 G)\n    {x y : G.R} (h : x =\u2090[G.res m.v] y) :\n    x =\u2090[G.res g.v] y := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "we_le",
+          "line": 21,
+          "doc": "",
+          "signature": "private theorem we_le {G m g : Scale} (l : g \u2264 m) (r : m \u2264 G)\n    {x y : G.R} (h : x \u2264\u2090[G.res m.v] y) :\n    x \u2264\u2090[G.res g.v] y := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "we_neg_ratio",
+          "line": 28,
+          "doc": "",
+          "signature": "private theorem we_neg_ratio {G m g : Scale} (l : g \u2264 m) (r : m \u2264 G)\n    {x y k : G.R} (n : 0 < k) (i : m.Mod k.val\u207b\u00b9)\n    (h : x \u2264\u2090[G.res m.v] y) :\n    -y / k \u2264\u2090[G.res g.v] -x / k := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "stand",
+          "line": 39,
+          "doc": "",
+          "signature": "theorem stand : r.bar.Good := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "stood",
+          "line": 57,
+          "doc": "",
+          "signature": "theorem stood : Rails where\n  wealth z := Station.warm z.main\n  ready {z} {a} {I} r hr :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.RankCircuits.LT.Might": {
+      "module": "OAI.NumberTheory.RankCircuits.LT.Might",
+      "path": "lean/OAI/NumberTheory/RankCircuits/LT/Might.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/LT/Might.lean",
+      "lines": 39,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.LT.Arch.Dawn",
+        "OAI.NumberTheory.RankCircuits.LT.Arch.Symphony",
+        "OAI.NumberTheory.RankCircuits.LT.CFT.Done",
+        "OAI.NumberTheory.RankCircuits.LT.CFT.Local.Done",
+        "OAI.NumberTheory.RankCircuits.LT.Finite.Pad.Law",
+        "OAI.NumberTheory.RankCircuits.LT.Finite.Proven",
+        "OAI.NumberTheory.RankCircuits.LT.Geo.Comparison",
+        "OAI.NumberTheory.RankCircuits.LT.Kernel.Done",
+        "OAI.NumberTheory.RankCircuits.LT.Kernel.Floor",
+        "OAI.NumberTheory.RankCircuits.LT.Match.Done",
+        "OAI.NumberTheory.RankCircuits.LT.Outer.Done",
+        "OAI.NumberTheory.RankCircuits.LT.Theta.Encore",
+        "OAI.NumberTheory.RankCircuits.LT.Whit.Scale",
+        "OAI.NumberTheory.RankCircuits.LT.Whit.Sent",
+        "OAI.NumberTheory.RankCircuits.XL.Assembly"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "might",
+          "line": 23,
+          "doc": "",
+          "signature": "theorem might [XL.Seed.Cottage] : XL.Seed.Might := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.RankCircuits.XL.CommonFinal": {
+      "module": "OAI.NumberTheory.RankCircuits.XL.CommonFinal",
+      "path": "lean/OAI/NumberTheory/RankCircuits/XL/CommonFinal.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/XL/CommonFinal.lean",
+      "lines": 22,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.XL.Assembly",
+        "OAI.NumberTheory.RankCircuits.XL.EC.Turn",
+        "OAI.NumberTheory.RankCircuits.XL.Seed.Auxiliary",
+        "OAI.NumberTheory.RankCircuits.XL.Seed.Bloom",
+        "OAI.NumberTheory.RankCircuits.XL.Seed.Raise"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "modularity_of_might",
+          "line": 15,
+          "doc": "Modularity from the Artin input.",
+          "signature": "theorem modularity_of_might : Seed.Might \u2192 Modularity := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C02.Book.Keep": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C02.Book.Keep",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C02/Book/Keep.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C02/Book/Keep.lean",
+      "lines": 20,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C02.Book.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Trim.Defs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Keep",
+          "line": 14,
+          "doc": "Bookability is preserved through strong extension and trimming.",
+          "signature": "class Keep : Prop where\n  strong {W V : Coh} [W.Core] [V.Core] (F : W.Strong V)\n    (h : W.Bookable) : V.Bookable\n  trim {W V : Coh} [W.Core] [W.Dense] [W.Trimmed] [V.Core] (F : W.Strong V)\n    [F.Trim] (h : V.Bookable) : W.Bookable"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Linear": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Linear",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C03/Limit/Linear.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C03/Limit/Linear.lean",
+      "lines": 187,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Diag",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.LinearDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Strong.Linear",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Linear.Reps"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "linear_iff_link_unit",
+          "line": 26,
+          "doc": "",
+          "signature": "theorem linear_iff_link_unit\n    [\u2200 i, (W i).G.Linear K] [\u2200 i, (W i).G.Compatible K]\n    [V.G.Linear K] [V.G.Compatible K] :\n    L.Linear K \u2194 \u2200 a : K, (1 : L.g.UPLink).Arr 1\n      (fun i => (1 : (W i).G.Ob).sca a) ((1 : V.G.Ob).sca a) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "g_linear_iff",
+          "line": 49,
+          "doc": "",
+          "signature": "theorem g_linear_iff : D.g.Linear K \u2194 L.Linear K := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "linear_iff",
+          "line": 63,
+          "doc": "",
+          "signature": "theorem linear_iff : D.Linear K \u2194 L.Linear K :="
+        },
+        {
+          "kind": "theorem",
+          "name": "smul_rep",
+          "line": 76,
+          "doc": "",
+          "signature": "theorem smul_rep {x y : L.BLink} {f g} (h : x.Arr y f g)\n    (hc : R.Compatible L.g) (a : K) :\n    x.Arr y (fun i => R.rep a i \u2022 f i) (a \u2022 g) where\n  host := h.host.mono fun _ hi => by wt\n  on := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "sca_rep",
+          "line": 85,
+          "doc": "",
+          "signature": "theorem sca_rep (x : L.BLink) (hc : R.Compatible L.g) (a : K) :\n    x.Arr x (fun i => (x.src i).sca (R.rep a i)) (x.tgt.sca a) where\n  host := .of_forall fun _ => by wt\n  on := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "smul",
+          "line": 95,
+          "doc": "",
+          "signature": "theorem smul {x y : L.BLink} {f g} (h : x.Arr y f g) (a : k) :\n    x.Arr y (fun i => a \u2022 f i) (a \u2022 g) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "sca",
+          "line": 99,
+          "doc": "",
+          "signature": "theorem sca (x : L.BLink) (a : k) :\n    x.Arr x (fun i => (x.src i).sca a) (x.tgt.sca a) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "sca_rep",
+          "line": 110,
+          "doc": "",
+          "signature": "theorem sca_rep (x : L.TLink) (hc : R.Compatible L.g) (a : K) :\n    x.Arr x (fun i => (x.src i).sca (R.rep a i)) (x.tgt.sca a) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "smul_rep",
+          "line": 117,
+          "doc": "",
+          "signature": "theorem smul_rep [L.ArrowLaws] {x y : L.TLink} {f g} (h : x.Arr y f g)\n    (hc : R.Compatible L.g) (a : K) :\n    x.Arr y (fun i => R.rep a i \u2022 f i) (a \u2022 g) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "smul",
+          "line": 133,
+          "doc": "",
+          "signature": "theorem smul [L.ArrowLaws] {x y : L.TLink} {f g} (h : x.Arr y f g) (a : k) :\n    x.Arr y (fun i => a \u2022 f i) (a \u2022 g) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "sca",
+          "line": 137,
+          "doc": "",
+          "signature": "theorem sca (x : L.TLink) (a : k) :\n    x.Arr x (fun i => (x.src i).sca a) (x.tgt.sca a) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "integral_sca_rep",
+          "line": 148,
+          "doc": "",
+          "signature": "theorem integral_sca_rep [V.G.Linear K] {R : ScalarReps U k K}\n    (hc : R.Compatible L.g) (a : K) :\n    V.Integral 1 1 ((1 : V.G.Ob).sca a) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "integral_sca",
+          "line": 159,
+          "doc": "",
+          "signature": "theorem integral_sca [V.G.Linear k] [L.Linear k] (a : k) :\n    V.Integral 1 1 ((1 : V.G.Ob).sca a) :="
+        },
+        {
+          "kind": "def",
+          "name": "installLinear",
+          "line": 168,
+          "doc": "Install at a fixed generic linear structure.",
+          "signature": "def installLinear [V.G.Linear k] [V.G.Compatible k] [L.Linear k] : V.Linear k :="
+        },
+        {
+          "kind": "theorem",
+          "name": "exists_linear",
+          "line": 172,
+          "doc": "",
+          "signature": "theorem exists_linear : \u2203 _ : V.Linear k, L.Linear k := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "exists_extension",
+          "line": 178,
+          "doc": "",
+          "signature": "theorem exists_extension [V.Linear k] [L.Linear k]\n    (R : ScalarReps U k K) :\n    \u2203 _ : V.Linear K, V.Tower k K \u2227 R.Compatible L.g := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C03.Lit.CoordTheory": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C03.Lit.CoordTheory",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C03/Lit/CoordTheory.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C03/Lit/CoordTheory.lean",
+      "lines": 76,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Lit.Upgrade",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Trim.Defs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "CoordTheory",
+          "line": 8,
+          "doc": "",
+          "signature": "class CoordTheory : Prop where\n  install {W : Coh} [W.Here] (L : W.Lit \u22a4) :\n    (\u2200 r (t : \u211d), L.line (t \u2022 Bill.atRP r) = (W.place r).line t) \u2192\n    \u2203 d : W.AddCoords, let := d.coords; W.lit = L"
+        },
+        {
+          "kind": "lemma",
+          "name": "map_coords_dense",
+          "line": 38,
+          "doc": "",
+          "signature": "lemma map_coords_dense [W.Coords] [V.Coords] [W.Dense] (F : W.Map V)\n    (h : F.PreservesLit W.lit V.lit) : F.Coords := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "push_more",
+          "line": 45,
+          "doc": "",
+          "signature": "lemma push_more [W.Coords] [V.Here] (F : W.Strong V) [F.Here] :\n    \u2203 d : V.AddCoords, let := d.coords; F.Coords := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "push_coords",
+          "line": 56,
+          "doc": "",
+          "signature": "lemma push_coords [W.Coords] [V.Core] [W.Dense] [V.Dense] [V.TorComplete]\n    (F : W.Strong V) :\n    \u2203 d : V.CoordsData, let := d.coords; F.Coords := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "trim_coords",
+          "line": 65,
+          "doc": "",
+          "signature": "lemma trim_coords [W.Core] [V.Coords] [W.Dense] [W.Trimmed] [W.TorComplete]\n    (F : W.Strong V) [F.Trim] :\n    \u2203 d : W.CoordsData, let := d.coords; F.Coords := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C03.Lit.DiagHere": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C03.Lit.DiagHere",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C03/Lit/DiagHere.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C03/Lit/DiagHere.lean",
+      "lines": 28,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Diag",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.DiagPlace",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Lit.HereComp",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Lit.LimitHere"
+      ],
+      "decls": [
+        {
+          "kind": "lemma",
+          "name": "Diag.here",
+          "line": 19,
+          "doc": "",
+          "signature": "lemma Diag.here (D : L.Diag F) (h : \u2200\u1da0 i in U, (F i).Here) : D.Here where\n  places r := D.specPlaces (L.place r) (h.mono fun i _ => (F i).place r)"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C03.Strong.Scaled": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C03.Strong.Scaled",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C03/Strong/Scaled.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C03/Strong/Scaled.lean",
+      "lines": 22,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Coh.Map",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Core",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Strong.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Strong.Neutral",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Maps.Tensor"
+      ],
+      "decls": [
+        {
+          "kind": "lemma",
+          "name": "Strong.scaled",
+          "line": 14,
+          "doc": "",
+          "signature": "public lemma Strong.scaled {W V : Coh} [W.Strict] [V.Strict] [V.Metric]\n    (F : W.Strong V) [W.Scaled] : V.Scaled where\n  exists_scale t ht := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C04.Exact.Theory": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C04.Exact.Theory",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C04/Exact/Theory.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C04/Exact/Theory.lean",
+      "lines": 13,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C04.Exact.Strong"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "RestrictionTheory",
+          "line": 7,
+          "doc": "",
+          "signature": "class RestrictionTheory : Prop extends RFTransport, Coh.RTheory where\n  regular_here (W : Coh) [W.Here] [W.TorComplete] [W.Scaled] (P : GoodSet) :\n    W.RRegular P"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C04.Join.Construction": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C04.Join.Construction",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C04/Join/Construction.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C04/Join/Construction.lean",
+      "lines": 23,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C02.Book.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C02.SepCat",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Slope.Neutral",
+        "OAI.NumberTheory.BSD.RADCOM.C04.Packet.Full",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Sat.Defs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Construction",
+          "line": 10,
+          "doc": "",
+          "signature": "public class Construction : Prop where\n  simultaneous (s : Finset Curve) (ne : s.Nonempty) :\n    \u2203 (P : GoodSet) (W : Coh)\n      (_ : W.Coords) (_ : W.Dense) (_ : W.Trimmed)\n      (_ : W.TorComplete) (_ : W.Scaled) (_ : W.Monster)\n      (_ : W.RRegular P),\n      W.Bookable \u2227 (\u2203 D\u2080, Sep.CatSep D\u2080 W.N) \u2227\n      \u2200 E \u2208 s, (\u2200 p \u2208 P, E.Good p) \u2227\n        \u2203 (K : \u211d) (q : PacketRF W P E), 0 \u2264 K \u2227\n          \u2200 a : Finset \u2115,\n            (q.shift (-HMat.diagId a)).Full a 1 K \u2227\n            (q.shift (-HMat.diagId a)).toWallRep.T..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C05.Perm.Service": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C05.Perm.Service",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C05/Perm/Service.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C05/Perm/Service.lean",
+      "lines": 14,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C02.SepCat",
+        "OAI.NumberTheory.BSD.RADCOM.C05.Perm.Defs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "PermService",
+          "line": 10,
+          "doc": "",
+          "signature": "class PermService : Prop where\n  hasPerm {C : Sheet} [C.Length] [C.Complete] [C.Linear \u211a] {D\u2080 : \u2115 \u2192 \u2115} :\n    Sep.CatSep D\u2080 C \u2192 HasPerm C"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C06.Euler.Transform": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C06.Euler.Transform",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C06/Euler/Transform.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C06/Euler/Transform.lean",
+      "lines": 120,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Euler.Valid",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.Map",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.MapDefs",
+        "OAI.NumberTheory.BSD.RADCOM.EC.Tower.RenWidth",
+        "OAI.NumberTheory.BSD.RADCOM.Pencil.SoundAPI"
+      ],
+      "decls": [
+        {
+          "kind": "lemma",
+          "name": "ep_over",
+          "line": 28,
+          "doc": "",
+          "signature": "lemma ep_over {D' : Set (HMat \u2115)}\n    (hs : D' \u2286 F.dom) (hd : Domain F.supp D') (hne : D'.Nonempty) :\n    (F.over D').ep \u03bd = F.ep \u03bd :="
+        },
+        {
+          "kind": "lemma",
+          "name": "ep_slice",
+          "line": 33,
+          "doc": "",
+          "signature": "lemma ep_slice (hs : S \u2286 F.supp) (hne : (F.slice S b).dom.Nonempty) (hu : u.On S) :\n    (F.slice S b).ep \u03bd u = F.ep \u03bd (u+b) :="
+        },
+        {
+          "kind": "lemma",
+          "name": "ep_shift",
+          "line": 39,
+          "doc": "",
+          "signature": "lemma ep_shift (hb : b.Width F.supp) :\n    (F.shift b).ep \u03bd = Poly.shift b (F.ep \u03bd) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "ep_pull",
+          "line": 46,
+          "doc": "",
+          "signature": "lemma ep_pull (hq : FitsPull S F.supp Q) (hne : (F.pull S Q b).dom.Nonempty)\n    (hu : u.On S) : (F.pull S Q b).ep \u03bd u = F.ep \u03bd (u.pull Q + b) :="
+        },
+        {
+          "kind": "lemma",
+          "name": "ep_renAdd",
+          "line": 54,
+          "doc": "",
+          "signature": "lemma ep_renAdd (hf : \u2200 i \u2208 S, color (f i) = color i) (hm : Set.MapsTo f S F.supp)\n    (hne : (F.renAdd S f b).dom.Nonempty) (hu : u.On S) :\n    (F.renAdd S f b).ep \u03bd u = F.ep \u03bd (u.ren f + b) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "ep_ren",
+          "line": 64,
+          "doc": "",
+          "signature": "lemma ep_ren (hf : \u2200 i \u2208 S, color (f i) = color i) (hm : Set.MapsTo f S F.supp)\n    (hne : (F.ren S f).dom.Nonempty) (hu : u.On S) :\n    (F.ren S f).ep \u03bd u = F.ep \u03bd (u.ren f) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "ep_rank_push",
+          "line": 71,
+          "doc": "",
+          "signature": "lemma ep_rank_push [C.Length] [D.Length] (L : C.Map D) [L.PP] [L.LengthPreserving]\n    {F : Pen T C} (hd : F.All L.Dom) :\n    (F.push L).ep Ob.rk = F.ep Ob.rk :="
+        },
+        {
+          "kind": "lemma",
+          "name": "ep_rank_pushT",
+          "line": 76,
+          "doc": "",
+          "signature": "lemma ep_rank_pushT [C.Length] [D.Length] (L : C.Map D) [L.Total] [L.PP] [L.LengthPreserving]\n    (F : Pen T C) :\n    (F.push L).ep Ob.rk = F.ep Ob.rk :="
+        },
+        {
+          "kind": "lemma",
+          "name": "J_push_of_rank",
+          "line": 85,
+          "doc": "",
+          "signature": "lemma J_push_of_rank [C.Length] [D.Length] (Y : Tests T C)\n    (L : C.Map D) (hr : \u2200 X, (L.ob X).rk = X.rk) :\n    (Y.push L).J = Y.J :="
+        },
+        {
+          "kind": "lemma",
+          "name": "J_pushT",
+          "line": 90,
+          "doc": "",
+          "signature": "lemma J_pushT [C.Length] [D.Length] (Y : Tests T C)\n    (L : C.Map D) [L.Total] [L.PP] [L.LengthPreserving] :\n    (Y.push L).J = Y.J :="
+        },
+        {
+          "kind": "lemma",
+          "name": "Valid.push",
+          "line": 98,
+          "doc": "",
+          "signature": "lemma Valid.push [L.ExactOn] (h : Y.Valid) (hd : \u2200 S, Batch S \u2192 (Y S).All L.Dom) :\n    (Y.push L).Valid where\n  fine hs := (h.fine hs).push L (hd _ hs)\n  supp hs := h.supp hs\n  diag := h.diag\n  product hs ht hst := (h.product hs ht hst).push L (hd _ hs) (hd _ ht)\n  emp := h.emp.push L"
+        },
+        {
+          "kind": "lemma",
+          "name": "Valid.pushT",
+          "line": 106,
+          "doc": "",
+          "signature": "lemma Valid.pushT [L.Total] [L.ExactOn] (h : Y.Valid) :\n    (Y.push L).Valid :="
+        },
+        {
+          "kind": "lemma",
+          "name": "Good.pushT_of_rank",
+          "line": 110,
+          "doc": "",
+          "signature": "lemma Good.pushT_of_rank [C.Length] [D.Length] [L.Total] [L.ExactOn] (h : Y.Good)\n    (hr : \u2200 X, (L.ob X).rk = X.rk) :\n    (Y.push L).Good :="
+        },
+        {
+          "kind": "lemma",
+          "name": "Good.pushT",
+          "line": 115,
+          "doc": "",
+          "signature": "lemma Good.pushT [C.Length] [D.Length] [L.Total] [L.PP] [L.LengthPreserving]\n    (h : Y.Good) : (Y.push L).Good :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C06.Stage": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C06.Stage",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C06/Stage.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C06/Stage.lean",
+      "lines": 29,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C02.SepCat",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Slope.NeutralLinear",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Slope.NeutralTensor",
+        "OAI.NumberTheory.BSD.RADCOM.C04.Packet.Full",
+        "OAI.NumberTheory.BSD.RADCOM.C06.Tagged",
+        "OAI.NumberTheory.BSD.RADCOM.EC.Tower.Bridge",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Sat.Defs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Stage",
+          "line": 12,
+          "doc": "",
+          "signature": "public class Stage : Prop where\n  build (T : Tower) [T.Laws] [T.Levels] [T.Bridge]\n    (W : Coh) (P : GoodSet)\n    [W.Coords] [W.Dense] [W.Trimmed] [W.Monster] [W.TorComplete] [W.Scaled]\n    [W.RRegular P]\n    (sep : \u2203 D\u2080, Sep.CatSep D\u2080 W.N)\n    (input : \u2200 h : Color, (\u2200 p \u2208 P, (h.curve T.E).Good p) \u2227\n      \u2203 (K : \u211d) (q : PacketRF W P (h.curve T.E)), 0 \u2264 K \u2227\n        \u2200 a : Finset \u2115,\n          (q.shift (-HMat.diagId a)).Full a 1 K \u2227\n          (q.shift (-HMat.diagId a)).toWallRep.Triangle a) :\n    (\u2203 Y : Tests T W.N..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C07.D.Stage": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C07.D.Stage",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C07/D/Stage.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C07/D/Stage.lean",
+      "lines": 39,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Strong.N",
+        "OAI.NumberTheory.BSD.RADCOM.C06.Tagged",
+        "OAI.NumberTheory.BSD.RADCOM.C07.D.Primed",
+        "OAI.NumberTheory.BSD.RADCOM.C07.E.Rotation",
+        "OAI.NumberTheory.BSD.RADCOM.EC.Tower.Bridge",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Sat.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.ST.Full"
+      ],
+      "decls": [
+        {
+          "kind": "structure",
+          "name": "Input",
+          "line": 13,
+          "doc": "",
+          "signature": "structure Input {T : Tower} {W : Coh} [W.Coords]\n    (P : GoodSet) [W.RRegular P] (Y : Tests T W.N) (K : \u211d) : Prop where\n  primes : \u2200 h : Color, \u2200 p \u2208 P, (h.curve T.E).Good p\n  good : Y.Good\n  tagged : Y.Tagged\n  nonneg : 0 \u2264 K\n  supply (s : Finset \u2115) : s.Nonempty \u2192 (\u2200 i \u2208 s, color i = .E) \u2192\n    \u2203 (q : PacketRF W P T.E) (m : MarkMap T (W.R P)), q.Full s 1 K \u2227 q.Marked s m"
+        },
+        {
+          "kind": "class",
+          "name": "Stage",
+          "line": 22,
+          "doc": "",
+          "signature": "class Stage [EvalTheory] : Prop where\n  build {T : Tower} [T.Laws] [T.Levels] [T.Bridge]\n    {W : Coh} [W.Coords] [W.Dense] [W.Trimmed] [W.Monster] [W.TorComplete] [W.Scaled]\n    {P : GoodSet} [W.RRegular P] {Y : Tests T W.N} {K : \u211d}\n    (h : Input P Y K) :\n    \u2203 (G : QGroup) (R : Rotation (W.evalBase P) G) (F : PhaseRF W P G),\n      G.Full \u2227 R.Haar \u2227 R.Trace T.E.tr \u2227 F.Ready R \u2227 F.fam.\u03c1 = 1 \u2227\n      PhaseV.PrimedAll Y K R\n  push {T : Tower} [T.Laws] [T.Levels] [T.Bridge]\n    {P : GoodSet}\n    {W : Coh} [W.Coords..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C07.E.Push": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C07.E.Push",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C07/E/Push.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C07/E/Push.lean",
+      "lines": 93,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C07.D.Ops",
+        "OAI.NumberTheory.BSD.RADCOM.C07.E.Ready",
+        "OAI.NumberTheory.BSD.RADCOM.C07.E.Rotation"
+      ],
+      "decls": [
+        {
+          "kind": "structure",
+          "name": "PushLaw",
+          "line": 26,
+          "doc": "",
+          "signature": "structure PushLaw {V : Coh} [V.Here] (f : W.Strong V) [f.Here] : Prop where\n  slotKer (B w P) :\n    (F.push f).slotKer B w P = f.g.cut (F.slotKer B w P)\n  ker (w P) :\n    (F.push f).ker w P = f.g.cut (F.ker w P)\n  charge (B w P) : (F.push f).charge B w P = F.charge B w P\n  h (w P) : (F.push f).h w P = F.h w P\n  regular (P) : (F.push f).Regular P \u2194 F.Regular P\n  test (P) : (F.push f).Test P \u2194 F.Test P\n  separates : (F.push f).Separates \u2194 F.Separates\n  seeded {R} : F.Seeded R \u2192 (F.push f).Seeded (R.push f)\n  prefu..."
+        },
+        {
+          "kind": "structure",
+          "name": "RightLaw",
+          "line": 40,
+          "doc": "",
+          "signature": "structure RightLaw (A : W.C.Ob) : Prop where\n  slotKer (B w P) :\n    (F.right A).slotKer B w P = F.slotKer B w P * (W.\u03b7.ob A).full\n  ker (w P) :\n    (F.right A).ker w P = F.ker w P * (W.\u03b7.ob A).full\n  charge (B w P) : (F.right A).charge B w P = F.charge B w P\n  h (w P) : (F.right A).h w P = F.h w P\n  regular (P) : (F.right A).Regular P \u2194 F.Regular P\n  test (P) : (F.right A).Test P \u2194 F.Test P\n  separates : (F.right A).Separates \u2194 F.Separates\n  seeded {R} : F.Seeded R \u2192 (F.right A).Seeded R\n  prefull {R} : F.Prefu..."
+        },
+        {
+          "kind": "class",
+          "name": "PushThm",
+          "line": 54,
+          "doc": "",
+          "signature": "class PushThm : Prop where\n  push {W V : Coh} [W.Here] [V.Here] {S : GoodSet} {G : QGroup} {F : PhaseRF W S G}\n    (h : F.Valid) (f : W.Strong V) [f.Here] : F.PushLaw f\n  right {W : Coh} [W.Here] {S : GoodSet} {G : QGroup} {F : PhaseRF W S G}\n    (h : F.Valid) {A} (ha : W.Neutral A) (hp : 0 < W.r A) : F.RightLaw A"
+        },
+        {
+          "kind": "theorem",
+          "name": "Valid.pushLaw",
+          "line": 62,
+          "doc": "",
+          "signature": "theorem Valid.pushLaw (h : F.Valid) (f : W.Strong V) [f.Here] : F.PushLaw f :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Valid.rightLaw",
+          "line": 65,
+          "doc": "",
+          "signature": "theorem Valid.rightLaw (h : F.Valid) {A} (ha : W.Neutral A) (hp : 0 < W.r A) :\n    F.RightLaw A :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Seeded.push",
+          "line": 69,
+          "doc": "",
+          "signature": "theorem Seeded.push (h : F.Seeded R) (f : W.Strong V) [f.Here] :\n    (F.push f).Seeded (R.push f) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Seeded.right",
+          "line": 73,
+          "doc": "",
+          "signature": "theorem Seeded.right (h : F.Seeded R) {A} (ha : W.Neutral A) (hp : 0 < W.r A) :\n    (F.right A).Seeded R :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Prefull.push",
+          "line": 77,
+          "doc": "",
+          "signature": "theorem Prefull.push (h : F.Prefull R) (f : W.Strong V) [f.Here] :\n    (F.push f).Prefull (R.push f) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Prefull.right",
+          "line": 81,
+          "doc": "",
+          "signature": "theorem Prefull.right (h : F.Prefull R) {A} (ha : W.Neutral A) (hp : 0 < W.r A) :\n    (F.right A).Prefull R :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Ready.push",
+          "line": 85,
+          "doc": "",
+          "signature": "theorem Ready.push (h : F.Ready R) (f : W.Strong V) [f.Here] :\n    (F.push f).Ready (R.push f) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "Ready.right",
+          "line": 89,
+          "doc": "",
+          "signature": "theorem Ready.right (h : F.Ready R) {A} (ha : W.Neutral A) (hp : 0 < W.r A) :\n    (F.right A).Ready R :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Core.Pads": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Core.Pads",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Core/Pads.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Core/Pads.lean",
+      "lines": 33,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Core",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.InputDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Extension.PadSupply"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "C08.PadTheory",
+          "line": 24,
+          "doc": "",
+          "signature": "class C08.PadTheory : Prop where\n  padSupply {W : Coh} [W.Core] {G : QGroup} (R : Rotor W G)\n    [R.Law] [R.HasTapes] [R.action.Scaling] :\n    R.action.PadSupply"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Diagonal.PhaseTask": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Diagonal.PhaseTask",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Diagonal/PhaseTask.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Diagonal/PhaseTask.lean",
+      "lines": 41,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C07.E.Ready",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Rotor",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Diagonal.PriceDefs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "C08.PhasePriceTheory",
+          "line": 13,
+          "doc": "",
+          "signature": "class C08.PhasePriceTheory [EvalTheory] : Prop where\n  bridge {W : Coh} [W.Here] [W.Scaled] [W.TorComplete]\n    {S : GoodSet} {G : QGroup} {F : PhaseRF W S G} {R : Rotation (W.evalBase S) G}\n    (h : F.Prefull R) :\n    R.rotor.HasTapes \u2227\n    (\u2200 w, \u2200 {P : Profile G}, P.Lsc \u2192 F.h w P = R.rotor.price.cost w P) \u2227\n    (\u2200 {P : Profile G}, F.Test P \u2194 R.rotor.price.Regular P)"
+        },
+        {
+          "kind": "theorem",
+          "name": "hasTapes",
+          "line": 30,
+          "doc": "",
+          "signature": "theorem hasTapes : R.rotor.HasTapes :="
+        },
+        {
+          "kind": "theorem",
+          "name": "h_eq_price",
+          "line": 33,
+          "doc": "",
+          "signature": "theorem h_eq_price (w) {P : Profile G} (hP : P.Lsc) :\n    F.h w P = R.rotor.price.cost w P :="
+        },
+        {
+          "kind": "theorem",
+          "name": "test_iff",
+          "line": 37,
+          "doc": "",
+          "signature": "theorem test_iff {P : Profile G} : F.Test P \u2194 R.rotor.price.Regular P :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Task": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Task",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Persist/Task.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Persist/Task.lean",
+      "lines": 18,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Rotor",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Defs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Persistence",
+          "line": 8,
+          "doc": "",
+          "signature": "class Persistence : Prop where\n  preserve\n    [EvalTheory] {W V : Coh} [W.Here] [V.Here]\n    (F : W.Strong V) [F.toMap.Here]\n    {P : GoodSet} {G : QGroup}\n    (R : Rotation (W.evalBase P) G) (S : Rotation (V.evalBase P) G)\n    (hr : R.Haar) (hs : S.Haar)\n    (compat : \u2200 p \u03c9, S.h p \u03c9 = R.h p (F.toMap.eval (some p.val) \u03c9)) :\n    F.PreserveCore R.rotor.action S.rotor.action"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Section.Task": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Section.Task",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Section/Task.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Section/Task.lean",
+      "lines": 183,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Core",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Section.GammaDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Section.ScalingDefs"
+      ],
+      "decls": [
+        {
+          "kind": "structure",
+          "name": "Sections",
+          "line": 15,
+          "doc": "Sections, rank formulas, error estimate.",
+          "signature": "structure Sections (R : Rotor W G) : Prop where\n  le_\u0393_iff {T : Kernel W G} {A : W.C.Ob} {X U : W.G.Cut}\n    (hT : T.Input R) (hX : R.action.Core A X) :\n    U \u2264 T.\u0393 R A X \u2194 T.Pass R A X U\n  clear_\u0393 {T : Kernel W G} {A : W.C.Ob} {X : W.G.Cut}\n    (hT : T.Input R) (hX : R.action.Core A X) :\n    W.Clear (T.obj * A) (T.\u0393 R A X)\n  len_\u0393 {T : Kernel W G} {A : W.C.Ob} {X : W.G.Cut}\n    (hT : T.Input R) (hX : R.action.Core A X) :\n    len (T.\u0393 R A X) = T.\u03c1 * W.cap A X T.width\n  len_masked {T : Kernel W G} {A : W.C.Ob} {X..."
+        },
+        {
+          "kind": "structure",
+          "name": "SectionFun",
+          "line": 37,
+          "doc": "Functoriality properties of sections.",
+          "signature": "structure SectionFun (R : Rotor W G) : Prop where\n  \u0393_mono {T : Kernel W G} {A : W.C.Ob} {X Y : W.G.Cut}\n    (hT : T.Input R) (hX : R.action.Core A X)\n    (hY : R.action.Core A Y) (h : X \u2264 Y) :\n    T.\u0393 R A X \u2264 T.\u0393 R A Y\n  \u0393_inf {T : Kernel W G} {A : W.C.Ob} {X Y : W.G.Cut}\n    (hT : T.Input R) (hX : R.action.Core A X) (hY : R.action.Core A Y) :\n    T.\u0393 R A (X \u2293 Y) = T.\u0393 R A X \u2293 T.\u0393 R A Y\n  \u0393_mul_full {T : Kernel W G} {A B : W.C.Ob} {X : W.G.Cut}\n    (hT : T.Input R) (hX : R.action.Core A X) (hB : W.Neutral B) :\n..."
+        },
+        {
+          "kind": "class",
+          "name": "SectionTheory",
+          "line": 78,
+          "doc": "",
+          "signature": "class SectionTheory : Prop where\n  capScaling {W : Coh} [W.Core] [W.Scaled] {G : QGroup}\n    (R : Rotor W G) [R.Law] [R.HasTapes] : R.action.CapScaling\n  scaling {W : Coh} [W.Core] [W.Scaled] {G : QGroup}\n    (R : Rotor W G) [R.Law] [R.HasTapes] : R.action.Scaling\n  sections {W : Coh} [W.Core] [W.Scaled] {G : QGroup}\n    (R : Rotor W G) [R.Law] [R.HasTapes] : R.Sections\n  sectionFun {W : Coh} [W.Core] [W.Scaled] {G : QGroup}\n    (R : Rotor W G) [R.Law] [R.HasTapes] : R.SectionFun"
+        },
+        {
+          "kind": "class",
+          "name": "OptimizerTheory",
+          "line": 88,
+          "doc": "",
+          "signature": "class OptimizerTheory : Prop where\n  optimal {W : Coh} [W.Core] [W.Scaled] {G : QGroup}\n    (R : Rotor W G) [R.Law] [R.HasTapes] : R.action.Optimal"
+        },
+        {
+          "kind": "theorem",
+          "name": "CoreAction.Core.uniform_masked",
+          "line": 102,
+          "doc": "",
+          "signature": "theorem CoreAction.Core.uniform_masked (hX : R.action.Core A X) {\u03b5 : \u211d} (h\u03b5 : 0 < \u03b5) :\n    \u2203 \u03b4 : \u211d, 0 < \u03b4 \u2227\n      \u2200 \u2983T : Kernel W G\u2984, T.Input R \u2192\n        \u2200 (M : Profile G) \u2983P : Profile G\u2984 \u2983y : Z G\u2984, P.ThinAt y \u03b4 \u2192\n          gap (T.masked R A X M) (W.cyl T.obj A (T.ker (M + P)) (R.action.tr A X y)) \u2264\n            T.\u03c1 * P.mass * \u03b5 :="
+        },
+        {
+          "kind": "theorem",
+          "name": "le_\u0393_iff",
+          "line": 114,
+          "doc": "",
+          "signature": "theorem le_\u0393_iff (hT : T.Input R) (hX : R.action.Core A X) :\n    U \u2264 T.\u0393 R A X \u2194 T.Pass R A X U :="
+        },
+        {
+          "kind": "theorem",
+          "name": "clear_\u0393",
+          "line": 118,
+          "doc": "",
+          "signature": "theorem clear_\u0393 (hT : T.Input R) (hX : R.action.Core A X) :\n    W.Clear (T.obj * A) (T.\u0393 R A X) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "len_\u0393",
+          "line": 122,
+          "doc": "",
+          "signature": "theorem len_\u0393 (hT : T.Input R) (hX : R.action.Core A X) :\n    len (T.\u0393 R A X) = T.\u03c1 * W.cap A X T.width :="
+        },
+        {
+          "kind": "theorem",
+          "name": "len_masked",
+          "line": 126,
+          "doc": "",
+          "signature": "theorem len_masked (hT : T.Input R) (hX : R.action.Core A X) (M : Profile G) :\n    len (T.masked R A X M) = T.\u03c1 * W.cap A X (T.width - M.mass) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_mono",
+          "line": 130,
+          "doc": "",
+          "signature": "theorem \u0393_mono (hT : T.Input R) (hX : R.action.Core A X)\n    (hY : R.action.Core A Y) (h : X \u2264 Y) :\n    T.\u0393 R A X \u2264 T.\u0393 R A Y :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_inf",
+          "line": 135,
+          "doc": "",
+          "signature": "theorem \u0393_inf (hT : T.Input R) (hX : R.action.Core A X) (hY : R.action.Core A Y) :\n    T.\u0393 R A (X \u2293 Y) = T.\u0393 R A X \u2293 T.\u0393 R A Y :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_mul_full",
+          "line": 139,
+          "doc": "",
+          "signature": "theorem \u0393_mul_full (hT : T.Input R) (hX : R.action.Core A X) (hB : W.Neutral B) :\n    T.\u0393 R (A * B) (X * (W.\u03b7.ob B).full) = T.\u0393 R A X * (W.\u03b7.ob B).full :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_clear",
+          "line": 143,
+          "doc": "",
+          "signature": "theorem \u0393_clear (hT : T.Input R) (hX : W.Clear A X) :\n    T.\u0393 R A X = (W.\u03b7.ob T.obj).full * X :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_comap",
+          "line": 147,
+          "doc": "",
+          "signature": "theorem \u0393_comap (hT : T.Input R) (hA : W.Neutral A)\n    (hY : R.action.Core B Y) (hf : W.Integral A B f) :\n    T.\u0393 R A (f.comap Y) = ((W.\u03b7.ob T.obj).id * f).comap (T.\u0393 R B Y) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "map_\u0393_le",
+          "line": 152,
+          "doc": "",
+          "signature": "theorem map_\u0393_le (hT : T.Input R) (hX : R.action.Core A X)\n    (hY : R.action.Core B Y) (hf : W.Integral A B f) (h : f.map X \u2264 Y) :\n    ((W.\u03b7.ob T.obj).id * f).map (T.\u0393 R A X) \u2264 T.\u0393 R B Y :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_amplify",
+          "line": 157,
+          "doc": "",
+          "signature": "theorem \u0393_amplify (hT : T.Input R) (hX : R.action.Core A X)\n    (hB : W.Neutral B) (hBr : 0 < W.r B) :\n    (T.amplify B).\u0393 R A X = (W.\u03b7.ob B).full * T.\u0393 R A X :="
+        },
+        {
+          "kind": "theorem",
+          "name": "map_kernel_\u0393_le",
+          "line": 162,
+          "doc": "",
+          "signature": "theorem map_kernel_\u0393_le (hT : T.Input R) (hS : S.Input R) (hX : R.action.Core A X)\n    (hf : f :\u2092 W.\u03b7.ob T.obj \u27f6 W.\u03b7.ob S.obj) {\u03b4 : \u211d} (h\u03b4 : 0 < \u03b4)\n    (hker : \u2200 \u2983P : Profile G\u2984 \u2983y : Z G\u2984, P.ThinAt y \u03b4 \u2192 f.map (T.ker P) \u2264 S.ker P) :\n    (f * (W.\u03b7.ob A).id).map (T.\u0393 R A X) \u2264 S.\u0393 R A X :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_eq_kernel_comap",
+          "line": 168,
+          "doc": "",
+          "signature": "theorem \u0393_eq_kernel_comap (hT : T.Input R) (hS : S.Input R) (hX : R.action.Core A X)\n    (hf : f :\u2092 W.\u03b7.ob T.obj \u27f6 W.\u03b7.ob S.obj) {\u03b4 : \u211d} (h\u03b4 : 0 < \u03b4)\n    (hker : \u2200 \u2983P : Profile G\u2984 \u2983y : Z G\u2984, P.ThinAt y \u03b4 \u2192 T.ker P = f.comap (S.ker P)) :\n    T.\u0393 R A X = (f * (W.\u03b7.ob A).id).comap (S.\u0393 R A X) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "pass_\u0393",
+          "line": 174,
+          "doc": "",
+          "signature": "theorem pass_\u0393 (hT : T.Input R) (hX : R.action.Core A X) :\n    T.Pass R A X (T.\u0393 R A X) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "\u0393_le",
+          "line": 178,
+          "doc": "",
+          "signature": "theorem \u0393_le (hT : T.Input R) (hX : R.action.Core A X) :\n    T.\u0393 R A X \u2264 (W.\u03b7.ob (T.obj * A)).full :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.Spine": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.Spine",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Spine.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Spine.lean",
+      "lines": 24,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Coh.LinearDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Lit.Here",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Slope.NeutralTensor",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.FreeUl",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.UP.Tensor",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Sat.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.KB"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Spine",
+          "line": 19,
+          "doc": "",
+          "signature": "class Spine [UPTheory] : Prop where\n  splitting (W : Coh) [W.Here] [W.Linear KB] [W.Dense] [W.Trimmed] [W.Scaled] [W.Monster]\n    {\u03b9 : Type*} [Small.{1} \u03b9] (U : Ultrafilter \u03b9) [FreeUl U] :\n    RepSplitting (UP U (fun _ => W.N))"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C09.Spine": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C09.Spine",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C09/Spine.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C09/Spine.lean",
+      "lines": 25,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C07.E.Ready",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.InputDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Rotor",
+        "OAI.NumberTheory.BSD.RADCOM.C10.Actual.RoomGood",
+        "OAI.NumberTheory.BSD.RADCOM.HasOrder",
+        "OAI.NumberTheory.BSD.RADCOM.Hub.Sat.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.ST.Full",
+        "OAI.NumberTheory.BSD.RADCOM.ST.Trace"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Spine",
+          "line": 14,
+          "doc": "",
+          "signature": "public class Spine [EvalTheory] [Sheet.UPTheory] : Prop where\n  room {E : Curve} {a : \u2115} (ha : 0 < a) (hord : HasOrder E a)\n      {W : Coh} [W.Here] [W.Dense] [W.Trimmed] [W.Monster]\n      [W.Scaled] [W.TorComplete]\n      {P : GoodSet} {G : QGroup} (hG : G.Full)\n      {R : Rotation (W.evalBase P) G}\n      (htrace : R.Trace E.tr)\n      (hready : \u2203 F : PhaseRF W P G, F.Ready R) :\n    R.rotor.HasTapes \u2227\n    \u2203 r : C10.Room W G a, r.\u03a6 = R.rotor.action \u2227 r.Good"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C10.Spine": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C10.Spine",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C10/Spine.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C10/Spine.lean",
+      "lines": 29,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Diag",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.LinearDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Section.OptimalDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C10.Actual.RoomGood",
+        "OAI.NumberTheory.BSD.RADCOM.C11.Match.StageA",
+        "OAI.NumberTheory.BSD.RADCOM.C11.World.RigGuard",
+        "OAI.NumberTheory.BSD.RADCOM.ST.Full"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Spine",
+          "line": 13,
+          "doc": "",
+          "signature": "public class Spine [UPTheory] : Prop where\n  realize\n      {W V : Coh} [W.Here] [W.Scaled] [V.Here] [W.Linear KB] [V.Linear KB]\n      (hp : HasPerm W.N)\n      {Uj : Ultrafilter \u2115} [FreeUl Uj]\n      {J : Joint Uj W V} [Shifted J]\n      (\u03b4 : J.Const) [\u03b4.toMap.Here] [\u03b4.toMap.Linear KB]\n      {G : QGroup} (hG : G.Full) {a : \u2115} (r : Room W G a)\n      [r.Good] [r.\u03a6.Optimal] :\n    \u2203 (\u03b9 : Type 1) (U : Ultrafilter \u03b9), FreeUl U \u2227\n    \u2203 (D : Coh) (_ : D.Here) (_ : D.Linear KB),\n    \u2203 L : Joint U V D, Shifted L \u2227 L.Linear K..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C11.Stage": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C11.Stage",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C11/Stage.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C11/Stage.lean",
+      "lines": 36,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Diag",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.LinearDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Extension.PadSupply",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Section.OptimalDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C11.Match.StageA",
+        "OAI.NumberTheory.BSD.RADCOM.C11.World.RigGuard",
+        "OAI.NumberTheory.BSD.RADCOM.C12.Calibration.Witness",
+        "OAI.NumberTheory.BSD.RADCOM.ST.Full"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Stage",
+          "line": 15,
+          "doc": "",
+          "signature": "class Stage : Prop where\n  realize [UPTheory]\n      {G : QGroup} (hG : G.Full)\n      {W V D : Coh} [W.Here] [V.Here] [D.Here]\n      [W.Linear KB] [V.Linear KB] [D.Linear KB]\n      {\u03a6 : CoreAction W G} [\u03a6.Optimal] (hs : \u03a6.PadSupply)\n      {Uj : Ultrafilter \u2115} [FreeUl Uj]\n      {J : Joint Uj W V}\n      (\u03b4 : J.Const) [\u03b4.toMap.Here] [\u03b4.toMap.Linear KB]\n      {\u03b9 : Type 1} {U : Ultrafilter \u03b9} [FreeUl U]\n      {L : Joint U V D} [Shifted L] [L.Linear KB]\n      (Rig\u2080 : Rig \u03b4.toStrong L \u03a6)\n      {a : \u2115} {\u03b2 : Beta} (ha : 0..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C12.Stage": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C12.Stage",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C12/Stage.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C12/Stage.lean",
+      "lines": 76,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Iteration.Flatten",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.LinearDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Lit.Coords",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Slope.NeutralLinear",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Slope.NeutralTensor",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Extension.Task",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C12.Aligned",
+        "OAI.NumberTheory.BSD.RADCOM.C12.Calibration.Witness",
+        "OAI.NumberTheory.BSD.RADCOM.EC.Tower.Bridge",
+        "OAI.NumberTheory.BSD.RADCOM.IsoSat.Diagonal",
+        "OAI.NumberTheory.BSD.RADCOM.ST.Full"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Installer",
+          "line": 27,
+          "doc": "Extension to the last system. Compatible with the ultralimit along the flattened filter for all relevant purposes, while also compatible via the outer UL for e.g. linearity and lines at infinity. In particular push from V to D via `i` **need not** use any extension through D\u2080.",
+          "signature": "class Installer : Prop where\n  install [UPTheory] {\u03b9 : Type 1} {U : Ultrafilter \u03b9} [FreeUl U]\n    {V D\u2080 : Coh} [V.Coords] [D\u2080.Here] [D\u2080.Linear KB]\n    (L : Joint U V D\u2080) [Shifted L] [L.Linear KB] :\n    \u2203 H : Ultrafilter GoodSize, \u2203 _ : FreeUl H,\n    \u2203 D : Coh, \u2203 _ : D.Coords,\n    \u2203 M : Joint H D\u2080 D,\n    \u2203 N : Joint (fubiniOn H (fun _ => U) Prod.mk) V D,\n    \u2203 i : N.Const,\n      IsGoodUl (fubiniOn H (fun _ => U) Prod.mk) \u2227\n      Shifted M \u2227 M.Linear KB \u2227\n      Nonempty (Limit.Flatten Prod.mk (fun _ => V) (fun _ =..."
+        },
+        {
+          "kind": "class",
+          "name": "Stage",
+          "line": 45,
+          "doc": "Achieving alignment. Core action on W abstract (e.g. from an earlier rotation), compatible with the one used on V for renewal; no rotation data through D\u2080 needed.",
+          "signature": "class Stage : Prop where\n  align\n    [UPTheory] [EvalTheory]\n    (T : Tower) [T.Laws] [T.Levels] [T.Bridge]\n    {a : \u2115} (ha : 0 < a)\n    {G : QGroup} (hG : G.Full)\n    {W V D\u2080 D : Coh}\n    [W.Here] [V.Here] [D\u2080.Here] [D.Here]\n    [W.Linear KB] [V.Linear KB] [D\u2080.Linear KB] [D.Linear KB]\n    [W.Scaled] [V.Scaled] [D.Scaled] [V.TorComplete] [D.TorComplete]\n    {F : W.Strong V} [F.Here] [F.Linear KB]\n    {\u03a6 : CoreAction W G} [\u03a6.Optimal]\n    {P : GoodSet} (R : Rotation (V.evalBase P) G)\n    [R.rotor.action.Optimal]"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C13.Stage": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C13.Stage",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C13/Stage.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C13/Stage.lean",
+      "lines": 36,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C07.D.Primed",
+        "OAI.NumberTheory.BSD.RADCOM.C12.Aligned",
+        "OAI.NumberTheory.BSD.RADCOM.C13.Setup",
+        "OAI.NumberTheory.BSD.RADCOM.C13.Translation",
+        "OAI.NumberTheory.BSD.RADCOM.Mix.Copies",
+        "OAI.NumberTheory.BSD.RADCOM.Mix.TransferAPI"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Stage",
+          "line": 20,
+          "doc": "",
+          "signature": "class Stage : Prop where\n  exists_mix\n    {T : Tower} [T.Laws] [T.Levels] [T.Bridge]\n    {W D : Coh} [W.Coords] [D.Coords]\n    [W.TorComplete] [D.TorComplete] [W.Scaled] [D.Scaled]\n    {Ps : GoodSet} [W.RRegular Ps] [D.RRegular Ps]\n    [EvalTheory] {G : QGroup}\n    (i : W.Strong D) [i.Coords] (Q : Tests T W.N)\n    (R : Rotation (W.evalBase Ps) G) (K : \u211d)\n    {n : \u2115} (S : Spectrum T D n) [S.Laws] :\n    Setup T D R \u2192\n    PhaseV.PrimedAll Q K R \u2192\n    S.Calibrated (Q.c.push i.c) \u2192\n    S.Aligned i.toMap (\u00b7.Ready R) (..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C15.Stage": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C15.Stage",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C15/Stage.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C15/Stage.lean",
+      "lines": 27,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C02.Book.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C04.Exact.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C13.Translation",
+        "OAI.NumberTheory.BSD.RADCOM.Mix.TransferAPI"
+      ],
+      "decls": [
+        {
+          "kind": "structure",
+          "name": "Final",
+          "line": 11,
+          "doc": "Additional stage hypotheses.",
+          "signature": "structure Final (T : Tower) (W : Coh) [W.Here] (Ps : GoodSet) (a : \u2115) : Prop where\n  pos : 0 < a\n  sat : W.IsoSat W.place\n  book : W.Bookable\n  scalars : Nonempty (W.Linear \u2102)\n  good {p} : p \u2208 Ps \u2192 T.E.Good p\n  good_aux {p} : p \u2208 Ps \u2192 Curve.aux.Good p"
+        },
+        {
+          "kind": "class",
+          "name": "Stage",
+          "line": 19,
+          "doc": "",
+          "signature": "class Stage : Prop where\n  points {T : Tower} [T.Laws] [T.Levels] [T.Bridge]\n      {W : Coh} [W.Coords] [W.TorComplete] [W.Scaled]\n      (Ps : GoodSet) [W.RRegular Ps]\n      {a : \u2115} (M : Mix T W a) [M.Core] [M.Energy] [M.Transfer] [M.Translates Ps] :\n    Final T W Ps a \u2192\n      \u2203 P : Fin a \u2192 T.E.Point \u211a, \u2200 v : Fin a \u2192 \u2124, (\u2211 i, v i \u2022 P i) = 0 \u2192 v = 0"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.Cat.Linear.Tower": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.Cat.Linear.Tower",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/Cat/Linear/Tower.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/Cat/Linear/Tower.lean",
+      "lines": 89,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Linear.Defs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "Tower",
+          "line": 22,
+          "doc": "Compatibility of two fields of scalars acting on the sheet.",
+          "signature": "class Tower [C.Linear K] [C.Linear L] : Prop where\n  sca (X : C.Ob) (a : K) : X.sca (algebraMap K L a) = X.sca a"
+        },
+        {
+          "kind": "def",
+          "name": "restrictLinear",
+          "line": 29,
+          "doc": "Restriction of scalars.",
+          "signature": "def restrictLinear : C.Linear K where\n  scalar x := Linear.scalar (algebraMap K L x)\n  add X x y := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "tower_restrictLinear",
+          "line": 35,
+          "doc": "",
+          "signature": "lemma tower_restrictLinear :\n    letI := C.restrictLinear K L\n    C.Tower K L := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "Tower.compatible",
+          "line": 43,
+          "doc": "",
+          "signature": "theorem Tower.compatible [C.Tensor] [C.Compatible L] : C.Compatible K where\n  tensor X Y a := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "Tower.smul",
+          "line": 49,
+          "doc": "",
+          "signature": "theorem Tower.smul (a : K) (f : C.Arr) : algebraMap K L a \u2022 f = a \u2022 f := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "Tower.mapLinear",
+          "line": 54,
+          "doc": "",
+          "signature": "theorem Tower.mapLinear (F : C.Map D) [F.Linear L] : F.Linear K where\n  sca X h a := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "Arr.qsmul",
+          "line": 66,
+          "doc": "Rational multiple, defined regardless of whether linear structure is provided. Use when designing first-order formulas before assuming linearity.",
+          "signature": "def Arr.qsmul (q : \u211a) (f : C.Arr) : C.Arr :="
+        },
+        {
+          "kind": "lemma",
+          "name": "Arr.qsmul_on",
+          "line": 72,
+          "doc": "",
+          "signature": "lemma Arr.qsmul_on (q : \u211a) (f : C.Arr) : f.qsmul q :\u2092 f.src \u27f6 f.tgt := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.BSD.RADCOM.IsoSat.Service": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.IsoSat.Service",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/IsoSat/Service.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/IsoSat/Service.lean",
+      "lines": 22,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Limit.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.IsoSat.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.IsoSat.Diagonal"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "IsoSatService",
+          "line": 15,
+          "doc": "Iso saturation in unrestricted limits over good ultrafilters.",
+          "signature": "public class IsoSatService : Prop where\n  sat {\u03b9 : Type u} [Small.{1} \u03b9] [UPTheory]\n    {U : Ultrafilter \u03b9} {W : \u03b9 \u2192 Coh} [\u2200 i, (W i).Core] {V : Coh} [V.Core]\n    (L : Limit U W V) :\n    IsGoodUl U \u2192 \u2200 {\u03b1 : Type} (vs : \u03b1 \u2192 V.Place),\n    (\u2200 k, \u2203 v, L.Specializes v (vs k)) \u2192 V.IsoSat vs"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 1
+    },
+    "OAI.NumberTheory.RankCircuits.XL.Classic.Growth": {
+      "module": "OAI.NumberTheory.RankCircuits.XL.Classic.Growth",
+      "path": "lean/OAI/NumberTheory/RankCircuits/XL/Classic/Growth.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/RankCircuits/XL/Classic/Growth.lean",
+      "lines": 119,
+      "imports": [
+        "OAI.NumberTheory.RankCircuits.XL.Classic.Notes"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "trace_bound",
+          "line": 17,
+          "doc": "",
+          "signature": "theorem trace_bound (q : Nat.Primes) : |(A.trace q : \u211d)| \u2264 2 * \u221a(q : \u211d) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "invariant",
+          "line": 22,
+          "doc": "",
+          "signature": "private theorem invariant (q : Nat.Primes) (k : \u2115) :\n    (A.pp q (k+1)) ^ 2 - A.trace q * A.pp q (k+1) * A.pp q k + A.det q * (A.pp q k)^2 =\n      A.det q ^ (k+1) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "pp_midpoint",
+          "line": 33,
+          "doc": "",
+          "signature": "theorem pp_midpoint (q : Nat.Primes) (h : A.good q) (k : \u2115) :\n    |(A.pp q (k+1) : \u211d) - A.trace q / (2 : \u211d) * A.pp q k| \u2264 \u221a(q : \u211d) ^ (k+1) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "pp_bad",
+          "line": 43,
+          "doc": "",
+          "signature": "theorem pp_bad (q) (h : \u00acA.good q) (k : \u2115) : A.pp q k = A.trace q ^ k := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "pp_bound",
+          "line": 52,
+          "doc": "",
+          "signature": "theorem pp_bound (q : Nat.Primes) (k : \u2115) :\n    |(A.pp q k : \u211d)| \u2264 (k + 1 : \u211d) * \u221a(q : \u211d) ^ k := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "coeff_bound",
+          "line": 75,
+          "doc": "",
+          "signature": "theorem coeff_bound (n : \u2115) :\n    |(A.coeff n : \u211d)| \u2264 n.divisors.card * \u221a(n : \u211d) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "coeff_growth",
+          "line": 93,
+          "doc": "",
+          "signature": "theorem coeff_growth (n : \u2115) : |A.coeff n| \u2264 (n : \u2124)^2 := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "cut_growth",
+          "line": 105,
+          "doc": "",
+          "signature": "theorem cut_growth (B n : \u2115) : |A.cut B n| \u2264 (n : \u2124)^2 := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "trace_excludes",
+          "line": 111,
+          "doc": "",
+          "signature": "theorem trace_excludes (q : Nat.Primes) : A.trace q \u2260 q + (1 : \u2124) := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.Transcendence.Modularity.EC.Law": {
+      "module": "OAI.NumberTheory.Transcendence.Modularity.EC.Law",
+      "path": "lean/OAI/NumberTheory/Transcendence/Modularity/EC/Law.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/Transcendence/Modularity/EC/Law.lean",
+      "lines": 522,
+      "imports": [
+        "OAI.NumberTheory.Transcendence.Geo.PD.Smooth",
+        "OAI.NumberTheory.Transcendence.Modularity.EC.StalkTest"
+      ],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "proj",
+          "line": 36,
+          "doc": "The correspondence with Mathlib points.",
+          "signature": "def proj (P : E.Pt) : E.toProjective.Point :="
+        },
+        {
+          "kind": "theorem",
+          "name": "proj_eq_iff",
+          "line": 39,
+          "doc": "",
+          "signature": "theorem proj_eq_iff {P : E.Pt} {v} : P.proj.point = \u27e6v\u27e7 \u2194 P.Rep v := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "Rep.proj",
+          "line": 47,
+          "doc": "",
+          "signature": "lemma Rep.proj {P : E.Pt} {v} (h : P.Rep v) : P.proj.point = \u27e6v\u27e7 :="
+        },
+        {
+          "kind": "lemma",
+          "name": "proj_injective",
+          "line": 53,
+          "doc": "",
+          "signature": "lemma proj_injective : Function.Injective (proj (E := E)) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "proj_surjective",
+          "line": 58,
+          "doc": "",
+          "signature": "lemma proj_surjective : Function.Surjective (proj (E := E)) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "affine_x_exists",
+          "line": 66,
+          "doc": "",
+          "signature": "lemma affine_x_exists [IsAlgClosed K] (E : EC K) (x : K) : \u2203 y, E.toAffine.Equation x y := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "twoTorsion_ne",
+          "line": 77,
+          "doc": "",
+          "signature": "lemma twoTorsion_ne (E : EC K) : E.twoTorsionPolynomial.toPoly \u2260 0 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "Rep.neg_proj",
+          "line": 87,
+          "doc": "",
+          "signature": "lemma Rep.neg_proj {P Q : E.Pt} {v} (h : P.Rep v) (e : Q.proj = -P.proj) :\n    Q.Rep (E.toProjective.neg v) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "Rep.add_proj",
+          "line": 91,
+          "doc": "",
+          "signature": "lemma Rep.add_proj {P Q Z : E.Pt} {v w} (h : P.Rep v) (h' : Q.Rep w)\n    (e : Z.proj = P.proj + Q.proj) : Z.Rep (E.toProjective.add v w) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "eval_twoTorsion",
+          "line": 96,
+          "doc": "",
+          "signature": "lemma eval_twoTorsion {x y : K} (h : E.toAffine.Equation x y) :\n    E.twoTorsionPolynomial.toPoly.eval x = (2*y + E.a\u2081*x + E.a\u2083) ^ 2 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "eval_twoTorsion_zero",
+          "line": 101,
+          "doc": "",
+          "signature": "lemma eval_twoTorsion_zero {P : E.Pt} (hp : P.IsAff) (h : P.proj = -P.proj) :\n    E.twoTorsionPolynomial.toPoly.eval P.x = 0 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "exists_aux",
+          "line": 110,
+          "doc": "",
+          "signature": "lemma exists_aux [IsAlgClosed K] (P : E.Pt) :\n    \u2203 T : E.Pt, P.proj \u2260 T.proj \u2227 P.proj \u2260 -T.proj \u2227 T.proj \u2260 -T.proj := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "Rep.add_of_ne",
+          "line": 131,
+          "doc": "",
+          "signature": "lemma Rep.add_of_ne {P Q Z : E.Pt} {v w} (h : P.Rep v) (h' : Q.Rep w)\n    (e : Z.proj = P.proj + Q.proj) (hne : P.proj \u2260 Q.proj) :\n    Z.Rep (E.toProjective.addXYZ v w) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "addXYZ_vanish",
+          "line": 139,
+          "doc": "",
+          "signature": "lemma addXYZ_vanish {v w : Fin 3 \u2192 K} (E : EC K) (h : w \u2248 v) :\n    E.toProjective.addXYZ v w = 0 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "zero_of_field",
+          "line": 156,
+          "doc": "",
+          "signature": "lemma zero_of_field (r : R)\n    (h : \u2200 {L : Type} [Field L] (i : R \u2192+* L), i r = 0) : r = 0 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "realize_proj",
+          "line": 167,
+          "doc": "Make a point in the local ring with prescribed values in all fields, using a coordinate vector that is nonzero at the closed point.",
+          "signature": "lemma realize_proj (r : R \u2192+* K) [IsLocalHom r] (v : Fin 3 \u2192 R)\n    (hv : Unimod (r \u2218 v))\n    (F : \u2200 {L : Type} [Field L] (i : R \u2192+* L), (E.map i).toProjective.Point)\n    (hF : \u2200 {L : Type} [Field L] (i : R \u2192+* L),\n      i \u2218 v \u2260 0 \u2192 \u2203 Z : (E.map i).Pt, Z.Rep (i \u2218 v) \u2227 Z.proj = F i) :\n    \u2203 Z : E.Pt, \u2200 {L : Type} [Field L] (i : R \u2192+* L), (Z.map i).proj = F i := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "realize_neg",
+          "line": 187,
+          "doc": "",
+          "signature": "lemma realize_neg (r : R \u2192+* K) [IsLocalHom r] (P : E.Pt) :\n    \u2203 Z : E.Pt, \u2200 {L : Type} [Field L] (i : R \u2192+* L),\n      (Z.map i).proj = -(P.map i).proj := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "realize_add_ne",
+          "line": 199,
+          "doc": "",
+          "signature": "lemma realize_add_ne (r : R \u2192+* K) [IsLocalHom r] (P Q : E.Pt)\n    (hne : (P.map r).proj \u2260 (Q.map r).proj) :\n    \u2203 Z : E.Pt, \u2200 {L : Type} [Field L] (i : R \u2192+* L),\n      (Z.map i).proj = (P.map i).proj + (Q.map i).proj := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "Good",
+          "line": 221,
+          "doc": "",
+          "signature": "def Good {E : EC K} (P Q T : E.Pt) : Prop :="
+        },
+        {
+          "kind": "lemma",
+          "name": "Good.cast",
+          "line": 224,
+          "doc": "",
+          "signature": "lemma Good.cast {E E' : EC K} (h : E = E') (P Q T : E.Pt) :\n    Good (P.cast h) (Q.cast h) (T.cast h) \u2194 Good P Q T := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "realize_sub",
+          "line": 227,
+          "doc": "",
+          "signature": "lemma realize_sub [IsLocalRing R] [_root_.IsReduced R] {E : EC R}\n    (r : R \u2192+* K) [IsLocalHom r] (P Q T : E.Pt)\n    (h : Good (P.map r) (Q.map r) (T.map r)) :\n    \u2203 Z : E.Pt, \u2200 {L : Type} [Field L] (i : R \u2192+* L),\n      (Z.map i).proj = (P.map i).proj - (Q.map i).proj := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "fieldSub",
+          "line": 251,
+          "doc": "",
+          "signature": "def fieldSub {E : EC K} (P Q : E.Pt) : E.Pt :="
+        },
+        {
+          "kind": "lemma",
+          "name": "proj_fieldSub",
+          "line": 254,
+          "doc": "",
+          "signature": "lemma proj_fieldSub {E : EC K} (P Q : E.Pt) :\n    (fieldSub P Q).proj = P.proj-Q.proj :="
+        },
+        {
+          "kind": "theorem",
+          "name": "exists_sub",
+          "line": 264,
+          "doc": "",
+          "signature": "theorem exists_sub :\n    let E := family\n    \u2203 f : E.scheme.prod E.scheme \u27f6 E.scheme,\n      \u2200 {K : Type} [Field K] [IsAlgClosed K] (i : A \u2192+* K)\n          (x y : E.scheme.pt (Sp.pt i)),\n        E.points i (f.pt (pairPt x y)) =\n          Pt.fieldSub (E.points i x) (E.points i y) := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "op",
+          "line": 298,
+          "doc": "",
+          "signature": "def op (i : A \u2192+* R) (P Q : (family.map i).Pt) : (family.map i).Pt :="
+        },
+        {
+          "kind": "lemma",
+          "name": "op_map",
+          "line": 302,
+          "doc": "",
+          "signature": "lemma op_map (i : A \u2192+* R) (P Q : (family.map i).Pt) (f : R \u2192+* S) :\n    (op i P Q).map f = op (f.comp i) (P.map f) (Q.map f) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "op_proj",
+          "line": 307,
+          "doc": "",
+          "signature": "lemma op_proj [IsAlgClosed K] (i : A \u2192+* K) (P Q : (family.map i).Pt) :\n    (op i P Q).proj = P.proj - Q.proj := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "hit",
+          "line": 311,
+          "doc": "",
+          "signature": "theorem hit (E : EC R) : \u2203 i, family.map i = E :="
+        },
+        {
+          "kind": "lemma",
+          "name": "sub_op'",
+          "line": 328,
+          "doc": "",
+          "signature": "lemma sub_op' {E : EC R} (i : A \u2192+* R) (e : family.map i = E) (P Q : E.Pt) :\n    P - Q = (op i (P.cast e.symm) (Q.cast e.symm)).cast e := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "sub_op",
+          "line": 333,
+          "doc": "",
+          "signature": "lemma sub_op (i : A \u2192+* R) (P Q : (family.map i).Pt) :\n    P - Q = op i P Q := sub_op' i rfl .."
+        },
+        {
+          "kind": "lemma",
+          "name": "proj_sub_ac",
+          "line": 355,
+          "doc": "",
+          "signature": "private lemma proj_sub_ac [IsAlgClosed K] {E : EC K} (P Q : E.Pt) :\n    (P - Q).proj = P.proj - Q.proj := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "fieldSub_map",
+          "line": 360,
+          "doc": "",
+          "signature": "lemma fieldSub_map {E : EC K} (P Q : E.Pt) (f : K \u2192+* L) :\n    (fieldSub P Q).map f = fieldSub (P.map f) (Q.map f) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "identity_three",
+          "line": 399,
+          "doc": "",
+          "signature": "theorem identity_three\n    (F G : \u2200 {B : Type} [CommRing B] (E : EC B), E.Pt \u2192 E.Pt \u2192 E.Pt \u2192 E.Pt)\n    (hf : \u2200 {R S : Type} [CommRing R] [CommRing S] (E : EC R) (P Q T : E.Pt) (i : R \u2192+* S),\n      (F E P Q T).map i = F _ (P.map i) (Q.map i) (T.map i))\n    (hg : \u2200 {R S : Type} [CommRing R] [CommRing S] (E : EC R) (P Q T : E.Pt) (i : R \u2192+* S),\n      (G E P Q T).map i = G _ (P.map i) (Q.map i) (T.map i))"
+        },
+        {
+          "kind": "def",
+          "name": "mapPt",
+          "line": 455,
+          "doc": "",
+          "signature": "def mapPt (E : EC R) (f : R \u2192+* S) : E.Pt \u2192+ (E.map f).Pt where\n  toFun P := P.map f\n  map_add' _ _ := Pt.map_add ..\n  map_zero' := Pt.map_zero _"
+        },
+        {
+          "kind": "def",
+          "name": "projEquiv",
+          "line": 462,
+          "doc": "",
+          "signature": "def projEquiv (E : EC K) : E.Pt \u2243+ E.toProjective.Point :="
+        },
+        {
+          "kind": "def",
+          "name": "affineEquiv",
+          "line": 466,
+          "doc": "",
+          "signature": "def affineEquiv (E : EC K) [DecidableEq K] : E.Pt \u2243+ E.toAffine.Point :="
+        },
+        {
+          "kind": "lemma",
+          "name": "affineEquiv_aff",
+          "line": 469,
+          "doc": "",
+          "signature": "lemma affineEquiv_aff (E : EC K) [DecidableEq K] (x y) (h) :\n    E.affineEquiv (E.aff x y h) =\n      .some x y (Affine.equation_iff_nonsingular.mp h) := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "mapToPt",
+          "line": 514,
+          "doc": "",
+          "signature": "def mapToPt (E : EC R) (f : R \u2192+* S) {F} (h : E.map f = F) : E.Pt \u2192+ F.Pt where\n  toFun P := P.mapTo f h\n  map_add' := Pt.mapTo_add f h\n  map_zero' := Pt.mapTo_zero .."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.Transcendence.Modularity.Euler": {
+      "module": "OAI.NumberTheory.Transcendence.Modularity.Euler",
+      "path": "lean/OAI/NumberTheory/Transcendence/Modularity/Euler.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/Transcendence/Modularity/Euler.lean",
+      "lines": 224,
+      "imports": [],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "eulerCoeff",
+          "line": 27,
+          "doc": "Coefficients of a reciprocal quadratic.",
+          "signature": "def eulerCoeff (t d : R) : \u2115 \u2192 R\n  | 0 => 1\n  | 1 => t\n  | n+2 => t * eulerCoeff t d (n+1) - d * eulerCoeff t d n"
+        },
+        {
+          "kind": "lemma",
+          "name": "eulerCoeff_zero",
+          "line": 33,
+          "doc": "",
+          "signature": "lemma eulerCoeff_zero (t d : R) : eulerCoeff t d 0 = 1 :="
+        },
+        {
+          "kind": "lemma",
+          "name": "eulerCoeff_one",
+          "line": 37,
+          "doc": "",
+          "signature": "lemma eulerCoeff_one (t d : R) : eulerCoeff t d 1 = t :="
+        },
+        {
+          "kind": "lemma",
+          "name": "eulerCoeff_add_two",
+          "line": 40,
+          "doc": "",
+          "signature": "lemma eulerCoeff_add_two (t d : R) (n : \u2115) :\n    eulerCoeff t d (n+2) = t * eulerCoeff t d (n+1) - d * eulerCoeff t d n :="
+        },
+        {
+          "kind": "lemma",
+          "name": "eulerCoeff_map",
+          "line": 44,
+          "doc": "",
+          "signature": "lemma eulerCoeff_map {F : Type*} [FunLike F R S] [RingHomClass F R S]\n    (f : F) (t d : R) (n : \u2115) :\n    f (eulerCoeff t d n) = eulerCoeff (f t) (f d) n := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "eulerCoeff_succ_split",
+          "line": 52,
+          "doc": "",
+          "signature": "lemma eulerCoeff_succ_split (a b : R) (n : \u2115) :\n    eulerCoeff (a+b) (a*b) (n+1) = a * eulerCoeff (a+b) (a*b) n + b^(n+1) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "mk_eulerCoeff",
+          "line": 60,
+          "doc": "",
+          "signature": "lemma mk_eulerCoeff (t d : R) :\n    mk (eulerCoeff t d) = (1 - C t * X + C d * X^2).invOfUnit 1 := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "euler",
+          "line": 76,
+          "doc": "Euler product of reciprocal quadratics.",
+          "signature": "def euler (t d : Nat.Primes \u2192 R) : ArithmeticFunction R :="
+        },
+        {
+          "kind": "lemma",
+          "name": "euler_eq",
+          "line": 81,
+          "doc": "For instance, one may apply this with the index equivalence induced by the norm on the nonzero prime ideals of \u211a.",
+          "signature": "lemma euler_eq (t d : Nat.Primes \u2192 R) {\u03b9 : Type*} (e : \u03b9 \u2243 Nat.Primes) :\n    euler t d = eulerProduct fun i =>\n      ofPowerSeries (e i)\n        ((1 - C (t (e i)) * X + C (d (e i)) * X^2).invOfUnit 1) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "isMultiplicative_euler",
+          "line": 92,
+          "doc": "",
+          "signature": "lemma isMultiplicative_euler : (euler t d).IsMultiplicative :="
+        },
+        {
+          "kind": "lemma",
+          "name": "euler_one",
+          "line": 97,
+          "doc": "",
+          "signature": "lemma euler_one : euler t d 1 = 1 := (isMultiplicative_euler ..).1"
+        },
+        {
+          "kind": "lemma",
+          "name": "euler_prime_pow",
+          "line": 99,
+          "doc": "",
+          "signature": "lemma euler_prime_pow (p : Nat.Primes) (k : \u2115) :\n    euler t d (p.val ^ k) = eulerCoeff (t p) (d p) k := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "euler_prime",
+          "line": 146,
+          "doc": "",
+          "signature": "lemma euler_prime (p : Nat.Primes) : euler t d p.val = t p := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "euler_hecke",
+          "line": 149,
+          "doc": "",
+          "signature": "lemma euler_hecke (p : Nat.Primes) (n : \u2115) :\n    t p * euler t d n = euler t d (p.val * n) +\n      d p * (if p.val \u2223 n then euler t d (n/p.val) else 0) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "eq_euler_iff",
+          "line": 169,
+          "doc": "",
+          "signature": "lemma eq_euler_iff (a : ArithmeticFunction R) :\n    a = euler t d \u2194 a 1 = 1 \u2227 \u2200 (p : Nat.Primes) (n : \u2115),\n      t p * a n = a (p.val * n) + d p * (if p.val \u2223 n then a (n/p.val) else 0) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "map_euler",
+          "line": 191,
+          "doc": "",
+          "signature": "lemma map_euler {F : Type*} [FunLike F R S] [RingHomClass F R S]\n    (f : F) (n : \u2115) :\n    f (euler t d n) = euler (f \u2218 t) (f \u2218 d) n := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "eulerSupport",
+          "line": 202,
+          "doc": "The prime support packaged exactly as a finset of `Nat.Primes`.",
+          "signature": "def eulerSupport (n : \u2115) : Finset Nat.Primes := n.primeFactors.subtype Nat.Prime"
+        },
+        {
+          "kind": "lemma",
+          "name": "mem_eulerSupport",
+          "line": 204,
+          "doc": "",
+          "signature": "lemma mem_eulerSupport {p : Nat.Primes} {n : \u2115} :\n    p \u2208 eulerSupport n \u2194 n.factorization p.val \u2260 0 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "prod_eulerSupport",
+          "line": 209,
+          "doc": "",
+          "signature": "lemma prod_eulerSupport {M : Type*} [CommMonoid M] (n : \u2115) (f : \u2115 \u2192 M) :\n    \u220f p \u2208 eulerSupport n, f p.val = \u220f p \u2208 n.primeFactors, f p :="
+        },
+        {
+          "kind": "lemma",
+          "name": "prod_pow_eulerSupport",
+          "line": 213,
+          "doc": "",
+          "signature": "lemma prod_pow_eulerSupport {n : \u2115} (hn : n \u2260 0) :\n    \u220f p \u2208 eulerSupport n, p.val ^ n.factorization p.val = n := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "euler_prod",
+          "line": 218,
+          "doc": "",
+          "signature": "lemma euler_prod {n : \u2115} (hn : n \u2260 0) :\n    euler t d n = \u220f p \u2208 eulerSupport n, eulerCoeff (t p) (d p) (n.factorization p.val) := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.Transcendence.Modularity.GalEC.Euler": {
+      "module": "OAI.NumberTheory.Transcendence.Modularity.GalEC.Euler",
+      "path": "lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/Euler.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/Euler.lean",
+      "lines": 40,
+      "imports": [],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "Matches",
+          "line": 23,
+          "doc": "Local recipe for the sequence b(n)=a(p^n).",
+          "signature": "def Matches (p : \u2115) [Fact p.Prime] (M : WeierstrassCurve \u211a_[p])\n    [M.IsMinimal \u2124_[p]] (b : \u2115 \u2192 \u2124) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "EulerRecipe",
+          "line": 33,
+          "doc": "",
+          "signature": "def EulerRecipe : Prop :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.Transcendence.Modularity.GalEC.EulerGood": {
+      "module": "OAI.NumberTheory.Transcendence.Modularity.GalEC.EulerGood",
+      "path": "lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/EulerGood.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/EulerGood.lean",
+      "lines": 21,
+      "imports": [
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.Trace"
+      ],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "EulerGoodTheory",
+          "line": 17,
+          "doc": "",
+          "signature": "def EulerGoodTheory : Prop :="
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.Transcendence.Modularity.GalEC.Eventually": {
+      "module": "OAI.NumberTheory.Transcendence.Modularity.GalEC.Eventually",
+      "path": "lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/Eventually.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/Eventually.lean",
+      "lines": 30,
+      "imports": [
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.Trace",
+        "OAI.NumberTheory.Transcendence.Shared.PadicSpread"
+      ],
+      "decls": [
+        {
+          "kind": "lemma",
+          "name": "eventually_gives",
+          "line": 14,
+          "doc": "",
+          "signature": "lemma eventually_gives (E : EC \u211a) :\n    \u2200\u1da0 q : Nat.Primes in cofinite, \u2203 M : EC \u2124_[q], M.Gives E := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.Transcendence.Modularity.GalEC.Model": {
+      "module": "OAI.NumberTheory.Transcendence.Modularity.GalEC.Model",
+      "path": "lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/Model.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/Transcendence/Modularity/GalEC/Model.lean",
+      "lines": 221,
+      "imports": [
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.Integral",
+        "OAI.NumberTheory.Transcendence.Modularity.GalEC.RedPair"
+      ],
+      "decls": [
+        {
+          "kind": "def",
+          "name": "Economical",
+          "line": 22,
+          "doc": "An integral model is economical if any variable change to another integral model has inverse scaling factor integral.",
+          "signature": "def Economical (M : WeierstrassCurve R) : Prop :="
+        },
+        {
+          "kind": "structure",
+          "name": "IsModel",
+          "line": 27,
+          "doc": "",
+          "signature": "structure IsModel (E : WeierstrassCurve K) (M : WeierstrassCurve R) : Prop where\n  iso : \u2203 v : VariableChange K, v \u2022 E = M.map (algebraMap R K)\n  eco : Economical K M"
+        },
+        {
+          "kind": "lemma",
+          "name": "economical_of_semistable",
+          "line": 38,
+          "doc": "",
+          "signature": "lemma economical_of_semistable (h : IsUnit M.\u0394 \u2228 IsUnit M.c\u2084) :\n    Economical K M := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "Economical.change",
+          "line": 45,
+          "doc": "",
+          "signature": "lemma Economical.change (h : Economical K M) (h' : Economical K N)\n    (v : VariableChange K)\n    (e : v \u2022 M.map (algebraMap R K) = N.map (algebraMap R K)) :\n    \u2203 w : VariableChange R, w.map (algebraMap R K) = v \u2227 w \u2022 M = N := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "IsModel.change",
+          "line": 59,
+          "doc": "",
+          "signature": "lemma IsModel.change (h : IsModel E M) (h' : IsModel E N) :\n    \u2203 w : VariableChange R, w \u2022 M = N := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "IsModel.redPair_eq",
+          "line": 67,
+          "doc": "",
+          "signature": "lemma IsModel.redPair_eq (h : IsModel E M) (h' : IsModel E N)\n    {k : Type} [Field k] (i : R \u2192+* k) :\n    redPair (M.map i) = redPair (N.map i) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "model_sq",
+          "line": 81,
+          "doc": "",
+          "signature": "lemma model_sq (M : WeierstrassCurve R) :\n    (M.map i.toRingHom).map (algebraMap S L) =\n      (M.map (algebraMap R K)).map j.toRingHom :="
+        },
+        {
+          "kind": "lemma",
+          "name": "IsModel.transport",
+          "line": 86,
+          "doc": "",
+          "signature": "lemma IsModel.transport (h : IsModel E M) :\n    IsModel (E.map j.toRingHom) (M.map i.toRingHom) where\n  iso := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "economical_integralModel",
+          "line": 111,
+          "doc": "",
+          "signature": "lemma economical_integralModel (E : WeierstrassCurve K) [E.IsMinimal R] [E.IsElliptic] :\n    Economical K (E.integralModel R) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "isModel_integralModel",
+          "line": 127,
+          "doc": "",
+          "signature": "lemma isModel_integralModel [E.IsElliptic] (F : WeierstrassCurve K) [F.IsMinimal R]\n    (hi : \u2203 v : VariableChange K, v \u2022 E = F) :\n    IsModel E (F.integralModel R) := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "model",
+          "line": 133,
+          "doc": "",
+          "signature": "def model : WeierstrassCurve R :="
+        },
+        {
+          "kind": "lemma",
+          "name": "isModel",
+          "line": 136,
+          "doc": "",
+          "signature": "lemma isModel [E.IsElliptic] : IsModel E (model R E) :="
+        },
+        {
+          "kind": "def",
+          "name": "localPair",
+          "line": 142,
+          "doc": "Local parameter pair.",
+          "signature": "def localPair : \u2124 \u00d7 \u2124 :="
+        },
+        {
+          "kind": "lemma",
+          "name": "IsModel.localPair_eq",
+          "line": 147,
+          "doc": "",
+          "signature": "lemma IsModel.localPair_eq [E.IsElliptic] (h : IsModel E M) :\n    localPair R E = redPair (M.map (residue R)) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "localPair_transport",
+          "line": 151,
+          "doc": "",
+          "signature": "lemma localPair_transport (E : WeierstrassCurve K) [E.IsElliptic]\n    {S L : Type} [CommRing S] [Field L] [Algebra S L]\n    [IsDomain S] [IsDiscreteValuationRing S] [IsFractionRing S L]\n    (i : R \u2243+* S) (j : K \u2243+* L)\n    (e : (algebraMap S L).comp i.toRingHom = j.toRingHom.comp (algebraMap R K)) :\n    localPair S (E.map j.toRingHom) = localPair R E := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "redPair_good",
+          "line": 165,
+          "doc": "",
+          "signature": "lemma redPair_good (hg : F.HasGoodReduction R) :\n    redPair (F.reduction R) =\n      ((Nat.card (ResidueField R) : \u2124) + 1 - Nat.card (F.reduction R).toAffine.Point,\n        (Nat.card (ResidueField R) : \u2124)) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "redPair_bad_aux",
+          "line": 172,
+          "doc": "",
+          "signature": "lemma redPair_bad_aux (h : \u00acF.HasGoodReduction R) :\n    \u00ac(F.reduction R).\u0394 \u2260 0 :="
+        },
+        {
+          "kind": "lemma",
+          "name": "c\u2084_reduction_eq_zero",
+          "line": 177,
+          "doc": "",
+          "signature": "lemma c\u2084_reduction_eq_zero :\n    (F.reduction R).c\u2084 = 0 \u2194\n      (valuation K (IsDiscreteValuationRing.maximalIdeal R)) F.c\u2084 < 1 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "redPair_mul",
+          "line": 185,
+          "doc": "",
+          "signature": "lemma redPair_mul (hm : F.HasMultiplicativeReduction R) :\n    redPair (F.reduction R) =\n      ((if F.HasSplitMultiplicativeReduction R then 1 else -1),0) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "redPair_additive",
+          "line": 196,
+          "doc": "",
+          "signature": "lemma redPair_additive (ha : F.HasAdditiveReduction R) :\n    redPair (F.reduction R) = (0,0) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "localPolynomial_eq",
+          "line": 202,
+          "doc": "",
+          "signature": "lemma localPolynomial_eq :\n    E.localPolynomial R =\n      1 - C (localPair R E).1 * X + C (localPair R E).2 * X ^ 2 := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Comm": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Comm",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Approx/Comm.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Approx/Comm.lean",
+      "lines": 36,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Achieve",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Codes",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Task"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "comm",
+          "line": 13,
+          "doc": "",
+          "signature": "public theorem comm : CommTask := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Task": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Task",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Approx/Task.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Approx/Task.lean",
+      "lines": 25,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C08.Approx.Spec",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.ProductDefs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "SplitTask",
+          "line": 13,
+          "doc": "",
+          "signature": "class SplitTask : Prop where\n  split (C : Sheet) [C.Ab] [C.Tensor] [C.Biexact] [C.Rectangle] [C.PureRects]\n    [C.Length] [C.Ranked] [C.ProductLength]\n    (scale : \u2200 r : \u211d, 0 < r \u2192 \u2203 S : C.Ob, S.rk = r) :\n    ApproxSplit C"
+        },
+        {
+          "kind": "class",
+          "name": "CommTask",
+          "line": 19,
+          "doc": "",
+          "signature": "class CommTask : Prop where\n  approx (C : Sheet) [C.Ab] [C.Tensor] [C.Biexact] [C.Rectangle] [C.PureRects]\n    [C.Length] [C.Ranked] [C.ProductLength]\n    (scale : \u2200 r : \u211d, 0 < r \u2192 \u2203 S : C.Ob, S.rk = r) (h : \u211a \u2192+* (1 : C.Ob).End) :\n    ApproxComm C"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Core.PadsProof": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Core.PadsProof",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Core/PadsProof.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Core/PadsProof.lean",
+      "lines": 77,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Clear.Basic",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Slope.BundleSplit",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Action",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Pads",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Theory",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Profile.Mass",
+        "OAI.NumberTheory.BSD.RADCOM.ST.ZFacts"
+      ],
+      "decls": [
+        {
+          "kind": "lemma",
+          "name": "prefix_bound",
+          "line": 21,
+          "doc": "",
+          "signature": "private lemma prefix_bound {A X} {b \u03b5 : \u211d} (hx : W.Reg A X)\n    (hn : \u2200 Y, W.Reg A Y \u2192 Y \u2264 X \u2192 W.deg A Y + b * len Y \u2264 0)\n    (hp : -\u03b5 \u2264 W.deg A X + b * len X) :\n    (W.slope (W.pre A X)).call (-b) + (W.slope (W.pre A X)).put (-b) \u2264 \u03b5 := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "pad",
+          "line": 37,
+          "doc": "",
+          "signature": "private lemma pad [C08.CoreTheory] {R : Rotor W G} [R.Law] [R.action.Scaling]\n    {T : Kernel W G} (h : T.Normal R) (w : T.width = 1) : R.action.PadSupply := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "padTheory",
+          "line": 74,
+          "doc": "",
+          "signature": "public theorem padTheory [C08.CoreTheory] : C08.PadTheory where\n  padSupply R := pad (R.tape_normal 1) (by simp)"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Proof": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Proof",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Persist/Proof.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Persist/Proof.lean",
+      "lines": 114,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C03.Coh.Map",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Loc.Reduction",
+        "OAI.NumberTheory.BSD.RADCOM.C03.Strong.Neutral",
+        "OAI.NumberTheory.BSD.RADCOM.C07.E.Rotation",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Action",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.ChargeDist",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Core.Theory",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Persist.Task"
+      ],
+      "decls": [
+        {
+          "kind": "lemma",
+          "name": "Strong.PreserveCore.mk'",
+          "line": 18,
+          "doc": "",
+          "signature": "lemma Strong.PreserveCore.mk' [W.Strict] [V.Strict] {F : W.Strong V}\n    {\u03a6 : CoreAction W G} {\u03a8 : CoreAction V G} [\u03a8.Basic]\n    (h : \u2200 \u2983A x\u2984, \u03a6.Orbit A x \u2192 \u03a8.Orbit (F.c.ob A) (fun z => F.g.cut (x z))) :\n    F.PreserveCore \u03a6 \u03a8 :="
+        },
+        {
+          "kind": "def",
+          "name": "restrictGerm",
+          "line": 31,
+          "doc": "",
+          "signature": "def restrictGerm (g : (R.push F).Germ) : R.Germ where\n  u := g.u.map fun i : \u211d \u00d7 (V.evalBase P).Site => (i.1, F.site i.2)\n  z := g.z\n  time := tendsto_map'_iff.mpr g.time\n  tendsto := tendsto_map'_iff.mpr g.tendsto\n  avoid A h := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "leak_eq",
+          "line": 44,
+          "doc": "",
+          "signature": "lemma leak_eq (g : (R.push F).Germ) (hb : 0 < b)\n    (hx : \u2200 n, W.Host A (x n)) (hy : \u2200 n, W.Host A (y n)) :\n    (R.push F).rotor.leak g b (F.c.ob A) (fun n => F.g.cut (x n)) (fun n => F.g.cut (y n)) =\n      R.rotor.leak (F.restrictGerm g) b A x y := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "miss_eq",
+          "line": 68,
+          "doc": "",
+          "signature": "lemma miss_eq (g : (R.push F).Germ) (hb : 0 < b)\n    (hx : \u2200 n, W.Host A (x n)) (hy : \u2200 n, W.Host A (y n)) :\n    (R.push F).rotor.miss g b (F.c.ob A) (fun n => F.g.cut (x n)) (fun n => F.g.cut (y n)) =\n      R.rotor.miss (F.restrictGerm g) b A x y :="
+        },
+        {
+          "kind": "lemma",
+          "name": "family",
+          "line": 74,
+          "doc": "",
+          "signature": "lemma family {x} (h : R.rotor.Family A x) :\n    (R.push F).rotor.Family (F.c.ob A) (fun z => F.g.cut (x z)) where\n  neutral := F.neutral h.neutral\n  visible z := F.visible (h.visible z)\n  continuous := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "persistence",
+          "line": 104,
+          "doc": "",
+          "signature": "public theorem persistence [CoreTheory] : Persistence where\n  preserve F _ _ _ R S _ hs compat := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.Amplify": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.Amplify",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Amplify.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Amplify.lean",
+      "lines": 31,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Split.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.LabelDefs",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.FreeUl",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.MapDefs",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.UP.LinkOps"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "AmplifyTask",
+          "line": 17,
+          "doc": "",
+          "signature": "class AmplifyTask [UPTheory] : Prop where\n  amplify\n    (C : Sheet) [C.Tensor] [C.Rectangle] [C.Length] [C.ProductLength] [C.Ab] [C.Complete]\n    {\u03b9 : Type*} [Small.{1} \u03b9] (U : Ultrafilter \u03b9) [FreeUl U]\n    (D : Sheet) [D.Tensor] [D.Rectangle] [D.Length] [D.ProductLength] [D.Ab] [D.Complete]\n    (F : (UP U (fun _ => C)).Map D) [F.Total] [F.PP] [F.LengthPreserving] [F.Sym] [F.IsEquiv]\n    [Splitting C]\n    (K : Type) [MetricSpace K] [Group K] [IsTopologicalGroup K] [CompactSpace K]\n    [MeasurableSpace K] [BorelS..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.AmplifyBuild": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.AmplifyBuild",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/AmplifyBuild.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/AmplifyBuild.lean",
+      "lines": 53,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Amplify",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Descends",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Placed",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.VenueTask"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "spl_descent",
+          "line": 16,
+          "doc": "",
+          "signature": "private theorem spl_descent {C : Sheet} [C.Tensor] [C.Rectangle]\n    [C.Length] [C.Ranked] [Splitting C]\n    {X Y : C.Ob} {A : C.Cut} (ha : A \u2264 (X * Y).full) :\n    \u2203 B, B \u2264 X.full \u2227 dist A ((Slot.right X Y).cut B) * Y.rk \u2264\n      dist ((Slot.right (X * Y) Y).cut A) ((Slot.mid X Y Y).cut A) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "pass",
+          "line": 25,
+          "doc": "",
+          "signature": "private theorem pass\n    [UPTheory]\n    (C : Sheet) [C.Tensor] [C.Rectangle] [C.Length] [C.ProductLength] [C.Ab] [C.Complete]\n    {\u03b9 : Type*} [Small.{1} \u03b9] (U : Ultrafilter \u03b9) [FreeUl U]\n    (D : Sheet) [D.Tensor] [D.Rectangle] [D.Length] [D.ProductLength] [D.Ab] [D.Complete]\n    (F : (UP U (fun _ => C)).Map D) [F.Total] [F.PP] [F.LengthPreserving] [F.Sym] [F.IsEquiv]\n    [Splitting C] :\n    Descends D := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "amplifyTask",
+          "line": 47,
+          "doc": "",
+          "signature": "public theorem amplifyTask [UPTheory] [VenueTask] : AmplifyTask where\n  amplify := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.Combine": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.Combine",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Combine.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Combine.lean",
+      "lines": 55,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Amplify",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Execute",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Install",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Label",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Reduce",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Theory",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Upgrade",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.Map",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Maps.Reflection",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Maps.TensorComp",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.UP.Complete",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.UP.Rectangle"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "split_equiv",
+          "line": 28,
+          "doc": "",
+          "signature": "private theorem split_equiv\n    (C : Sheet) [C.Tensor] [C.Rectangle] [C.Length] [C.ProductLength] [C.Ab] [C.Complete]\n    {\u03b9 : Type u} [Small.{1} \u03b9] (U : Ultrafilter \u03b9) [FreeUl U]\n    (D : Sheet) [D.Tensor] [D.Rectangle] [D.Length] [D.ProductLength] [D.Ab] [D.Complete]\n    (F : (UP U (fun _ => C)).Map D) [F.Total] [F.PP] [F.LengthPreserving] [F.Sym] [F.IsEquiv]\n    [C.FullScale] [C.Sat] [Splitting C] (char : \u211a \u2192+* (1 : C.Ob).End) :\n    RepSplitting D := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "theory",
+          "line": 50,
+          "doc": "",
+          "signature": "public theorem theory : Theory.{u} where\n  splitting := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.Correct": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.Correct",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Correct.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Correct.lean",
+      "lines": 61,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Split.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Sync",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Test",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.VenueTask"
+      ],
+      "decls": [
+        {
+          "kind": "abbrev",
+          "name": "colHost",
+          "line": 19,
+          "doc": "",
+          "signature": "abbrev colHost (B H : C.Ob) := B * (H * H)"
+        },
+        {
+          "kind": "def",
+          "name": "link",
+          "line": 25,
+          "doc": "Link through one column. Use for bipartite tests.",
+          "signature": "def link (T : Label (B * B * H).End K) : Label (pairHost B H).End K :="
+        },
+        {
+          "kind": "def",
+          "name": "meanDist",
+          "line": 29,
+          "doc": "Mean distance under joint label. Use for commuting labels.",
+          "signature": "def meanDist (L M : Label X.End K) : \u211d :="
+        },
+        {
+          "kind": "def",
+          "name": "rectComm",
+          "line": 32,
+          "doc": "",
+          "signature": "def rectComm (L : Label (pairHost B H).End K) : Prop :="
+        },
+        {
+          "kind": "def",
+          "name": "defect",
+          "line": 36,
+          "doc": "",
+          "signature": "def defect (L : Label (pairHost B H).End K) : \u211d :="
+        },
+        {
+          "kind": "def",
+          "name": "Corrected",
+          "line": 41,
+          "doc": "",
+          "signature": "def Corrected (\u03b5 : \u211d) (L : Label (pairHost B H).End K) : Prop :="
+        },
+        {
+          "kind": "class",
+          "name": "CorrectTask",
+          "line": 51,
+          "doc": "If bipartite tests have low rectangle defect, produce a true cocycle on a summand of high mass, close to the link through a column.",
+          "signature": "class CorrectTask : Prop where\n  correct (C : Sheet) [C.Tensor] [C.Rectangle] [C.Length] [C.ProductLength]\n    [C.Ab] [C.Complete] [Splitting C] (tail : Tail C)\n    (K : Type) [Group K] [MetricSpace K] [IsTopologicalGroup K] [CompactSpace K]\n    [MeasurableSpace K] [BorelSpace K] (align : Exchange.Alignable K) :\n    \u2200 \u03b5 : \u211d, 0 < \u03b5 \u2192 \u2203 \u03b4 : \u211d, 0 < \u03b4 \u2227\n    \u2200 {B H : C.Ob}, 0 < B.rk \u2192 0 < H.rk \u2192\n    \u2200 T : Label (B * B * H).End K, Test T \u2192\n    rectComm (link T) \u2227 (defect (link T) \u2264 \u03b4 \u2192 Corrected \u03b5 (link T))"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.CorrectBuild": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.CorrectBuild",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/CorrectBuild.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/CorrectBuild.lean",
+      "lines": 175,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Arena",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Correct",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Good",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.PairVenue"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "via_col",
+          "line": 24,
+          "doc": "",
+          "signature": "private theorem via_col {\u03b9 : Type} {V : Venue C \u03b9}\n    (x y z : V.Patch B) (u v : V.Patch H)\n    (d : x \u2662 y) (e : u \u2662 v) (f : z \u2662 u \u22c8 v) (g : x \u22c8 y \u2662 z \u22c8 (u \u22c8 v))\n    {T : Label (B * B * H).End K} (ht : TestCol T) :\n    ((x \u22c8 z \u22c8 u).incl.lab T).Commutes ((y \u22c8 z \u22c8 v).incl.lab T) := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "entry",
+          "line": 36,
+          "doc": "",
+          "signature": "private def entry (T : Label (B * B * H).End K) (i k : \u2115) : Label A.V.obj.End K :="
+        },
+        {
+          "kind": "theorem",
+          "name": "commute",
+          "line": 39,
+          "doc": "",
+          "signature": "private theorem commute (ht : Test T) :\n    Pairwise fun i j : \u2115 \u00d7 \u2115 => (A.entry T i.1 i.2).Commutes (A.entry T j.1 j.2) := by ..."
+        },
+        {
+          "kind": "def",
+          "name": "joint",
+          "line": 58,
+          "doc": "",
+          "signature": "private def joint (T : Label (B * B * H).End K) : Label A.V.obj.End (Grid K) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "coord_joint",
+          "line": 61,
+          "doc": "",
+          "signature": "private theorem coord_joint (ht : Test T) (i : \u2115 \u00d7 \u2115) :\n    (A.joint T).coord i = A.entry T i.1 i.2 :="
+        },
+        {
+          "kind": "theorem",
+          "name": "meas_shift",
+          "line": 66,
+          "doc": "",
+          "signature": "private theorem meas_shift (p q) : Measurable (shift (K := K) p q) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "equiv",
+          "line": 69,
+          "doc": "",
+          "signature": "private theorem equiv (ht : Test T) (p q : Equiv.Perm \u2115) :\n    (A.motion p q).RelLab (A.joint T) ((A.joint T).map (shift p q)) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "symm",
+          "line": 81,
+          "doc": "",
+          "signature": "private theorem symm (ht : Test T) : SymGrid (A.joint T).prob :="
+        },
+        {
+          "kind": "theorem",
+          "name": "equiv_map",
+          "line": 85,
+          "doc": "",
+          "signature": "private theorem equiv_map (ht : Test T) (p q : Equiv.Perm \u2115)\n    {G : Type} [MeasurableSpace G] {u v : Grid K \u2192 G}\n    (hu : Measurable u) (hv : Measurable v)\n    (eqn : \u2200\u1d50 x \u2202(A.joint T).prob, u (shift p q x) = v x) :\n    (A.motion p q).RelLab ((A.joint T).map u) ((A.joint T).map v) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "compare",
+          "line": 95,
+          "doc": "",
+          "signature": "private theorem compare {X : C.Ob} (x : A.V.Patch X) (L M : Label X.End K)\n    {u v : Grid K \u2192 K} (hu : Measurable u) (hv : Measurable v)\n    (hl : x.incl.lab L = (A.joint T).map u) (hm : x.incl.lab M = (A.joint T).map v) :\n    L.Commutes M \u2227 meanDist L M = \u222b t, dist (u t) (v t) \u2202(A.joint T).prob := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "meas_link",
+          "line": 109,
+          "doc": "",
+          "signature": "private theorem meas_link (i j k) : Measurable (Exchange.link (K := K) i j k) :="
+        },
+        {
+          "kind": "theorem",
+          "name": "link_eq",
+          "line": 112,
+          "doc": "",
+          "signature": "private theorem link_eq (ht : Test T) {i j : \u2115} (_ : i \u2260 j) (k : \u2115) :\n    (A.r i \u22c8 A.r j \u22c8 (A.c k \u22c8 (A.h i k \u22c8 A.h j k))).incl.lab (Split.link T) =\n      (A.joint T).map (Exchange.link i j k) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "rectangle",
+          "line": 124,
+          "doc": "",
+          "signature": "private theorem rectangle (ht : Test T) :\n    rectComm (Split.link T) \u2227 Split.defect (Split.link T) = Exchange.defect (A.joint T).prob := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "correct",
+          "line": 133,
+          "doc": "",
+          "signature": "private theorem correct [C.Ab] [Splitting C] (ht : Test T) {\u03b5 : \u211d}\n    [IsProbabilityMeasure (A.joint T).prob] (h : Alignment (A.joint T).prob \u03b5) :\n    Corrected \u03b5 (Split.link T) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "correctTask",
+          "line": 161,
+          "doc": "",
+          "signature": "public theorem correctTask [VenueTask] : CorrectTask where\n  correct := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.Execute": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.Execute",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Execute.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Execute.lean",
+      "lines": 35,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Label.LimDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C06.Split.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Sync",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Test",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.VenueTask",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.FreeUl",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.MapDefs",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.UP.LinkOps"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "ExecuteTask",
+          "line": 20,
+          "doc": "",
+          "signature": "class ExecuteTask [UPTheory] : Prop where\n  execute\n    (C : Sheet) [C.Tensor] [C.Rectangle] [C.Length] [C.ProductLength] [C.Ab] [C.Complete]\n    {\u03b9 : Type*} [Small.{1} \u03b9] (U : Ultrafilter \u03b9) [FreeUl U]\n    (D : Sheet) [D.Tensor] [D.Rectangle] [D.Length] [D.ProductLength] [D.Ab] [D.Complete]\n    (F : (UP U (fun _ => C)).Map D) [F.Total] [F.PP] [F.LengthPreserving] [F.Sym]\n    [Splitting C] (tail : Tail C)\n    (K : Type) [MetricSpace K] [Group K] [IsTopologicalGroup K] [CompactSpace K]\n    [MeasurableSpace K] [Bo..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.ExecuteBuild": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.ExecuteBuild",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/ExecuteBuild.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/ExecuteBuild.lean",
+      "lines": 242,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Label.LimTensor",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Correct",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Execute",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.PairVenue",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.PatchLabel",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Placed",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.UP.LinkSub"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "div_right",
+          "line": 31,
+          "doc": "",
+          "signature": "theorem div_right {L M N : Label X.End K} (p : IsProd L M N) :\n    (N.pair M).map (fun x => x.1 * x.2\u207b\u00b9) = L := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "link_right",
+          "line": 41,
+          "doc": "",
+          "signature": "theorem link_right [VenueTask] (hx : 0 < X.rk) (hy : 0 < Y.rk)\n    {L : Label (X*X).End K} (p : L.IsCocycle) :\n    link ((Slot.right _ Y).lab L) = (Slot.right _ (colHost X Y)).lab L := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "copy",
+          "line": 55,
+          "doc": "",
+          "signature": "theorem copy [VenueTask] (hx : 0 < X.rk) (hy : 0 < Y.rk)\n    (L : Label X.End K) :\n    (Slot.right _ Y).lab ((Slot.right _ Y).lab L) =\n    (Slot.mid X Y Y).lab ((Slot.right _ Y).lab L) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "meanDist_zero",
+          "line": 65,
+          "doc": "",
+          "signature": "theorem meanDist_zero {L M : Label X.End K} (h : L.Commutes M) :\n    meanDist L M = 0 \u2194 L = M := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "place",
+          "line": 85,
+          "doc": "",
+          "signature": "lemma place {s t} (p : Placed x y s t) (a : x.Lim l L) :\n    y.Lim (fun i => (s i).lab (l i)) (t.lab L) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "prod",
+          "line": 92,
+          "doc": "",
+          "signature": "lemma prod (a : x.Lim l L) (b : x.Lim m M) (c : x.Lim n N)\n    (p : \u2200\u1da0 i in U, IsProd (l i) (m i) (n i)) : IsProd L M N := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "dist_lim",
+          "line": 100,
+          "doc": "",
+          "signature": "lemma dist_lim {X : \u03b9 \u2192 C.Ob} {l m : \u2200 i, Label (X i).End K}\n    (hx : 0 < x.tgt.rk) (a : x.Lim l L) (b : x.Lim m M)\n    (p : \u2200\u1da0 i in U, (l i).Commutes (m i)) :\n    Tendsto (fun i => meanDist (l i) (m i)) U (\ud835\udcdd (meanDist L M)) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "dist_lim_zero",
+          "line": 111,
+          "doc": "",
+          "signature": "lemma dist_lim_zero {X : \u03b9 \u2192 C.Ob} {l m : \u2200 i, Label (X i).End K}\n    (hx : 0 < x.tgt.rk) (a : x.Lim l L) (b : x.Lim m M)\n    (p : \u2200\u1da0 i in U, (l i).Commutes (m i)) (e : L = M) :\n    Tendsto (fun i => meanDist (l i) (m i)) U (\ud835\udcdd 0) := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "splits",
+          "line": 118,
+          "doc": "",
+          "signature": "lemma splits (a : x.Lim l L)\n    {z : \u2200 i, Label (x.src i * x.src i).End K} {Z : Label (x.tgt*x.tgt).End K}\n    (b : (x*x).Lim z Z) (p : \u2200\u1da0 i in U, (z i).Splits (l i)) : Z.Splits L := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "via_summand",
+          "line": 131,
+          "doc": "",
+          "signature": "lemma via_summand {\u03b5 : \u03b9 \u2192 \u211d} (he : Tendsto \u03b5 U (\ud835\udcdd 0))\n    (x : F.UPLink) (hx : 0 < x.tgt.rk)\n    {l : \u2200 i, Label (x.src i * x.src i).End K} {L : Label (x.tgt*x.tgt).End K}\n    (a : (x*x).Lim l L)\n    (Y : \u03b9 \u2192 C.Ob) (f : \u03b9 \u2192 C.Arr) (z : \u2200 i, Label (Y i * Y i).End K)\n    (h : \u2200\u1da0 i in U, (f i :\u2092 Y i \u27f6 x.src i) \u2227 (f i).Mono \u2227\n      (1-\u03b5 i)*(x.src i).rk \u2264 (Y i).rk \u2227 (z i).Intertwines (l i) (f i * f i) \u2227\n      (z i).IsCocycle) :\n    \u2203 M, L.Splits M := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "pick_ae",
+          "line": 165,
+          "doc": "",
+          "signature": "lemma pick_ae {\u03b1 : \u03b9 \u2192 Type*} [\u2200 i, Nonempty (\u03b1 i)] {p : \u2200 i, \u03b1 i \u2192 Prop}\n    (h : \u2200\u1da0 i in U, \u2203 x, p i x) : \u2203 x : \u2200 i, \u03b1 i, \u2200\u1da0 i in U, p i (x i) :="
+        },
+        {
+          "kind": "lemma",
+          "name": "use_corrected",
+          "line": 169,
+          "doc": "",
+          "signature": "lemma use_corrected {\u03b5 : \u03b9 \u2192 \u211d} (he : Tendsto \u03b5 U (\ud835\udcdd 0))\n    (b h : F.UPLink) (hb : 0 < b.tgt.rk) (hh : 0 < h.tgt.rk)\n    {l : \u2200 i, Label (pairHost (b.src i) (h.src i)).End K}\n    {L : Label (b.tgt*b.tgt).End K}\n    (lim : (b*b*(b*(h*h))).Lim l ((Slot.right _ (colHost b.tgt h.tgt)).lab L))\n    (p : \u2200\u1da0 i in U, Corrected (\u03b5 i) (l i)) :\n    \u2203 M, L.Splits M := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "defect_lim",
+          "line": 197,
+          "doc": "For limiting link the row pair cocycle, rectangle defect tends to zero.",
+          "signature": "lemma defect_lim [VenueTask]\n    (b h : F.UPLink) (hb : 0 < b.tgt.rk) (hh : 0 < h.tgt.rk)\n    {l : \u2200 i, Label (pairHost (b.src i) (h.src i)).End K}\n    {L : Label (b.tgt*b.tgt).End K}\n    (lim : (b*b*(b*(h*h))).Lim l ((Slot.right _ (colHost b.tgt h.tgt)).lab L))\n    (p : \u2200\u1da0 i in U, rectComm (l i)) :\n    Tendsto (fun i => defect (l i)) U (\ud835\udcdd 0) := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "executeTask",
+          "line": 220,
+          "doc": "",
+          "signature": "public theorem executeTask [UPTheory] [CorrectTask] [VenueTask] : ExecuteTask where\n  execute := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.Fitting": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.Fitting",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Fitting.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Fitting.lean",
+      "lines": 27,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.LabelDefs",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.ProductDefs"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "FittingTask",
+          "line": 16,
+          "doc": "Decode finite integer eigenvalues with an equivariant label.",
+          "signature": "class FittingTask : Prop where\n  decode {C : Sheet} [C.Tensor] [C.Rectangle] [C.Length] [C.ProductLength]\n    [C.Ab] [C.Complete] (char : \u211a \u2192+* (1 : C.Ob).End)\n    {X : C.Ob} (d : X.End)\n    {I : Type} [Fintype I] [Nonempty I] [MeasurableSpace I] [MeasurableSingletonClass I]\n    (n : I \u21aa \u2115) :\n    \u2203 P : Label X.End I,\n      (\u2200 i, (d - \u2191(n i)).arr.ker \u2264 P.cut {i}) \u2227\n      \u2200 {Y : C.Ob} (s : Slot X Y) (g : Y.End), Commute (s.op d) g \u2192\n        \u2200 A, Commute (s.op (P.event A)) g"
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.FittingBuild": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.FittingBuild",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/FittingBuild.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/FittingBuild.lean",
+      "lines": 95,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Label.Joint",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Fitting",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.FittingOp",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Label"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "run",
+          "line": 22,
+          "doc": "",
+          "signature": "private theorem run (char : \u211a \u2192+* (1 : C.Ob).End)\n    (d : X.End) (n : I \u21aa \u2115) :\n    \u2203 P : Label X.End I,\n      (\u2200 i, (d - \u2191(n i)).arr.ker \u2264 P.cut {i}) \u2227\n      \u2200 {Y : C.Ob} (s : Slot X Y) (g : Y.End), Commute (s.op d) g \u2192\n        \u2200 A, Commute (s.op (P.event A)) g := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "build",
+          "line": 89,
+          "doc": "",
+          "signature": "public theorem build : FittingTask where\n  decode := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.Install": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.Install",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Install.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/Install.lean",
+      "lines": 38,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Label.LimDefs",
+        "OAI.NumberTheory.BSD.RADCOM.C06.Split.Defs",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Exact",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.FreeUl",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.Length.MapDefs",
+        "OAI.NumberTheory.BSD.RADCOM.Cat.UP.LinkOps"
+      ],
+      "decls": [
+        {
+          "kind": "class",
+          "name": "InstallTask",
+          "line": 18,
+          "doc": "",
+          "signature": "class InstallTask [UPTheory] : Prop where\n  install\n    (C : Sheet) [C.Tensor] [C.Rectangle] [C.Length] [C.ProductLength] [C.Ab] [C.Complete]\n    {\u03b9 : Type*} [Small.{1} \u03b9] (U : Ultrafilter \u03b9) [FreeUl U]\n    (D : Sheet) [D.Tensor] [D.Rectangle] [D.Length] [D.ProductLength] [D.Ab] [D.Complete]\n    (F : (UP U (fun _ => C)).Map D) [F.Total] [F.PP] [F.LengthPreserving] [F.Sym] [F.IsEquiv]\n    (char : \u211a \u2192+* (1 : C.Ob).End)\n    (epiLift : EpiLift C)\n    (exactComm : ExactComm C)\n    (K : Type) [MetricSpace K] [Group K]..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    },
+    "OAI.NumberTheory.BSD.RADCOM.C08.Split.InstallBuild": {
+      "module": "OAI.NumberTheory.BSD.RADCOM.C08.Split.InstallBuild",
+      "path": "lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/InstallBuild.lean",
+      "github_url": "https://github.com/openai/math/blob/main/lean/OAI/NumberTheory/BSD/RADCOM/C08/Split/InstallBuild.lean",
+      "lines": 315,
+      "imports": [
+        "OAI.NumberTheory.BSD.RADCOM.C06.Label.Lim",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Install",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Lift",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.PatchLabel",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Placed",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.Read",
+        "OAI.NumberTheory.BSD.RADCOM.C08.Split.VenueTask"
+      ],
+      "decls": [
+        {
+          "kind": "theorem",
+          "name": "mesh",
+          "line": 29,
+          "doc": "",
+          "signature": "theorem mesh {r : \u211d} (hr : 0 < r) :\n    \u2203 (I : Type) (_ : Fintype I) (_ : Nonempty I)\n      (_ : MeasurableSpace I) (_ : MeasurableSingletonClass I)\n      (q : K \u2192 I) (k : I \u2192 K), Measurable q \u2227 \u2200 x, dist x (k (q x)) \u2264 r := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "len_bound",
+          "line": 59,
+          "doc": "",
+          "signature": "theorem len_bound {x : F.UPLink} (hx : 0 < \u03b1 * x.tgt.rk)\n    {a} {f : x.tgt.End} (e : f = 0) (t : x.Arr x a f.arr) :\n    \u2200\u1da0 i in (U : Filter \u03b9), len (a i) \u2264 \u03b1 * (x.src i).rk := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "comm_bound",
+          "line": 65,
+          "doc": "",
+          "signature": "theorem comm_bound {x : F.UPLink} (hx : 0 < \u03b1 * x.tgt.rk)\n    {a b} {f g : x.tgt.End} (t : x.Arr x a f.arr) (s : x.Arr x b g.arr) (e : Commute f g) :\n    \u2200\u1da0 i in (U : Filter \u03b9), len (a i \u229a b i - b i \u229a a i) \u2264 \u03b1 * (x.src i).rk :="
+        },
+        {
+          "kind": "theorem",
+          "name": "badTriple",
+          "line": 70,
+          "doc": "",
+          "signature": "theorem badTriple (bi : Bi K) (hr : 3*r \u2264 \u03b4)\n    (S : I \u2192 Set K) (hS : \u2200 i, MeasurableSet (S i)) (hs : \u2200 i, \u2200 x \u2208 S i, dist x (k i) \u2264 r)\n    {Y : D.Ob} {L M N : Label Y.End K} (p : Label.IsProd L M N)"
+        },
+        {
+          "kind": "theorem",
+          "name": "mid_formula",
+          "line": 88,
+          "doc": "",
+          "signature": "theorem mid_formula (X : C.Ob) (f : (X*X).End) :\n    ((Slot.mid X X X).op f).arr =\n      X.id * X.swap X \u229a f.arr * X.id \u229a X.id * X.swap X := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "flat",
+          "line": 95,
+          "doc": "",
+          "signature": "theorem flat (bi : Bi K) (hr : 3*r \u2264 \u03b4) (ha : 0 < \u03b1)\n    (S : I \u2192 Set K) (hS : \u2200 i, MeasurableSet (S i)) (hs : \u2200 i, \u2200 x \u2208 S i, dist x (k i) \u2264 r)\n    (x : F.UPLink) (hx : 0 < x.tgt.rk)\n    (L : Label (x.tgt * x.tgt).End K) (hL : L.IsCocycle)\n    (p : \u2200 i, I \u2192 (x.src i * x.src i).End)\n    (hp : \u2200 j, Tracks (x*x) (fun i => p i j) (L.event (S j))) :\n    \u2200\u1da0 i in (U : Filter \u03b9), Flat \u03b4 \u03b1 (x.src i) (p i) k := by ..."
+        },
+        {
+          "kind": "abbrev",
+          "name": "Idx",
+          "line": 142,
+          "doc": "",
+          "signature": "abbrev Idx := \u2115 \u00d7 \u2115"
+        },
+        {
+          "kind": "def",
+          "name": "rad",
+          "line": 144,
+          "doc": "",
+          "signature": "def rad (m : \u2115) : \u211d := 1 / ((m : \u211d) + 1)"
+        },
+        {
+          "kind": "lemma",
+          "name": "pos",
+          "line": 146,
+          "doc": "",
+          "signature": "lemma pos (m : \u2115) : 0 < rad m := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "lim_rad",
+          "line": 148,
+          "doc": "",
+          "signature": "lemma lim_rad : Tendsto rad atTop (\ud835\udcdd 0) := tendsto_one_div_add_atTop_nhds_zero_nat"
+        },
+        {
+          "kind": "def",
+          "name": "inner",
+          "line": 150,
+          "doc": "",
+          "signature": "def inner (j : Idx) : Set K := (Metric.ball (denseSeq K j.1) (2 * rad j.2))\u1d9c"
+        },
+        {
+          "kind": "def",
+          "name": "outer",
+          "line": 151,
+          "doc": "",
+          "signature": "def outer (j : Idx) : Set K := (Metric.ball (denseSeq K j.1) (rad j.2))\u1d9c"
+        },
+        {
+          "kind": "lemma",
+          "name": "margin",
+          "line": 153,
+          "doc": "",
+          "signature": "lemma margin {j : Idx} {x y : K} (h : y \u2208 inner j) (d : dist x y \u2264 rad j.2) : x \u2208 outer j := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "detect",
+          "line": 159,
+          "doc": "",
+          "signature": "lemma detect {A : Set K} (h : IsClosed A) :\n    (\u22c2 j : {j // A \u2286 inner j}, outer j.val) \u2286 A := by ..."
+        },
+        {
+          "kind": "lemma",
+          "name": "of_cut",
+          "line": 173,
+          "doc": "",
+          "signature": "lemma of_cut {x : F.UPLink} {T : \u2200 i, Label (x.src i).End K} {L : Label x.tgt.End K}\n    (h : \u2200 j, x.cut (fun i => (T i).cut (inner j)) \u2264 L.cut (outer j)) :\n    x.Lim T L := by ..."
+        },
+        {
+          "kind": "structure",
+          "name": "Candidate",
+          "line": 187,
+          "doc": "",
+          "signature": "structure Candidate (K : Type) [MeasurableSpace K] (X : C.Ob) where\n  S : C.Ob\n  A : C.Ob\n  H : C.Ob\n  s : S.rk = 1\n  a : A.rk = 1\n  h : H.rk = 1\n  T : Label (X*S*A*(X*S*A)*H).End K\n  t : Test T"
+        },
+        {
+          "kind": "def",
+          "name": "Good",
+          "line": 201,
+          "doc": "",
+          "signature": "def Good {X : C.Ob} (c : Candidate K X) (R : Idx \u2192 C.Cut) (n : \u2115) : Prop :="
+        },
+        {
+          "kind": "lemma",
+          "name": "rk_one",
+          "line": 207,
+          "doc": "",
+          "signature": "lemma rk_one (x : F.UPLink) (h : \u2200 i, (x.src i).rk = 1) : x.tgt.rk = 1 :="
+        },
+        {
+          "kind": "def",
+          "name": "near",
+          "line": 210,
+          "doc": "",
+          "signature": "def near (k : I \u2192 K) (j : Idx) (\u03b5 : \u211d) : Set I :="
+        },
+        {
+          "kind": "lemma",
+          "name": "eventual",
+          "line": 214,
+          "doc": "",
+          "signature": "lemma eventual [LiftTask.{u}] [ReadTask] [VenueTask]\n    (char : \u211a \u2192+* (1 : C.Ob).End) (epi : EpiLift C) (ac : ExactComm C)\n    (bi : Bi K) (x : F.UPLink) (hx : 0 < x.tgt.rk)\n    (L : Label (x.tgt * x.tgt).End K) (hL : L.IsCocycle)\n    (R : \u03b9 \u2192 Idx \u2192 C.Cut)\n    (hR : \u2200 j, (x*x).Cut (fun i => R i j) (L.cut (outer j))) (n : \u2115) :\n    \u2200\u1da0 i in (U : Filter \u03b9), \u2203 c : Candidate K (x.src i), Good c (R i) n := by ..."
+        },
+        {
+          "kind": "theorem",
+          "name": "installTask",
+          "line": 286,
+          "doc": "",
+          "signature": "public theorem installTask [UPTheory] [LiftTask.{u}] [ReadTask] [VenueTask] :\n    InstallTask.{u} where\n  install := by ..."
+        }
+      ],
+      "sorry_in_source": false,
+      "axiom_in_source": false,
+      "native_decide_in_source": false,
+      "depth": 2
+    }
+  }
+}
