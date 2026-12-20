@@ -1,1422 +1,689 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>TARSKI | Human-Readable Proofs</title>
-<style>
-  :root {
-    --bg: #000000;
-    --red: #C80815;
-    --red-hi: #FF1E3C;
-    --text: #F4F4F6;
-    --muted: #9696A4;
-    --glass: linear-gradient(155deg, rgba(24, 24, 30, 0.56) 0%, rgba(7, 7, 10, 0.84) 100%);
-    --border: rgba(255, 255, 255, 0.10);
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: #000000;
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
-  }
-  body::before {
-    content: "";
-    position: fixed;
-    inset: -140px 12% auto 12%;
-    height: 440px;
-    background: radial-gradient(ellipse at 50% 25%, rgba(200, 8, 21, 0.18), rgba(200, 8, 21, 0.04) 48%, transparent 72%);
-    filter: blur(56px);
-    pointer-events: none;
-    z-index: 0;
-  }
-  a { color: inherit; text-decoration: none; }
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.88em;
-    color: #FF6B7F;
-    background: rgba(255, 30, 60, 0.10);
-    padding: 1px 6px;
-    border-radius: 5px;
-    word-break: break-word;
-  }
-
-  /* Raycast-style Floating Obsidian Glass Navbar */
-  header.nav {
-    position: fixed;
-    top: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(1180px, calc(100% - 28px));
-    height: 54px;
-    padding: 0 14px 0 20px;
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(24, 24, 30, 0.72) 0%, rgba(10, 10, 14, 0.82) 100%);
-    backdrop-filter: blur(28px) saturate(165%);
-    -webkit-backdrop-filter: blur(28px) saturate(165%);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 16px 40px rgba(0, 0, 0, 0.65);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    z-index: 100;
-  }
-  .brand svg { height: 18px; width: auto; display: block; }
-  .nav-links { display: flex; align-items: center; gap: 4px; }
-  .nav-links a {
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    color: rgba(235, 235, 242, 0.78);
-    padding: 7px 12px;
-    border-radius: 999px;
-    white-space: nowrap;
-    transition: color 0.15s ease, background 0.15s ease;
-  }
-  .nav-links a:hover { color: #FFFFFF; background: rgba(255, 255, 255, 0.09); }
-  .nav-links a.active { color: #FFFFFF; background: rgba(200, 8, 21, 0.24); border: 1px solid rgba(255, 30, 60, 0.42); }
-  .nav-gh {
-    font-size: 12px;
-    font-weight: 500;
-    padding: 7px 14px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #F4F4F6;
-    white-space: nowrap;
-  }
-  .nav-gh:hover { border-color: rgba(255, 30, 60, 0.55); }
-  @media (max-width: 820px) { .nav-links { display: none; } }
-
-  .container {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 0 24px;
-  }
-  main { padding-top: 148px; padding-bottom: 64px; }
-  section[id], div[id="bsd-entry"] { scroll-margin-top: 96px; }
-  html { scroll-padding-top: 96px; scroll-behavior: smooth; }
-
-  .hero { margin-top: 8px; margin-bottom: 42px; }
-  .hero h1 {
-    font-size: clamp(32px, 4.4vw, 52px);
-    font-weight: 700;
-    letter-spacing: -0.035em;
-    line-height: 1.06;
-    margin: 0 0 14px 0;
-    color: #FFFFFF;
-    max-width: 820px;
-  }
-  .hero p {
-    font-size: 16px;
-    line-height: 1.62;
-    color: #A0A0AE;
-    max-width: 720px;
-    margin: 0 0 24px 0;
-  }
-
-  /* Proof Library Selector Bar */
-  .lib-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-    margin-bottom: 48px;
-  }
-  @media (max-width: 780px) { .lib-grid { grid-template-columns: 1fr; } }
-  .lib-card {
-    border-radius: 18px;
-    padding: 20px 22px;
-    background: var(--glass);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    border: 1px solid var(--border);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 16px 40px rgba(0, 0, 0, 0.55);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 10px;
-    height: 100%;
-  }
-  .lib-card.active {
-    border-color: rgba(255, 30, 60, 0.52);
-    box-shadow: inset 0 1px 0 rgba(255, 110, 130, 0.24), 0 16px 42px rgba(200, 8, 21, 0.12);
-  }
-  .lib-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .lib-idx { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #FF4D63; font-weight: 700; }
-  .lib-pill {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(200, 8, 21, 0.16);
-    border: 1px solid rgba(255, 30, 60, 0.42);
-    color: #FF5C72;
-  }
-  .lib-pill.muted { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); color: #9898A6; }
-  .lib-title { font-size: 17px; font-weight: 600; color: #FFFFFF; margin: 0; }
-  .lib-desc { font-size: 13.5px; line-height: 1.55; color: #9A9AA8; margin: 0; }
-
-  /* Symmetric KPI Strip */
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-    margin-bottom: 36px;
-  }
-  @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .stat-card {
-    border-radius: 16px;
-    padding: 18px 20px;
-    background: var(--glass);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid var(--border);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 14px 32px rgba(0, 0, 0, 0.50);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    height: 100%;
-  }
-  .stat-val {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 20px;
-    font-weight: 700;
-    color: #FFFFFF;
-    margin-bottom: 6px;
-  }
-  .stat-val.crimson { color: #FF3B54; }
-  .stat-lbl { font-size: 12.5px; line-height: 1.45; color: #90909E; }
-
-  /* Section Headings */
-  .sec { margin-bottom: 48px; }
-  .sec-title {
-    font-size: clamp(22px, 2.8vw, 30px);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    color: #FFFFFF;
-    margin: 0 0 8px 0;
-  }
-  .sec-sub {
-    font-size: 14.5px;
-    line-height: 1.6;
-    color: #9898A6;
-    max-width: 740px;
-    margin: 0 0 20px 0;
-  }
-
-  /* Equal-height 2-col Spec Grid */
-  .spec-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-    align-items: stretch;
-  }
-  @media (max-width: 900px) { .spec-grid { grid-template-columns: 1fr; } }
-  .glass-panel {
-    border-radius: 18px;
-    padding: 22px 24px;
-    background: var(--glass);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid var(--border);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 46px rgba(0, 0, 0, 0.60);
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-width: 0;
-  }
-  .glass-panel.crimson-edge { border-color: rgba(255, 30, 60, 0.42); }
-  .panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 14px;
-    flex-wrap: wrap;
-  }
-  .panel-title { font-size: 15px; font-weight: 600; color: #FFFFFF; }
-  .panel-file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #FF5C72; }
-  .code-block {
-    flex: 1 1 auto;
-    margin: 0;
-    padding: 16px;
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.58);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-left: 2px solid #FF1E3C;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    line-height: 1.62;
-    color: #E4E4EE;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .audit-rows { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; justify-content: space-between; }
-  .audit-row {
-    padding: 11px 14px;
-    border-radius: 11px;
-    background: rgba(255, 255, 255, 0.025);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-  }
-  .audit-k {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #848494;
-    margin-bottom: 3px;
-  }
-  .audit-v { font-size: 13px; line-height: 1.5; color: #E2E2EC; }
-  .audit-v.warn { color: #FF7589; }
-
-  /* Vector Proof Map */
-  .map-wrap {
-    border-radius: 18px;
-    padding: 18px 20px;
-    margin-bottom: 18px;
-    background: radial-gradient(circle at 50% 45%, rgba(200, 8, 21, 0.11), rgba(5, 5, 8, 0.94) 72%);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 22px 48px rgba(0, 0, 0, 0.66);
-  }
-  .map-wrap svg { width: 100%; height: auto; display: block; shape-rendering: geometricPrecision; }
-  .svg-clickable { cursor: pointer; }
-
-  /* Equal-height 8-Stage Walkthrough */
-  .walk-grid {
-    display: grid;
-    grid-template-columns: minmax(300px, 0.9fr) minmax(360px, 1.1fr);
-    gap: 18px;
-    align-items: stretch;
-  }
-  @media (max-width: 920px) { .walk-grid { grid-template-columns: 1fr; } }
-  .stage-list { display: flex; flex-direction: column; gap: 8px; height: 100%; justify-content: space-between; }
-  .stage-btn {
-    flex: 1 1 auto;
-    width: 100%;
-    text-align: left;
-    border-radius: 12px;
-    padding: 11px 14px;
-    cursor: pointer;
-    display: grid;
-    grid-template-columns: 26px 1fr auto;
-    gap: 10px;
-    align-items: center;
-    background: linear-gradient(155deg, rgba(24, 24, 30, 0.46) 0%, rgba(8, 8, 12, 0.72) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #E4E4EC;
-    transition: border-color 0.15s ease, background 0.15s ease;
-  }
-  .stage-btn:hover { border-color: rgba(255, 255, 255, 0.18); }
-  .stage-btn.active {
-    border-color: rgba(255, 30, 60, 0.58);
-    background: linear-gradient(135deg, rgba(200, 8, 21, 0.22) 0%, rgba(14, 10, 15, 0.86) 100%);
-  }
-  .st-num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #727280; font-weight: 600; }
-  .stage-btn.active .st-num { color: #FF3B54; }
-  .st-title { font-size: 13.5px; font-weight: 600; color: #FFFFFF; line-height: 1.25; }
-  .st-meta { font-size: 11.5px; color: #8E8E9C; margin-top: 2px; }
-  .st-part {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 9.5px;
-    padding: 3px 7px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #A2A2B0;
-    white-space: nowrap;
-  }
-  .stage-btn.active .st-part { border-color: rgba(255, 30, 60, 0.55); color: #FF5C72; background: rgba(200, 8, 21, 0.16); }
-
-  .stage-view {
-    border-radius: 18px;
-    overflow: hidden;
-    background: var(--glass);
-    backdrop-filter: blur(26px);
-    -webkit-backdrop-filter: blur(26px);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 54px rgba(0, 0, 0, 0.68);
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-  .sv-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 13px 20px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.02);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11.5px;
-    flex-wrap: wrap;
-  }
-  .sv-lean { color: #FF5C72; font-weight: 600; }
-  .sv-ch { color: #8E8E9C; }
-  .sv-body {
-    flex: 1 1 auto;
-    padding: 22px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .sv-h { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #FFFFFF; margin: 0; }
-  .sv-lbl {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #7E7E8E;
-    margin-bottom: 5px;
-  }
-  .sv-lbl.hi { color: #FF3B54; }
-  .sv-p { font-size: 14px; line-height: 1.65; color: #E2E2EC; margin: 0; }
-  .sv-formula {
-    padding: 13px 15px;
-    border-radius: 11px;
-    background: rgba(0, 0, 0, 0.56);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-left: 2px solid #FF1E3C;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    line-height: 1.6;
-    color: #F2F2F7;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .sv-nav {
-    display: flex;
-    justify-content: space-between;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-  }
-  .sv-btn {
-    background: rgba(255, 255, 255, 0.05);
-    color: #E4E4EC;
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    border-radius: 999px;
-    padding: 7px 15px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11.5px;
-    cursor: pointer;
-  }
-  .sv-btn:hover { border-color: rgba(255, 30, 60, 0.65); background: rgba(200, 8, 21, 0.16); color: #FFFFFF; }
-
-  /* Symmetric Fixed-Layout Table */
-  .ch-table-wrap {
-    border-radius: 18px;
-    overflow: hidden;
-    background: var(--glass);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    border: 1px solid var(--border);
-  }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; }
-  th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: top; word-wrap: break-word; }
-  th {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #848494;
-    background: rgba(255, 255, 255, 0.02);
-  }
-  col.c1 { width: 11%; }
-  col.c2 { width: 13%; }
-  col.c3 { width: 42%; }
-  col.c4 { width: 34%; }
-  tr:last-child td { border-bottom: none; }
-  td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #FF6B7F; }
-
-  footer {
-    margin-top: 40px;
-    padding-top: 24px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 12px;
-    color: #848494;
-    font-size: 12.5px;
-  }
-
-  /* Definitive navbar clearance + 2-line hero subtitle */
-  header.nav {
-    position: fixed !important;
-    top: 14px !important;
-    height: 54px !important;
-    z-index: 100 !important;
-  }
-  main, main.container {
-    display: block !important;
-    padding-top: 118px !important;
-    padding-bottom: 64px !important;
-  }
-  .hero {
-    margin-top: 0 !important;
-    padding-top: 0 !important;
-    margin-bottom: 40px !important;
-  }
-  .hero h1 {
-    margin-top: 0 !important;
-  }
-  .hero p {
-    max-width: 100% !important;
-    font-size: 16px !important;
-    line-height: 1.6 !important;
-  }
-  @media (max-width: 820px) {
-    .desktop-br { display: none; }
-  }
-  section[id], div[id="bsd-entry"] {
-    scroll-margin-top: 96px !important;
-  }
-  html {
-    scroll-padding-top: 96px !important;
-    scroll-behavior: smooth;
-  }
-
-
-
-/* TARSKI_DECOMP_CSS_START */
-#rosetta { margin-bottom: 52px; }
-.ros-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: stretch;
-}
-@media (max-width: 860px) { .ros-grid { grid-template-columns: 1fr; } }
-.ros-card {
-  border-radius: 16px;
-  padding: 18px 20px;
-  background: var(--glass);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 16px 36px rgba(0, 0, 0, 0.54);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  height: 100%;
-  min-width: 0;
-}
-.ros-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.ros-sym { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 700; color: #FFFFFF; }
-.ros-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(200, 8, 21, 0.16);
-  border: 1px solid rgba(255, 30, 60, 0.42);
-  color: #FF6B7F;
-}
-.ros-meaning { font-size: 13.5px; line-height: 1.58; color: #E2E2EC; margin: 0; }
-.ros-code {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: rgba(0, 0, 0, 0.54);
-  border-left: 2px solid #FF1E3C;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  line-height: 1.5;
-  color: #C8C8D6;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.ros-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #8A8A98; }
-.ros-foot a { color: #FF5C72; }
-.ros-foot a:hover { color: #FFFFFF; }
-
-#decompiler { margin-bottom: 52px; }
-.dc-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.dc-tab {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #C4C4D2;
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.dc-tab.active {
-  background: rgba(200, 8, 21, 0.24);
-  border-color: rgba(255, 30, 60, 0.58);
-  color: #FFFFFF;
-}
-.dc-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.dc-search {
-  flex: 1 1 320px;
-  background: rgba(16, 16, 22, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  color: #F4F4F6;
-  padding: 10px 18px;
-  font-size: 13px;
-  outline: none;
-}
-.dc-search:focus { border-color: rgba(255, 30, 60, 0.65); }
-.dc-count { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #9696A4; }
-.dc-crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  color: #8E8E9C;
-}
-.dc-crumb {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  color: #E4E4EC;
-  border-radius: 999px;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-.dc-crumb:hover { border-color: rgba(255, 30, 60, 0.55); color: #FFFFFF; }
-.dc-grid {
-  display: grid;
-  grid-template-columns: minmax(290px, 0.37fr) minmax(360px, 0.63fr);
-  gap: 18px;
-  align-items: stretch;
-}
-@media (max-width: 920px) { .dc-grid { grid-template-columns: 1fr; } }
-.dc-mod-list {
-  border-radius: 18px;
-  background: var(--glass);
-  backdrop-filter: blur(22px);
-  border: 1px solid var(--border);
-  padding: 10px;
-  height: 620px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.dc-mod-btn {
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: #D8D8E4;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.dc-mod-btn:hover { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.05); }
-.dc-mod-btn.active {
-  border-color: rgba(255, 30, 60, 0.58);
-  background: linear-gradient(135deg, rgba(200, 8, 21, 0.22), rgba(14, 10, 15, 0.88));
-  color: #FFFFFF;
-}
-.dc-mod-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; font-weight: 600; word-break: break-all; }
-.dc-mod-meta { font-size: 11px; color: #8A8A98; display: flex; justify-content: space-between; }
-
-.dc-inspector {
-  border-radius: 18px;
-  background: var(--glass);
-  backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 54px rgba(0, 0, 0, 0.65);
-  height: 620px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.dc-ins-head {
-  padding: 16px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.dc-ins-title { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 700; color: #FFFFFF; word-break: break-all; }
-.dc-ins-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dc-stat-pill {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(200, 8, 21, 0.16);
-  border: 1px solid rgba(255, 30, 60, 0.42);
-  color: #FF6B7F;
-}
-.dc-gh-link {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #FFFFFF;
-}
-.dc-gh-link:hover { border-color: #FF2A45; }
-.dc-ins-body { flex: 1 1 auto; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
-.dc-imp-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
-.dc-imp-btn {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  color: #D4D4E0;
-  cursor: pointer;
-}
-.dc-imp-btn.loaded { border-color: rgba(255, 30, 60, 0.45); color: #FF7589; }
-.dc-imp-btn.loaded:hover { background: rgba(200, 8, 21, 0.18); color: #FFFFFF; }
-.dc-decl {
-  padding: 13px 15px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.46);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.dc-decl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.dc-decl-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dc-kind {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(200, 8, 21, 0.18);
-  border: 1px solid rgba(255, 30, 60, 0.42);
-  color: #FF6B7F;
-}
-.dc-dname { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 700; color: #FFFFFF; word-break: break-all; }
-.dc-line { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #9696A4; }
-.dc-line:hover { color: #FF5C72; }
-.dc-doc { font-size: 13px; line-height: 1.55; color: #B8B8C6; margin: 0; }
-.dc-sig {
-  margin: 0;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: rgba(8, 8, 12, 0.9);
-  border-left: 2px solid #FF1E3C;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  line-height: 1.52;
-  color: #E4E4EE;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* Full 13,162-file search table */
-.all-cone-wrap {
-  display: none;
-  border-radius: 18px;
-  overflow: hidden;
-  background: var(--glass);
-  backdrop-filter: blur(22px);
-  border: 1px solid var(--border);
-}
-.all-cone-wrap.open { display: block; }
-.all-cone-foot {
-  padding: 12px 18px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  color: #9696A4;
-}
-/* TARSKI_DECOMP_CSS_END */
-
-</style>
-<!-- TARSKI_KATEX_START -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TARSKI | Human-Readable Mathematical Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
 <style>
-.bp-section {
-  margin: 28px 0 36px;
-  padding: 24px;
-  border-radius: 20px;
-  background: rgba(12, 12, 15, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 50px rgba(0, 0, 0, 0.65);
+:root {
+  --bg: #000000;
+  --sidebar: #050507;
+  --surface: #0a0a0e;
+  --line: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --text: #f4f4f6;
+  --muted: #8f8f99;
+  --dim: #585862;
+  --crimson: #c80815;
+  --crimson-hi: #ff1e3c;
+  --emerald: #22c55e;
+  --amber: #f59e0b;
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --serif: 'Newsreader', Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  height: 100%;
+  overflow: hidden;
+}
+
+#math-rain {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Consistent Top Bar */
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  background: rgba(5, 5, 8, 0.86);
+  border-bottom: 1px solid var(--line);
   backdrop-filter: blur(22px);
 }
-.bp-header {
+.topbar-left {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  margin-bottom: 18px;
+  align-items: center;
+  gap: 18px;
 }
-.bp-title {
-  margin: 0;
-  font-size: 1.45rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-}
-.bp-sub {
-  margin: 6px 0 0;
-  font-size: 0.92rem;
-  color: #a1a1aa;
-  max-width: 760px;
-  line-height: 1.5;
-}
-.bp-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
-}
-.bp-stat {
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.bp-stat-val {
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-}
-.bp-stat-val.crimson { color: #ff2e4c; }
-.bp-stat-lbl {
-  margin-top: 3px;
-  font-size: 0.78rem;
-  color: #a1a1aa;
-}
-.bp-grid {
-  display: grid;
-  grid-template-columns: 240px 330px minmax(0, 1fr);
-  gap: 14px;
-  align-items: stretch;
-}
-.bp-col {
-  display: flex;
-  flex-direction: column;
-  border-radius: 16px;
-  background: rgba(6, 6, 8, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  min-height: 620px;
-  max-height: 760px;
-}
-.bp-col-head {
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.02);
+.topbar-logo { display: flex; align-items: center; text-decoration: none; }
+.topbar-logo svg { height: 18px; width: auto; display: block; }
+.topbar-sep { width: 1px; height: 18px; background: var(--line-strong); }
+.topbar-section {
+  font-family: var(--mono);
   font-size: 0.76rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #d4d4d8;
+  color: var(--muted);
+  letter-spacing: 0.04em;
 }
-.bp-scroll {
-  overflow-y: auto;
-  flex: 1;
-  padding: 8px;
-}
-.bp-part-lbl {
-  padding: 8px 8px 4px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: #ff2e4c;
-}
-.bp-ch-btn {
-  width: 100%;
-  text-align: left;
-  padding: 9px 10px;
-  margin-bottom: 4px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #e4e4e7;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.bp-ch-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-.bp-ch-btn.active {
-  background: rgba(200, 8, 21, 0.18);
-  border-color: rgba(255, 30, 60, 0.45);
-}
-.bp-ch-top {
+.topbar-nav {
   display: flex;
-  justify-content: space-between;
-  font-size: 0.74rem;
+  align-items: center;
+  gap: 6px;
+}
+.topbar-nav a {
+  text-decoration: none;
   color: #a1a1aa;
-  margin-bottom: 2px;
+  font-size: 0.83rem;
+  font-weight: 500;
+  padding: 6px 13px;
+  border-radius: 999px;
+  transition: all 0.15s ease;
 }
-.bp-ch-name {
-  font-size: 0.82rem;
-  font-weight: 600;
+.topbar-nav a:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
+.topbar-nav a.active {
   color: #ffffff;
-  line-height: 1.3;
+  background: rgba(200, 8, 21, 0.18);
+  border: 1px solid rgba(255, 30, 60, 0.38);
 }
-.bp-controls {
-  padding: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+.topbar-gh {
+  text-decoration: none;
+  color: #f4f4f5;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+.topbar-gh:hover { background: #ffffff; color: #000000; }
+
+/* Two-Column GPU-Glossary Encyclopedia Shell */
+.shell {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: calc(100vh - 60px);
+  margin-top: 60px;
+}
+
+/* Left Table of Contents Sidebar */
+.sidebar {
+  background: rgba(5, 5, 8, 0.9);
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  height: 100%;
+  overflow: hidden;
+  backdrop-filter: blur(18px);
 }
-.bp-search {
+.sb-search-wrap {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.sb-search {
   width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.035);
   color: #ffffff;
-  font-size: 0.83rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
   outline: none;
 }
-.bp-search:focus {
-  border-color: rgba(255, 30, 60, 0.6);
+.sb-search:focus { border-color: rgba(255, 30, 60, 0.55); }
+.sb-tree {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 12px 32px;
 }
-.bp-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.bp-pill {
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: 0.71rem;
+.sb-group {
+  font-family: var(--mono);
+  font-size: 0.66rem;
   font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.03);
-  color: #d4d4d8;
-  cursor: pointer;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  padding: 16px 10px 6px;
 }
-.bp-pill.active {
-  background: #c80815;
-  border-color: #ff1e3c;
-  color: #ffffff;
-}
-.bp-stmt-btn {
+.sb-group:first-child { padding-top: 4px; }
+.sb-item {
   width: 100%;
   text-align: left;
-  padding: 10px;
-  margin-bottom: 5px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  background: rgba(255, 255, 255, 0.02);
-  color: #e4e4e7;
+  border: 0;
+  background: transparent;
+  color: #a1a1aa;
+  font-family: var(--sans);
+  font-size: 0.83rem;
+  padding: 8px 10px;
+  border-radius: 7px;
   cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background 0.12s ease, color 0.12s ease;
+  line-height: 1.35;
 }
-.bp-stmt-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
+.sb-item:hover { background: rgba(255, 255, 255, 0.045); color: #ffffff; }
+.sb-item.active {
+  background: rgba(200, 8, 21, 0.18);
+  color: #ffffff;
+  font-weight: 500;
+  box-shadow: inset 2px 0 0 var(--crimson-hi);
 }
-.bp-stmt-btn.active {
-  background: rgba(200, 8, 21, 0.16);
-  border-color: rgba(255, 30, 60, 0.5);
+.sb-num {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--dim);
+  min-width: 24px;
 }
-.bp-stmt-meta {
+.sb-item.active .sb-num { color: var(--crimson-hi); }
+.sb-meta {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* Spacious Right Reading Canvas */
+.reader {
+  height: 100%;
+  overflow-y: auto;
+  padding: 48px 64px 96px;
+  background: rgba(2, 2, 4, 0.68);
+}
+.reader-inner {
+  max-width: 920px;
+  margin: 0 auto;
+}
+.crumb {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--dim);
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.crumb button {
+  background: transparent;
+  border: 0;
+  color: #a1a1aa;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  cursor: pointer;
+  padding: 0;
+}
+.crumb button:hover { color: #ffffff; text-decoration: underline; }
+.doc-h1 {
+  margin: 0 0 14px;
+  font-size: clamp(1.9rem, 3.2vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
+  color: #ffffff;
+}
+.doc-lead {
+  margin: 0 0 32px;
+  font-size: 1.04rem;
+  line-height: 1.65;
+  color: #a1a1aa;
+  max-width: 780px;
+}
+
+/* Interactive Dot-Matrix Emblem Stage (Landing View) */
+.emblem-stage {
+  margin: 8px 0 36px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(6, 6, 9, 0.85);
+  overflow: hidden;
+  position: relative;
+}
+#emblem-canvas {
+  width: 100%;
+  height: 290px;
+  display: block;
+}
+.emblem-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  font-size: 0.71rem;
-  color: #a1a1aa;
-  margin-bottom: 3px;
+  font-family: var(--mono);
+  font-size: 0.73rem;
+  color: var(--muted);
 }
-.bp-kind {
-  font-weight: 700;
-  color: #f4f4f5;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+
+/* Clean Telemetry Strip */
+.tel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  margin: 28px 0 36px;
 }
-.bp-stmt-title {
-  font-size: 0.83rem;
+.tel-cell {
+  padding: 18px 20px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: rgba(8, 8, 12, 0.65);
+}
+.tel-val {
+  font-size: 1.45rem;
   font-weight: 600;
   color: #ffffff;
-  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
-.bp-dot {
+.tel-val.crimson { color: var(--crimson-hi); }
+.tel-lbl {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Clean Filter Pills */
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.025);
+  color: #a1a1aa;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.pill:hover { color: #ffffff; border-color: rgba(255, 255, 255, 0.3); }
+.pill.active {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+  font-weight: 600;
+}
+
+/* Spacious Statement List Rows */
+.stmt-list {
+  border-top: 1px solid var(--line);
+}
+.stmt-row {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 18px 14px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 150px;
+  gap: 16px;
+  align-items: center;
+  transition: background 0.14s ease;
+}
+.stmt-row:hover { background: rgba(255, 255, 255, 0.035); }
+.sr-kind {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #e4e4e7;
+}
+.sr-title {
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: #ffffff;
+  line-height: 1.4;
+}
+.sr-sub {
+  font-family: var(--mono);
+  font-size: 0.73rem;
+  color: var(--dim);
+  margin-top: 3px;
+}
+.sr-right {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
+/* Status Dots & Badges */
+.dot {
   display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  margin-right: 5px;
+  margin-right: 6px;
 }
-.bp-dot.spine { background: #ff1e3c; }
-.bp-dot.direct { background: #22c55e; }
-.bp-dot.subtree { background: #f59e0b; }
-.bp-dot.outside { background: #71717a; }
-.bp-detail {
-  padding: 18px;
-  overflow-y: auto;
-  flex: 1;
-}
-.bp-badge-row {
+.dot.spine { background: var(--crimson-hi); }
+.dot.direct { background: var(--emerald); }
+.dot.subtree { background: var(--amber); }
+.dot.outside { background: #71717a; }
+
+.tag-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
-  align-items: center;
+  margin-bottom: 22px;
 }
-.bp-badge {
-  padding: 4px 10px;
-  border-radius: 999px;
+.tag {
+  font-family: var(--mono);
   font-size: 0.73rem;
-  font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e4e4e7;
-}
-.bp-badge.spine { background: rgba(200, 8, 21, 0.22); border-color: rgba(255, 30, 60, 0.5); color: #ffd6dc; }
-.bp-badge.direct { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.4); color: #bbf7d0; }
-.bp-badge.subtree { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
-.bp-detail-h {
-  margin: 0 0 10px;
-  font-size: 1.18rem;
-  font-weight: 700;
-  color: #ffffff;
-}
-.bp-math-box {
-  padding: 16px;
-  border-radius: 14px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: #f4f4f5;
-  font-size: 0.93rem;
-  line-height: 1.65;
+  color: #d4d4d8;
+}
+.tag.spine { border-color: rgba(255, 30, 60, 0.5); color: #ffd6dc; background: rgba(200, 8, 21, 0.16); }
+.tag.direct { border-color: rgba(34, 197, 94, 0.45); color: #bbf7d0; background: rgba(34, 197, 94, 0.1); }
+.tag.subtree { border-color: rgba(245, 158, 11, 0.45); color: #fde68a; background: rgba(245, 158, 11, 0.1); }
+
+/* Publication-Grade Math Reading Box */
+.math-card {
+  padding: 28px 32px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(10, 10, 15, 0.88);
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  line-height: 1.75;
+  color: #f4f4f6;
   overflow-x: auto;
-  margin-bottom: 16px;
+  margin-bottom: 32px;
 }
-.bp-subhead {
-  margin: 16px 0 8px;
-  font-size: 0.75rem;
-  font-weight: 700;
+.sec-h2 {
+  margin: 34px 0 12px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #a1a1aa;
+  color: var(--muted);
 }
-.bp-dep-wrap {
+.dep-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 16px;
 }
-.bp-dep-chip {
-  padding: 5px 10px;
+.dep-chip {
+  padding: 7px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
   color: #e4e4e7;
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
 }
-.bp-dep-chip:hover {
-  border-color: #ff1e3c;
-  color: #ffffff;
+.dep-chip:hover { border-color: var(--crimson-hi); color: #ffffff; }
+
+/* Code / Lean Anchor Blocks */
+.lean-block {
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(8, 8, 12, 0.9);
+  margin-bottom: 14px;
+  overflow: hidden;
 }
-.bp-lean-card {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  margin-bottom: 10px;
-}
-.bp-lean-top {
+.lean-block-head {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
-.bp-lean-mod {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+.lean-mod {
+  font-family: var(--mono);
   font-size: 0.8rem;
   color: #ff6b81;
   word-break: break-all;
 }
-.bp-lean-link {
-  font-size: 0.76rem;
-  font-weight: 600;
+.lean-gh {
+  font-family: var(--mono);
+  font-size: 0.74rem;
   color: #ffffff;
   text-decoration: none;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(200, 8, 21, 0.25);
-  border: 1px solid rgba(255, 30, 60, 0.45);
+  padding: 4px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.05);
 }
-.bp-lean-link:hover {
-  background: #c80815;
-}
-.bp-lean-sig {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.55);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.76rem;
+.lean-gh:hover { background: #ffffff; color: #000000; }
+.lean-code {
+  margin: 0;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
   color: #d4d4d8;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
 }
-.bp-note {
-  font-size: 0.82rem;
-  color: #a1a1aa;
-  margin: 6px 0 12px;
-  line-height: 1.45;
+
+/* Rosetta & Cone Tables */
+.rosetta-card {
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--line);
 }
-@media (max-width: 1080px) {
-  .bp-grid { grid-template-columns: 1fr; }
-  .bp-col { min-height: 320px; max-height: 480px; }
-  .bp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rosetta-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.rosetta-name {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+.rosetta-role {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--crimson-hi);
+  text-transform: uppercase;
+}
+.rosetta-desc {
+  margin: 0 0 12px;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: #c4c4cc;
+}
+table.cone-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+table.cone-tbl th {
+  text-align: left;
+  padding: 11px 12px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  border-bottom: 1px solid var(--line-strong);
+}
+table.cone-tbl td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: #d4d4d8;
+}
+table.cone-tbl td a { color: #ff6b81; text-decoration: none; }
+table.cone-tbl td a:hover { text-decoration: underline; }
+
+.btn-white {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #000000;
+  font-weight: 600;
+  font-size: 0.84rem;
+  border: 0;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn-white:hover { background: #e4e4e7; }
+
+@media (max-width: 960px) {
+  html, body { overflow: auto; height: auto; }
+  .shell { grid-template-columns: 1fr; height: auto; }
+  .sidebar { height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .reader { padding: 28px 20px 64px; height: auto; }
+  .tel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stmt-row { grid-template-columns: 1fr; gap: 6px; }
+  .sr-right { text-align: left; }
+  .topbar-nav { display: none; }
 }
 </style>
-<!-- TARSKI_KATEX_END -->
 </head>
 <body>
-<header class="nav">
-  <a class="brand" href="index.html">
-    <svg width="146" height="24" viewBox="0 0 146 24" aria-label="TARSKI" fill="#C80815">
+
+<canvas id="math-rain"></canvas>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <a href="index.html" class="topbar-logo"><svg width="146" height="24" viewBox="0 0 146 24" aria-label="TARSKI" fill="#C80815">
       <path d="M0 2 H22 V5.1 H12.6 V22 H9.4 V5.1 H0 Z"/>
       <path d="M36 1.5 L47.5 22 H43.8 L36 7.8 L28.2 22 H24.5 Z"/>
-      <path d="M55 2 H69 C73.5 2 76.2 4.3 76.2 8.2 C76.2 11.4 74.2 13.6 70.8 14.2 L77 22 H72.8 L67.1 14.5 H58.2 V22 H55 Z M58.2 5 V11.5 H68.4 C71.1 11.5 72.8 10.3 72.8 8.2 C72.8 6.1 71.1 5 68.4 5 Z"/>
-      <path d="M98.5 2 H86.5 C83.5 2 81.5 4 81.5 7.2 C81.5 10.2 83.2 11.9 87 12.6 L93.2 13.7 C95.6 14.1 96.8 15.1 96.8 16.9 C96.8 18.8 95.3 19.3 92.8 19.3 H81.8 V22 H93.2 C97.6 22 100.2 20 100.2 16.5 C100.2 13.1 98 11.3 94 10.6 L87.8 9.5 C85.6 9.1 84.8 8.4 84.8 7 C84.8 5.4 86.1 4.7 88.2 4.7 H98.5 Z"/>
-      <path d="M107.5 2 H110.7 V11.2 L121.6 2 H126 L115.2 11.4 L126.8 22 H122.4 L112.8 13.4 L110.7 15.2 V22 H107.5 Z"/>
-      <path d="M135 2 H138.2 V22 H135 Z"/>
-    </svg>
-  </a>
-  <nav class="nav-links">
-    <a href="index.html">Home</a>
-    <a href="index.html#hall-of-fame">Hall of Fame</a>
+      <path d="M54 2 H57.2 V22 H54 Z M57.2 2 H66.2 C71.6 2 74.6 4.7 74.6 8.6 C74.6 12.1 72 14.5 67.4 14.9 L75 22 H70.6 L60.2 12.2 H66 C69.4 12.2 71.3 10.8 71.3 8.6 C71.3 6.3 69.4 5.1 66 5.1 H57.2 Z"/>
+      <path d="M86.8 2 H101.5 V5.1 H87.2 C84.7 5.1 83.4 6.2 83.4 7.8 C83.4 9.5 84.7 10.4 87.2 10.4 H95.6 C100.3 10.4 102.9 12.7 102.9 16.2 C102.9 19.7 100.1 22 95.4 22 H80.5 V18.9 H95 C97.9 18.9 99.6 17.8 99.6 16.1 C99.6 14.4 97.9 13.5 95 13.5 H86.8 C82.5 13.5 80.1 11.2 80.1 7.8 C80.1 4.4 82.6 2 86.8 2 Z"/>
+      <path d="M110 2 H113.2 V22 H110 Z M128.5 2 L117.2 12 L129 22 H124.2 L113.8 12.7 V11.3 L123.9 2 Z"/>
+      <path d="M136 2 H139.2 V22 H136 Z"/>
+    </svg></a>
+    <div class="topbar-sep"></div>
+    <span class="topbar-section">BSD Blueprint &amp; Cone Encyclopedia</span>
+  </div>
+  <nav class="topbar-nav">
+    <a href="index.html#engine">Engine</a>
+    <a href="index.html#canon">Canon</a>
     <a href="index.html#ledger">1,000 Audits</a>
-    <a href="index.html#trust">Why Trust It</a>
-    <a class="active" href="proofs.html">Human-Readable</a>
+    <a href="index.html#soundness">Soundness</a>
+    <a href="proofs.html" class="active">Human-Readable</a>
   </nav>
-  <a class="nav-gh" href="https://github.com/Maxirex2609/Tarski" target="_blank" rel="noopener">GitHub</a>
+  <a class="topbar-gh" href="https://github.com/Maxirex2609/Tarski" target="_blank" rel="noopener">GitHub</a>
 </header>
 
-<main class="container">
-  <section class="hero">
-    <h1>Human-Readable Proof Library</h1>
-    <p>Complex Lean 4 formalizations translated into clear, step-by-step mathematical exposition.<br class="desktop-br" />
-    Every section stays anchored to the exact Lean theorem spine, with honest verification status and zero hidden assumptions.</p>
-  </section>
-
-  <div class="lib-grid">
-    <a class="lib-card active" href="#bsd-entry">
-      <div class="lib-top">
-        <span class="lib-idx">ENTRY 01</span>
-        <span class="lib-pill">LIVE BLUEPRINT</span>
-      </div>
-      <h2 class="lib-title">Birch and Swinnerton-Dyer Rank Conjecture (openai/math)</h2>
-      <p class="lib-desc">896-page manuscript and 11,816-file Lean 4 formalization mapped across 8 interactive stages, from modularity to rank equality.</p>
-    </a>
-    <div class="lib-card">
-      <div class="lib-top">
-        <span class="lib-idx">ENTRY 02</span>
-        <span class="lib-pill muted">COMING NEXT</span>
-      </div>
-      <h2 class="lib-title">Add Next Formalized Theorem</h2>
-      <p class="lib-desc">This library hosts human-readable translations for any major theorem audited by TARSKI. Future entries from Hall of Fame and open research will appear here.</p>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sb-search-wrap">
+      <input type="text" id="sb-search" class="sb-search" placeholder="Search 597 statements or labels...">
     </div>
-  </div>
+    <div class="sb-tree" id="sb-tree">Loading table of contents...</div>
+  </aside>
 
-  <section id="bsd-entry" class="sec">
-    <h2 class="sec-title">01. Birch and Swinnerton-Dyer Rank Proof (over Q)</h2>
-    <p class="sec-sub">Claimed equality: <code>rank E(Q) = ord_{s=1} L(E, s)</code> for every elliptic curve E over Q. Anchored 1-to-1 to <code>openai/math</code> Family 386 (Dec 19, 2026).</p>
-
-    <div class="stats">
-      <div class="stat-card">
-        <div class="stat-val">13,162</div>
-        <div class="stat-lbl">Exact WeakBSD cone files (1,818,206 lines | 181,347 decls)</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-val">0 / 13,162</div>
-        <div class="stat-lbl">Static sorry, axiom, native_decide, or unsafe hits across 1.82M lines</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-val">Pure Mathlib</div>
-        <div class="stat-lbl">Target theorem statement uses 0 custom spec definitions</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-val crimson">nanoda: false</div>
-        <div class="stat-lbl">OpenAI BSD.json disabled nanoda; full 4-kernel run pending</div>
-      </div>
-    </div>
-
-    <div class="spec-grid">
-      <div class="glass-panel crimson-edge">
-        <div class="panel-head">
-          <span class="panel-title">Exact Target Theorem</span>
-          <span class="panel-file">WeierstrassCurve.Affine.Rat.weakBSD</span>
-        </div>
-        <pre class="code-block">def HasMeromorphicContinuation (E : WeierstrassCurve K) (L : C -> C) : Prop :=
-  Meromorphic L /\ forall s : C, 3 / 2 < s.re -> L s = E.LSeries s
-
-def WeakBSD : Prop :=
-  exists L : C -> C,
-    HasMeromorphicContinuation E L /\
-    meromorphicOrderAt L 1 = Module.finrank Z E.Point
-
-theorem weakBSD (E : Affine Q) [E.IsElliptic] :
-    NumberField.WeakBSD E</pre>
-      </div>
-      <div class="glass-panel">
-        <div class="panel-head">
-          <span class="panel-title">TARSKI Audit Telemetry</span>
-          <span class="panel-file">BSD.json + WeakBSD.lean</span>
-        </div>
-        <div class="audit-rows">
-          <div class="audit-row">
-            <div class="audit-k">Spec Integrity</div>
-            <div class="audit-v">Clean. Every symbol (<code>WeierstrassCurve.Affine</code>, <code>E.LSeries</code>, <code>meromorphicOrderAt</code>, <code>Module.finrank</code>) comes directly from standard Mathlib.</div>
-          </div>
-          <div class="audit-row">
-            <div class="audit-k">Toolchain &amp; Axioms</div>
-            <div class="audit-v"><code>leanprover/lean4:v4.34.1</code> | Permitted: <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code>.</div>
-          </div>
-          <div class="audit-row">
-            <div class="audit-k">Scope</div>
-            <div class="audit-v">Proves weak BSD rank equality (Clay's official Millennium formulation). Does not determine the leading Taylor coefficient in general.</div>
-          </div>
-          <div class="audit-row">
-            <div class="audit-k">Verification Status</div>
-            <div class="audit-v warn">OpenAI's <code>BSD.json</code> set <code>enable_nanoda: false</code> and ships no prebuilt <code>.olean</code> cache. Full 4-kernel binary check requires a high-RAM build of all 11,816 modules.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec" id="walkthrough">
-    <h2 class="sec-title">How the Proof Works (8-Stage Spine)</h2>
-    <p class="sec-sub">Click any node in the diagram or stage on the left. The proof pinches <code>rank E(Q)</code> from both sides and locks equality with <code>le_antisymm</code>.</p>
-
-    <div class="map-wrap" id="bsd-svg-map"></div>
-
-    <div class="walk-grid">
-      <div class="stage-list" id="stage-list"></div>
-      <div class="stage-view">
-        <div class="sv-bar">
-          <span class="sv-lean" id="sv-lean"></span>
-          <span class="sv-ch" id="sv-ch"></span>
-        </div>
-        <div class="sv-body">
-          <h3 class="sv-h" id="sv-title"></h3>
-          <div>
-            <div class="sv-lbl hi">Plain-English Intuition</div>
-            <p class="sv-p" id="sv-intuition"></p>
-          </div>
-          <div>
-            <div class="sv-lbl">Exact Mechanism</div>
-            <p class="sv-p" id="sv-math"></p>
-          </div>
-          <div>
-            <div class="sv-lbl">Formula &amp; Lean Anchor</div>
-            <div class="sv-formula" id="sv-formula"></div>
-          </div>
-          <div class="sv-nav">
-            <button class="sv-btn" id="sv-prev" type="button">&lt;- Prev</button>
-            <button class="sv-btn" id="sv-next" type="button">Next -&gt;</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- TARSKI_DECOMP_HTML_START -->
-  <section class="sec" id="rosetta">
-    <h2 class="sec-title">Rosetta Stone: Decoding OpenAI's Internal Abstractions</h2>
-    <p class="sec-sub">Machine-generated Lean proofs invent unfamiliar internal names like <code>PadSupply</code>, <code>CalBase</code>, <code>Rig</code>, and <code>Desk.luxury</code>. Every card below translates one key abstraction into plain mathematical English directly from its real Lean definition.</p>
-    <div class="ros-grid" id="ros-grid"></div>
-  </section>
-
-  <section class="sec" id="decompiler">
-    <h2 class="sec-title">Full 13,162-File Proof Explorer &amp; Bottleneck Decompiler</h2>
-    <p class="sec-sub">Complete static transitive cone of <code>WeierstrassCurve.Affine.Rat.weakBSD</code>: <code>13,162</code> Lean 4 files, <code>1,818,206</code> lines, and <code>181,347</code> declarations with <code>0</code> static <code>sorry</code>, custom <code>axiom</code>, <code>native_decide</code>, or <code>unsafe</code> hits. Inspect the top 110 load-bearing hub modules ranked by fan-in, or search all 13,162 files live.</p>
-
-    <div class="dc-tabs">
-      <button class="dc-tab active" id="tab-hubs" type="button">Top 110 Load-Bearing Hubs (Detailed)</button>
-      <button class="dc-tab" id="tab-all" type="button">Search All 13,162 Cone Files</button>
-    </div>
-
-    <div class="dc-toolbar">
-      <input class="dc-search" id="dc-search" type="text" placeholder="Search across 13,162 BSD modules, hub theorems, signatures, or chapters (e.g. Saturation, Slope, C12, Modularity)..." />
-      <span class="dc-count" id="dc-count">Loading 13,162-file index...</span>
-    </div>
-
-    <div id="hubs-panel">
-      <div class="dc-crumbs" id="dc-crumbs"></div>
-      <div class="dc-grid">
-        <div class="dc-mod-list" id="dc-mod-list"></div>
-        <div class="dc-inspector">
-          <div class="dc-ins-head">
-            <span class="dc-ins-title" id="dc-ins-title">Loading bsd_full_graph.json...</span>
-            <div class="dc-ins-badges" id="dc-ins-badges"></div>
-          </div>
-          <div class="dc-ins-body" id="dc-ins-body"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="all-cone-wrap" id="all-panel">
-      <table>
-        <colgroup><col style="width:44%"><col style="width:9%"><col style="width:9%"><col style="width:28%"><col style="width:10%"></colgroup>
-        <thead>
-          <tr><th>Lean 4 Module</th><th>Fan-In</th><th>Lines</th><th>Top Declarations</th><th>Source</th></tr>
-        </thead>
-        <tbody id="all-body"></tbody>
-      </table>
-      <div class="all-cone-foot">
-        <span id="all-status">Showing 0 of 13,162</span>
-        <button class="sv-btn" id="all-more" type="button">Load 50 More</button>
-      </div>
-    </div>
-  </section>
-<!-- TARSKI_DECOMP_HTML_END -->
-
-
-  <section class="sec" id="chapters">
-    <h2 class="sec-title">16-Chapter to Lean Module Index</h2>
-    <p class="sec-sub">Direct correspondence between <code>build/main.tex</code> and <code>lean/OAI/NumberTheory/BSD/</code>.</p>
-    <div class="ch-table-wrap">
-      <table>
-        <colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
-        <thead>
-          <tr><th>Part</th><th>Chapters</th><th>Mathematical Role</th><th>Lean 4 Modules</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Entry</td><td>Ch. 1</td><td>Modularity bridge matching local polynomials to Mathlib's <code>E.LSeries</code></td><td class="mono">BSD/WeakBSD.lean, RankCircuits/LT/Coda.lean</td></tr>
-          <tr><td>Part I</td><td>Ch. 2</td><td>Expresses analytic rank as the limit <code>T_L</code> of weighted prime-power sums</td><td class="mono">EllipticRank/Statement.lean, EllipticRank/Main.lean</td></tr>
-          <tr><td>Part I</td><td>Ch. 3 to 5</td><td>Translating flags of global sections by rational points and canonical height bounds</td><td class="mono">EllipticRank/Production.lean, Down/Finish.lean</td></tr>
-          <tr><td>Part I</td><td>Ch. 6 to 7</td><td>Common quotients mod p give <code>2m &lt;= m + Q</code>, proving <code>rank E(Q) &lt;= ord L</code></td><td class="mono">EllipticRank.upper, UpperOfArithmetic.lean</td></tr>
-          <tr><td>Part II</td><td>Ch. 8 to 9</td><td>Varying vanishing orders by <code>t</code> extracts quadratic dimension loss <code>r t^2</code></td><td class="mono">BSD/RADCOM/C06..C09</td></tr>
-          <tr><td>Part II</td><td>Ch. 10 to 11</td><td>Simultaneous variations build Gram matrices over ultrafilter cohomology limits</td><td class="mono">BSD/RADCOM/C10/Spine.lean, C11/Stage.lean</td></tr>
-          <tr><td>Part II</td><td>Ch. 12 to 13</td><td>Frobenius-compatible basis alignment produces <code>r</code> orthogonal directions</td><td class="mono">BSD/RADCOM/C12/Stage.lean, C13/Stage.lean</td></tr>
-          <tr><td>Part II</td><td>Ch. 14 to 15</td><td>Local recovery turns each orthogonal direction into an independent rational point</td><td class="mono">BSD/RADCOM/C15/Stage.lean, Hub/Spine.lean</td></tr>
-          <tr><td>Assembly</td><td>Thm 1.1</td><td><code>le_antisymm</code> combines <code>EllipticRank.upper</code> and <code>RADCOM.lower</code></td><td class="mono">BSD/Assembly.lean, BSD/RADCOM.lean</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <footer>
-    <span>TARSKI | C17 Multi-Kernel Lean 4 Verifier</span>
-    <span>Source: github.com/openai/math (Family 386)</span>
-  </footer>
-
-
-<!-- TARSKI_BLUEPRINT_START -->
-<section id="bsd-blueprint-bridge" class="bp-section">
-  <div class="bp-header">
-    <div>
-      <h2 class="bp-title">Paper-to-Lean Blueprint Bridge (896 Pages to 13,162 Lean Files)</h2>
-      <p class="bp-sub">OpenAI's 62,370-line LaTeX manuscript contains zero references to its Lean 4 codebase. TARSKI parses all 16 chapters, 597 formal statements, and 349 internal citation edges, then links each statement to verified Lean 4 declarations inside the WeakBSD transitive cone.</p>
-    </div>
-  </div>
-
-  <div class="bp-stats">
-    <div class="bp-stat">
-      <div class="bp-stat-val" id="bp-stat-stmts">597</div>
-      <div class="bp-stat-lbl">Paper Statements (46 Thm, 37 Prop, 86 Lem, 418 Def)</div>
-    </div>
-    <div class="bp-stat">
-      <div class="bp-stat-val" id="bp-stat-edges">349</div>
-      <div class="bp-stat-lbl">Resolved Paper Dependency Edges (\ref / \cref)</div>
-    </div>
-    <div class="bp-stat">
-      <div class="bp-stat-val" id="bp-stat-matched">433</div>
-      <div class="bp-stat-lbl">Spine + Direct Lean Matches (25,530 Indexed Decls)</div>
-    </div>
-    <div class="bp-stat">
-      <div class="bp-stat-val crimson">0</div>
-      <div class="bp-stat-lbl">Lean Links Present Inside OpenAI's main.tex</div>
-    </div>
-  </div>
-
-  <div class="bp-grid">
-    <div class="bp-col">
-      <div class="bp-col-head">Chapters (1 to 16)</div>
-      <div class="bp-scroll" id="bp-chapters">Loading chapters...</div>
-    </div>
-
-    <div class="bp-col">
-      <div class="bp-col-head">Statements &amp; Dependencies</div>
-      <div class="bp-controls">
-        <input type="text" id="bp-search" class="bp-search" placeholder="Search theorem, label (st:9.1), or term...">
-        <div class="bp-pills" id="bp-pills">
-          <button class="bp-pill active" data-filter="all">All</button>
-          <button class="bp-pill" data-filter="major">Theorems &amp; Props</button>
-          <button class="bp-pill" data-filter="lemmas">Lemmas &amp; Cor</button>
-          <button class="bp-pill" data-filter="defs">Definitions</button>
-          <button class="bp-pill" data-filter="cited">Most Cited</button>
-        </div>
-      </div>
-      <div class="bp-scroll" id="bp-statements">Loading statements...</div>
-    </div>
-
-    <div class="bp-col">
-      <div class="bp-col-head">Side-by-Side Paper Statement &amp; Lean 4 Anchor</div>
-      <div class="bp-detail" id="bp-detail">Select any theorem, proposition, lemma, or definition to inspect its rendered statement, paper dependencies, and Lean 4 formalization.</div>
-    </div>
-  </div>
-</section>
+  <main class="reader" id="reader-scroll">
+    <div class="reader-inner" id="reader">Loading TARSKI Blueprint...</div>
+  </main>
+</div>
 
 <script>
+/* Subtle ambient math rain behind the reading canvas */
+(function() {
+  var c = document.getElementById("math-rain");
+  var ctx = c.getContext("2d");
+  var W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var SYM = ["rank E(ℚ) = ord L(E,s)", "ζ(s) = ∏(1-p⁻ˢ)⁻¹", "Γ ⊢ φ", "Gal(ℚ̄/ℚ)", "III(E/ℚ)", "y² = x³+ax+b", "propext", "Quot.sound", "H¹(G_ℚ, E[p∞])", "⟨P, Q⟩_NT"];
+  var drops = [];
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    c.width = Math.floor(W * dpr); c.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function init() {
+    drops = [];
+    for (var i = 0; i < 34; i++) {
+      drops.push({ x: Math.random() * W, y: Math.random() * H, s: 0.18 + Math.random() * 0.25, sz: 12 + (i % 3) * 2, txt: SYM[i % SYM.length], ph: Math.random() * 6 });
+    }
+  }
+  window.addEventListener("resize", function() { resize(); init(); });
+  resize(); init();
+  var t = 0;
+  function tick() {
+    t += 0.01;
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < drops.length; i++) {
+      var d = drops[i];
+      d.y += d.s;
+      if (d.y > H + 30) { d.y = -20; d.x = Math.random() * W; }
+      ctx.font = "italic " + d.sz + "px Newsreader, Georgia, serif";
+      ctx.fillStyle = (i % 9 === 0) ? "rgba(255,30,60,0.065)" : "rgba(235,235,245,0.045)";
+      ctx.fillText(d.txt, d.x + Math.sin(t + d.ph) * 6, d.y);
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+/* Main GPU-Glossary Style Encyclopedia Controller */
 (function() {
   var bpData = null;
+  var fullData = null;
   var stmtById = {};
-  var activeChapter = 0; // 0 = all chapters
-  var activeFilter = "major";
-  var activeStmtId = null;
+  var currentView = { type: "overview" }; // overview | target | chapter | stmt | top_cited | rosetta | hubs | cone | search
+  var activeChapterFilter = "major";
+  var navHistory = [];
 
-  function tierClass(tier) {
-    if (tier === "Verified Spine Anchor") return "spine";
-    if (tier === "Direct Lean Match") return "direct";
-    if (tier === "Chapter Subtree Scope") return "subtree";
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function tierCls(t) {
+    if (t === "Verified Spine Anchor") return "spine";
+    if (t === "Direct Lean Match") return "direct";
+    if (t === "Chapter Subtree Scope") return "subtree";
     return "outside";
   }
 
-  function escHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  function fetchJson(rel, raw) {
+    return fetch(rel).then(function(r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).catch(function() {
+      return fetch(raw).then(function(r) { return r.json(); });
+    });
   }
 
-  function renderMathIn(el) {
-    if (window.renderMathInElement) {
+  function renderMath(el) {
+    if (window.renderMathInElement && el) {
       try {
         window.renderMathInElement(el, {
           delimiters: [
@@ -1432,570 +699,433 @@ theorem weakBSD (E : Affine Q) [E.IsElliptic] :
     }
   }
 
-  function renderChapters() {
-    var box = document.getElementById("bp-chapters");
+  function scrollTop() {
+    var sc = document.getElementById("reader-scroll");
+    if (sc) sc.scrollTop = 0;
+  }
+
+  function renderSidebar() {
+    var box = document.getElementById("sb-tree");
     if (!box || !bpData) return;
-    var html = '<button class="bp-ch-btn ' + (activeChapter === 0 ? 'active' : '') + '" data-ch="0">' +
-      '<div class="bp-ch-top"><span>ALL CHAPTERS</span><span>' + bpData.meta.total_statements + ' stmts</span></div>' +
-      '<div class="bp-ch-name">Complete 896-Page Manuscript</div></button>';
+
+    function btn(idKey, label, num, meta, viewObj) {
+      var isAct = (currentView.type === viewObj.type && (viewObj.num == null || currentView.num === viewObj.num));
+      return '<button class="sb-item ' + (isAct ? 'active' : '') + '" data-v="' + esc(idKey) + '">' +
+        '<span style="display:flex;gap:8px;align-items:baseline;">' +
+        (num ? '<span class="sb-num">' + esc(num) + '</span>' : '') +
+        '<span>' + esc(label) + '</span></span>' +
+        (meta ? '<span class="sb-meta">' + esc(meta) + '</span>' : '') +
+        '</button>';
+    }
+
+    var html = '<div class="sb-group">Start Here</div>';
+    html += btn("overview", "Overview & Telemetry", "", "896 pp", { type: "overview" });
+    html += btn("target", "Exact Target Statement", "", "WeakBSD", { type: "target" });
+    html += btn("top_cited", "Most-Cited Paper Spine", "", "Top 15", { type: "top_cited" });
 
     var lastPart = "";
     bpData.chapters.forEach(function(ch) {
       if (ch.part !== lastPart) {
         lastPart = ch.part;
-        html += '<div class="bp-part-lbl">' + escHtml(ch.part) + '</div>';
+        html += '<div class="sb-group">' + esc(ch.part) + '</div>';
       }
-      var leanLbl = ch.lean_files > 0 ? (ch.lean_files.toLocaleString() + " Lean files") : "Outside cone";
-      html += '<button class="bp-ch-btn ' + (activeChapter === ch.num ? 'active' : '') + '" data-ch="' + ch.num + '">' +
-        '<div class="bp-ch-top"><span>Ch. ' + ch.num + '</span><span>' + ch.statement_count + ' stmts | ' + leanLbl + '</span></div>' +
-        '<div class="bp-ch-name">' + escHtml(ch.title) + '</div></button>';
+      html += btn("ch:" + ch.num, ch.title, String(ch.num).padStart(2, "0"), ch.statement_count + "", { type: "chapter", num: ch.num });
     });
-    box.innerHTML = html;
-    box.querySelectorAll(".bp-ch-btn").forEach(function(btn) {
-      btn.addEventListener("click", function() {
-        activeChapter = parseInt(btn.getAttribute("data-ch"), 10);
-        renderChapters();
-        renderStatements();
-      });
-    });
-  }
 
-  function getFilteredStatements() {
-    if (!bpData) return [];
-    var q = (document.getElementById("bp-search").value || "").trim().toLowerCase();
-    var list = bpData.statements.filter(function(s) {
-      if (activeChapter !== 0 && s.chapter !== activeChapter) return false;
-      if (activeFilter === "major" && ["Theorem", "Proposition", "Conjecture", "Assumption"].indexOf(s.kind) === -1) return false;
-      if (activeFilter === "lemmas" && ["Lemma", "Corollary"].indexOf(s.kind) === -1) return false;
-      if (activeFilter === "defs" && s.kind !== "Definition") return false;
-      if (q) {
-        var hay = (s.id + " " + s.num + " " + s.kind + " " + s.title + " " + s.latex).toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
-      }
-      return true;
-    });
-    if (activeFilter === "cited") {
-      list.sort(function(a, b) { return (b.used_by.length - a.used_by.length) || (a.chapter - b.chapter); });
-    }
-    return list;
-  }
-
-  function renderStatements() {
-    var box = document.getElementById("bp-statements");
-    if (!box || !bpData) return;
-    var list = getFilteredStatements();
-    if (!list.length) {
-      box.innerHTML = '<div class="bp-note" style="padding:12px;">No matching statements in this filter.</div>';
-      return;
-    }
-    var html = "";
-    list.forEach(function(s) {
-      var tc = tierClass(s.lean_tier);
-      var titleText = s.title ? s.title : ("Label: " + s.id);
-      var citeTag = s.used_by.length > 0 ? ("cited " + s.used_by.length + "x") : ("L" + s.tex_line);
-      html += '<button class="bp-stmt-btn ' + (activeStmtId === s.id ? 'active' : '') + '" data-sid="' + escHtml(s.id) + '">' +
-        '<div class="bp-stmt-meta"><span><span class="bp-dot ' + tc + '"></span><span class="bp-kind">' + escHtml(s.kind) + ' ' + escHtml(s.num) + '</span></span><span>' + escHtml(citeTag) + '</span></div>' +
-        '<div class="bp-stmt-title">' + escHtml(titleText) + '</div></button>';
-    });
-    box.innerHTML = html;
-    box.querySelectorAll(".bp-stmt-btn").forEach(function(btn) {
-      btn.addEventListener("click", function() {
-        selectStatement(btn.getAttribute("data-sid"));
-      });
-    });
-  }
-
-  function selectStatement(sid) {
-    var s = stmtById[sid];
-    if (!s) return;
-    activeStmtId = sid;
-    renderStatements();
-    var box = document.getElementById("bp-detail");
-    var tc = tierClass(s.lean_tier);
-    var ch = bpData.chapters.find(function(c) { return c.num === s.chapter; });
-    var chLabel = ch ? ("Chapter " + ch.num + ": " + ch.title) : ("Chapter " + s.chapter);
-
-    var html = '<div class="bp-badge-row">' +
-      '<span class="bp-badge">' + escHtml(chLabel) + '</span>' +
-      '<span class="bp-badge ' + tc + '">' + escHtml(s.lean_tier) + '</span>' +
-      '<span class="bp-badge">main.tex L' + s.tex_line + '</span>' +
-      (s.has_proof ? '<span class="bp-badge">Proof: ' + s.proof_lines + ' lines</span>' : '') +
-      '</div>';
-
-    html += '<h3 class="bp-detail-h">' + escHtml(s.kind + ' ' + s.num) + (s.title ? (': ' + escHtml(s.title)) : '') + '</h3>';
-    html += '<div class="bp-math-box" id="bp-math-render">' + escHtml(s.latex) + '</div>';
-
-    html += '<div class="bp-subhead">Paper Dependency Graph (Click to Jump)</div>';
-    if (s.uses.length) {
-      html += '<div class="bp-note" style="margin-bottom:4px;">Uses (' + s.uses.length + ' upstream statements):</div><div class="bp-dep-wrap">';
-      s.uses.forEach(function(uid) {
-        var u = stmtById[uid];
-        if (!u) return;
-        html += '<button class="bp-dep-chip" data-jump="' + escHtml(uid) + '">' + escHtml(u.kind + ' ' + u.num + (u.title ? (': ' + u.title.slice(0, 32)) : '')) + '</button>';
-      });
-      html += '</div>';
-    }
-    if (s.used_by.length) {
-      html += '<div class="bp-note" style="margin-bottom:4px;">Used By (' + s.used_by.length + ' downstream statements):</div><div class="bp-dep-wrap">';
-      s.used_by.forEach(function(did) {
-        var d = stmtById[did];
-        if (!d) return;
-        html += '<button class="bp-dep-chip" data-jump="' + escHtml(did) + '">' + escHtml(d.kind + ' ' + d.num + (d.title ? (': ' + d.title.slice(0, 32)) : '')) + '</button>';
-      });
-      html += '</div>';
-    }
-    if (!s.uses.length && !s.used_by.length) {
-      html += '<div class="bp-note">No direct \\ref/\\cref edges to other numbered statements recorded in this block.</div>';
-    }
-
-    html += '<div class="bp-subhead">Lean 4 Formalization Bridge</div>';
-    html += '<div class="bp-note">' + escHtml(s.lean_note) + '</div>';
-
-    if (s.lean_anchors && s.lean_anchors.length) {
-      s.lean_anchors.forEach(function(a) {
-        var terms = (a.matched_terms && a.matched_terms.length) ? ('Matched terms: ' + a.matched_terms.join(", ")) : "";
-        html += '<div class="bp-lean-card">' +
-          '<div class="bp-lean-top"><span class="bp-lean-mod">' + escHtml(a.mod) + ' : L' + a.line + '</span>' +
-          '<a class="bp-lean-link" href="' + escHtml(a.url) + '" target="_blank" rel="noopener">Open in GitHub</a></div>' +
-          '<pre class="bp-lean-sig">' + escHtml(a.sig || a.decl) + '</pre>' +
-          (terms ? '<div class="bp-note" style="margin:6px 0 0;">' + escHtml(terms) + '</div>' : '') +
-          '</div>';
-      });
-    } else {
-      html += '<div class="bp-note">No Lean files inside the WeakBSD transitive cone for this item.</div>';
-    }
+    html += '<div class="sb-group">Lean 4 Codebase Tools</div>';
+    html += btn("rosetta", "Rosetta Stone Glossary", "", "18 defs", { type: "rosetta" });
+    html += btn("hubs", "Top 110 Hub Modules", "", "Fan-in", { type: "hubs" });
+    html += btn("cone", "All 13,162 Cone Files", "", "Search", { type: "cone" });
 
     box.innerHTML = html;
-    renderMathIn(document.getElementById("bp-math-render"));
-    box.querySelectorAll(".bp-dep-chip").forEach(function(chip) {
-      chip.addEventListener("click", function() {
-        var target = chip.getAttribute("data-jump");
-        var t = stmtById[target];
-        if (t) {
-          activeChapter = 0;
-          activeFilter = "all";
-          syncPills();
-          renderChapters();
-          selectStatement(target);
+    box.querySelectorAll(".sb-item").forEach(function(el) {
+      el.addEventListener("click", function() {
+        var k = el.getAttribute("data-v");
+        if (k.indexOf("ch:") === 0) {
+          go({ type: "chapter", num: parseInt(k.slice(3), 10) });
+        } else {
+          go({ type: k });
         }
       });
     });
   }
 
-  function syncPills() {
-    document.querySelectorAll("#bp-pills .bp-pill").forEach(function(p) {
-      p.classList.toggle("active", p.getAttribute("data-filter") === activeFilter);
-    });
+  function go(view, skipHist) {
+    if (!skipHist && currentView) navHistory.push(currentView);
+    currentView = view;
+    renderSidebar();
+    renderMain();
+    scrollTop();
   }
 
-  document.querySelectorAll("#bp-pills .bp-pill").forEach(function(p) {
-    p.addEventListener("click", function() {
-      activeFilter = p.getAttribute("data-filter");
-      syncPills();
-      renderStatements();
+  function mountEmblemCanvas() {
+    var canvas = document.getElementById("emblem-canvas");
+    if (!canvas) return;
+    var ctx = canvas.getContext("2d");
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var mouse = { x: -999, y: -999 };
+    var pts = [];
+
+    function resize() {
+      var r = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(r.width * dpr));
+      canvas.height = Math.max(1, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    canvas.addEventListener("mousemove", function(e) {
+      var r = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
     });
-  });
+    canvas.addEventListener("mouseleave", function() { mouse.x = -999; mouse.y = -999; });
 
-  var searchEl = document.getElementById("bp-search");
-  if (searchEl) {
-    searchEl.addEventListener("input", renderStatements);
-  }
-
-  fetch("data/bsd_blueprint.json")
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      bpData = data;
-      data.statements.forEach(function(s) { stmtById[s.id] = s; });
-      var matched = (data.meta.by_tier["Verified Spine Anchor"] || 0) + (data.meta.by_tier["Direct Lean Match"] || 0);
-      document.getElementById("bp-stat-stmts").textContent = data.meta.total_statements.toLocaleString();
-      document.getElementById("bp-stat-edges").textContent = data.meta.total_paper_dep_edges.toLocaleString();
-      document.getElementById("bp-stat-matched").textContent = matched.toLocaleString();
-      syncPills();
-      renderChapters();
-      renderStatements();
-      if (stmtById["thm:main"]) {
-        selectStatement("thm:main");
-      } else if (data.statements.length) {
-        selectStatement(data.statements[0].id);
+    // Elliptic curve y^2 = x^3 - x + 0.65 rendered as an interactive luminous dot-matrix emblem
+    var w0 = canvas.width / dpr, h0 = canvas.height / dpr;
+    for (var gx = 28; gx < w0 - 28; gx += 12) {
+      for (var gy = 22; gy < h0 - 22; gy += 12) {
+        var x = (gx - w0 * 0.5) / 115;
+        var y = (gy - h0 * 0.5) / 85;
+        var rhs = x * x * x - x + 0.52;
+        var dCurve = Math.abs(y * y - rhs);
+        if (dCurve < 0.28 || (Math.abs(x) < 0.04 && Math.abs(y) < 1.15) || (Math.abs(y) < 0.04 && Math.abs(x) < 2.2)) {
+          pts.push({ x: gx, y: gy, onCurve: dCurve < 0.28, ph: gx * 0.05 + gy * 0.05 });
+        }
       }
-    })
-    .catch(function(err) {
-      var box = document.getElementById("bp-detail");
-      if (box) box.textContent = "Failed to load data/bsd_blueprint.json: " + err;
-    });
-})();
-</script>
-<!-- TARSKI_BLUEPRINT_END -->
-</main>
-
-<script>
-(function () {
-  const STAGES = [
-    { num: "01", part: "BRIDGE", title: "Modularity & Euler Product", meta: "Links L(E, s) to E.LSeries", lean: "OAI.NumberTheory.BSD.WeakBSD", ch: "Chapter 1",
-      intuition: "Before comparing ranks, the proof guarantees that L(E, s) extends everywhere on C and matches the standard Euler product of E at every prime p.",
-      math: "RankCircuits.LT.modularity produces a modular Atlas whose local polynomials match (E.baseChange Q_p).localPolynomial Z_p. WeakBSD.lSeries_eq identifies this Euler product with Mathlib's E.LSeries for Re(s) > 3/2.",
-      formula: "L(E, s) = prod_{p nmid N} (1 - a_p p^{-s} + p^{1-2s})^{-1} prod_{p | N} (1 - a_p p^{-s})^{-1}\nLean: RankCircuits.LT.modularity -> WeakBSD.lSeries_eq" },
-    { num: "02", part: "CORE", title: "Analytic Rank as Prime Sum", meta: "Triangular weight (L - j log p)", lean: "OAI.NumberTheory.EllipticRank.Main", ch: "Chapter 2",
-      intuition: "The order of vanishing at s = 1 is rewritten as the limit of a weighted average of finite-field point counts #E(F_{p^j}).",
-      math: "Using the explicit formula for L(E, s) and the elliptic Riemann hypothesis, the normalized sum T_L with triangular weight (L - j log p)_+ converges to r_an with error O_E(L^{-1}).",
-      formula: "T_L = -(2/L^2) sum_{p^j < e^L} (L - j log p) A(p^j) log(p) / p^j = r_an + O_E(L^{-1})" },
-    { num: "03", part: "GEOMETRY", title: "Synthetic Intersections", meta: "Common quotients mod p", lean: "BSD.RADCOM.C04..C06", ch: "Chapters 1.3 & 3",
-      intuition: "Different primes live on different surfaces, so you encode intersections as linear congruences on one shared space of sections.",
-      math: "Imposing vanishing along two curves loses C_1 . C_2 degrees of freedom. Over Q, this becomes a common quotient of two evaluation maps modulo p.",
-      formula: "(Gamma_0 - H - V) . (Gamma_j - p^j H - V) = #C(F_{p^j}) - 1 - p^j = -A(p^j)" },
-    { num: "04", part: "PART I", title: "Upper Bound (rank <= ord L)", meta: "Height squeeze: 2m <= m + Q", lean: "EllipticRank.upper", ch: "Chapters 4 to 7",
-      intuition: "Given m independent points, translating vanishing conditions changes their arithmetic height. Comparing two bounds forces Q >= m.",
-      math: "Local vs global comparison gives upper bound m + Q. Keeping an extra copy gives lower bound 2m from canonical height pairing. Thus Q >= m and T_L >= m.",
-      formula: "2m <= m + Q  ==>  Q >= m  ==>  rank E(Q) <= ord_{s=1} L(E, s)" },
-    { num: "05", part: "PART II", title: "Quadratic Loss r t^2", meta: "Varying vanishing orders by t", lean: "BSD.RADCOM.C08..C09", ch: "Chapters 8 to 9",
-      intuition: "Given only a zero of order r at s = 1, varying vanishing orders detects r independent directions before finding a single point.",
-      math: "In (a Delta + b Gamma)^2 / 2 the cross term encodes point counts. Normalized section dimension loss has quadratic coefficient tending to r t^2.",
-      formula: "Dimension loss(t) -> r * t^2  as L -> infinity" },
-    { num: "06", part: "PART II", title: "Gram Matrices & Limits", meta: "Ultrafilter cohomology spine", lean: "BSD.RADCOM.C10..C11", ch: "Chapters 10 to 11",
-      intuition: "Varying two conditions together produces cross terms that act as inner products, assembling a Gram matrix whose rank counts orthogonal directions.",
-      math: "RADCOM.Spine.inner passes W -> V via ultrafilter Uj, then C10.Spine.realize and C11.Stage.realize construct variation and Gram families in D_0 over V.",
-      formula: "W --(Uj)--> V --(U)--> D_0 --> D\nLean: calibrate -> C10.Spine.realize -> C11.Stage.realize" },
-    { num: "07", part: "PART II", title: "Point Recovery", meta: "r directions -> r rational points", lean: "BSD.RADCOM.C12..C15", ch: "Chapters 12 to 15",
-      intuition: "Frobenius-compatible alignment turns each orthogonal direction into an actual rational point on E(Q), independent modulo torsion.",
-      math: "C12.Stage.align aligns the Frobenius basis, C13.Stage.exists_mix extracts the translation mixture, and C15.Stage.points constructs P : Fin m -> E.Point.",
-      formula: "exists P : Fin m -> E.Point, forall v, IsOfFinAddOrder (sum v_i P_i) -> v = 0" },
-    { num: "08", part: "ASSEMBLY", title: "Final Rank Equality", meta: "le_antisymm pinch", lean: "BSD.Assembly.of_bounds", ch: "Theorem 1.1",
-      intuition: "With both inequalities proved on the same curve E and L-function L, exact equality follows immediately.",
-      math: "Assembly.of_bounds applies le_antisymm to EllipticRank.upper and RADCOM.Join.Lower. WeakBSD.weakBSD converts to Module.finrank Z E.Point.",
-      formula: "rank E(Q) <= a  AND  a <= rank E(Q)  ==>  rank E(Q) = ord_{s=1} L(E, s)" }
-  ];
-
-  const listEl = document.getElementById("stage-list");
-  const mapEl = document.getElementById("bsd-svg-map");
-  const leanEl = document.getElementById("sv-lean");
-  const chEl = document.getElementById("sv-ch");
-  const titleEl = document.getElementById("sv-title");
-  const intEl = document.getElementById("sv-intuition");
-  const mathEl = document.getElementById("sv-math");
-  const formEl = document.getElementById("sv-formula");
-  const prevBtn = document.getElementById("sv-prev");
-  const nextBtn = document.getElementById("sv-next");
-  let active = 0;
-
-  STAGES.forEach((s, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "stage-btn" + (i === 0 ? " active" : "");
-    b.innerHTML =
-      '<span class="st-num">' + s.num + '</span>' +
-      '<div><div class="st-title">' + s.title + '</div><div class="st-meta">' + s.meta + '</div></div>' +
-      '<span class="st-part">' + s.part + '</span>';
-    b.addEventListener("click", () => selectStage(i));
-    listEl.appendChild(b);
-  });
-
-  function renderMap() {
-    const nodes = [
-      { idx: 0, x: 18,  y: 82,  w: 148, h: 56, t: "01 Modularity", s: "lSeries_eq" },
-      { idx: 1, x: 198, y: 82,  w: 156, h: 56, t: "02 Prime Sum", s: "T_L -> ord L" },
-      { idx: 2, x: 388, y: 18,  w: 168, h: 52, t: "03 Intersections", s: "Common Quotients" },
-      { idx: 3, x: 592, y: 18,  w: 182, h: 52, t: "04 Upper Bound", s: "rank <= ord L" },
-      { idx: 4, x: 388, y: 150, w: 168, h: 52, t: "05 Loss r t^2", s: "C08 to C09" },
-      { idx: 5, x: 584, y: 150, w: 162, h: 52, t: "06 Gram Limits", s: "C10 to C11" },
-      { idx: 6, x: 774, y: 150, w: 152, h: 52, t: "07 Points", s: "C12 to C15" },
-      { idx: 7, x: 828, y: 50,  w: 166, h: 64, t: "08 weakBSD", s: "rank = ord L" }
-    ];
-    const wires = [
-      ["p0", "M 166 110 L 198 110", 1.8, 0.0],
-      ["p1", "M 354 98 C 372 98, 372 44, 388 44", 2.0, 0.3],
-      ["p2", "M 556 44 L 592 44", 1.8, 0.7],
-      ["p3", "M 774 44 C 800 44, 800 74, 828 74", 1.9, 1.1],
-      ["p4", "M 354 122 C 372 122, 372 176, 388 176", 2.0, 0.4],
-      ["p5", "M 556 176 L 584 176", 1.8, 0.8],
-      ["p6", "M 746 176 L 774 176", 1.8, 1.2],
-      ["p7", "M 856 150 L 856 114", 1.8, 1.5]
-    ];
-    let svg = '<svg viewBox="0 0 1012 220" xmlns="http://www.w3.org/2000/svg">';
-    svg += '<defs>' +
-      '<linearGradient id="bg-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1E1E28" stop-opacity="0.94"/><stop offset="100%" stop-color="#09090D" stop-opacity="0.96"/></linearGradient>' +
-      '<linearGradient id="bg-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#C80815" stop-opacity="0.34"/><stop offset="100%" stop-color="#19060A" stop-opacity="0.95"/></linearGradient>' +
-      '<filter id="pg" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
-      '</defs>';
-    wires.forEach(w => {
-      svg += '<path id="' + w[0] + '" d="' + w[1] + '" fill="none" stroke="rgba(255,42,69,0.45)" stroke-width="1.4"/>';
-      svg += '<circle r="2.8" fill="#FF2A45" filter="url(#pg)"><animateMotion dur="' + w[2] + 's" begin="' + w[3] + 's" repeatCount="indefinite"><mpath href="#' + w[0] + '"/></animateMotion></circle>';
-    });
-    nodes.forEach(n => {
-      const act = n.idx === active;
-      svg += '<g class="svg-clickable" data-idx="' + n.idx + '">';
-      svg += '<rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="11" fill="' + (act ? "url(#bg-r)" : "url(#bg-g)") + '" stroke="' + (act ? "#FF2A45" : "rgba(255,255,255,0.18)") + '" stroke-width="' + (act ? "1.8" : "1.1") + '"/>';
-      svg += '<text x="' + (n.x + n.w / 2) + '" y="' + (n.y + n.h / 2 - 4) + '" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">' + n.t + '</text>';
-      svg += '<text x="' + (n.x + n.w / 2) + '" y="' + (n.y + n.h / 2 + 12) + '" text-anchor="middle" fill="' + (act ? "#FF92A1" : "#9696A4") + '" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">' + n.s + '</text>';
-      svg += '</g>';
-    });
-    svg += '</svg>';
-    mapEl.innerHTML = svg;
-    mapEl.querySelectorAll(".svg-clickable").forEach(el => {
-      el.addEventListener("click", () => selectStage(parseInt(el.getAttribute("data-idx"), 10)));
-    });
-  }
-
-  function selectStage(i) {
-    active = (i + STAGES.length) % STAGES.length;
-    const s = STAGES[active];
-    listEl.querySelectorAll(".stage-btn").forEach((el, k) => el.classList.toggle("active", k === active));
-    leanEl.textContent = s.lean;
-    chEl.textContent = s.ch + " | " + s.num + " / 08";
-    titleEl.textContent = s.title;
-    intEl.textContent = s.intuition;
-    mathEl.textContent = s.math;
-    formEl.textContent = s.formula;
-    renderMap();
-  }
-
-  prevBtn.addEventListener("click", () => selectStage(active - 1));
-  nextBtn.addEventListener("click", () => selectStage(active + 1));
-  selectStage(0);
-})();
-
-
-// TARSKI_DECOMP_JS_START
-(function () {
-  const ROSETTA_MEANINGS = {
-    IsLFunction: {
-      role: "Analytic L-Function",
-      meaning: "Defines the Hasse-Weil L-function of E as an entire function on C that equals the infinite Euler product of local factors on Re(s) > 3/2."
-    },
-    Upper: {
-      role: "Part I Target (rank <= ord L)",
-      meaning: "Asserts existence and uniqueness of L(E, s), non-vanishing on Re(s) > 3/2, and the upper bound rank E(Q) <= ord_{s=1} L(E, s)."
-    },
-    CoreAction: {
-      role: "Group Action on Cuts",
-      meaning: "Specifies how a group G acts on section subspaces (cuts) of a cohomology object W by tracking which families of cuts form valid orbits."
-    },
-    PadSupply: {
-      role: "Height Error Padding",
-      meaning: "Guarantees a neutral rank-1 object A admitting nearly full-length codes (len X > 1 - eps) with controlled slope at any threshold. Absorbs height errors during flag translation."
-    },
-    CalBase: {
-      role: "Paired Calibration Space",
-      meaning: "Links a unary space X (marked by maps to an auxiliary elliptic curve) to a paired product space P with left and right projections, used to form Gram matrices."
-    },
-    IsoSatService: {
-      role: "Ultrafilter Saturation",
-      meaning: "Guarantees that local places in an ultrafilter limit V lift cleanly back to the approximating sequence W_i whenever the ultrafilter U is good."
-    },
-    Joint: {
-      role: "Joint Vanishing Constraint",
-      meaning: "A finite intersection (meet) of primary cuts across height matrices, combining several vanishing conditions into one simultaneous constraint."
-    },
-    Shifted: {
-      role: "Translated System",
-      meaning: "A standard system shifted by an offset matrix b so determinant-weighted lengths scale cleanly as rk = c * ((b + A).restr p).detP."
-    },
-    Rig: {
-      role: "Final Descent Frame",
-      meaning: "A rigid configuration pairing a frame, ticket, and step matrix L with room 4 * L so the final descent recovers an actual rational point on E(Q)."
-    },
-    Room: {
-      role: "Free Variation Axes",
-      meaning: "Disjointness and color-matching rules certifying which horizontal axes z can vary freely without colliding with already-marked axes y."
-    },
-    luxury: {
-      role: "Low-Rank Solver Wrapper",
-      meaning: "Despite its playful name (Desk.luxury), this simply calls Low.solve to package a clean low-rank witness inside EllipticRank.Main.arithmetic."
-    },
-    stood: {
-      role: "Activation Bounds",
-      meaning: "Packages the Rails witness (station warmth and region non-leakage bounds) that activates the final height squeeze in EllipticRank.Main."
     }
-  };
 
-  const rosGrid = document.getElementById("ros-grid");
-  const modListEl = document.getElementById("dc-mod-list");
-  const insTitleEl = document.getElementById("dc-ins-title");
-  const insBadgesEl = document.getElementById("dc-ins-badges");
-  const insBodyEl = document.getElementById("dc-ins-body");
-  const crumbsEl = document.getElementById("dc-crumbs");
-  const searchEl = document.getElementById("dc-search");
-  const countEl = document.getElementById("dc-count");
-  const tabHubs = document.getElementById("tab-hubs");
-  const tabAll = document.getElementById("tab-all");
-  const hubsPanel = document.getElementById("hubs-panel");
-  const allPanel = document.getElementById("all-panel");
-  const allBody = document.getElementById("all-body");
-  const allStatus = document.getElementById("all-status");
-  const allMore = document.getElementById("all-more");
-  if (!modListEl || !rosGrid) return;
-
-  let data = null;
-  let hubKeys = [];
-  let currentMod = "OAI.NumberTheory.BSD.WeakBSD";
-  let trail = ["OAI.NumberTheory.BSD.WeakBSD"];
-  let mode = "hubs";
-  let allLimit = 50;
-
-  function esc(s) {
-    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    var t = 0;
+    function frame() {
+      if (!document.getElementById("emblem-canvas")) return;
+      t += 0.03;
+      var w = canvas.width / dpr, h = canvas.height / dpr;
+      ctx.clearRect(0, 0, w, h);
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i];
+        var dist = Math.hypot(p.x - mouse.x, p.y - mouse.y);
+        var boost = dist < 110 ? (1 - dist / 110) : 0;
+        var wave = 0.5 + 0.5 * Math.sin(t * 2 + p.ph);
+        if (p.onCurve) {
+          var a = 0.35 + 0.45 * wave + boost * 0.5;
+          ctx.fillStyle = "rgba(255, " + Math.floor(30 + 180 * boost) + ", " + Math.floor(60 + 160 * boost) + ", " + Math.min(1, a).toFixed(2) + ")";
+          var sz = 3.2 + boost * 2.5;
+          ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+        } else {
+          ctx.fillStyle = "rgba(255,255,255," + (0.1 + boost * 0.3).toFixed(2) + ")";
+          ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    frame();
   }
-  function shortMod(m) { return m.replace(/^OAI\.NumberTheory\./, ""); }
 
-  function renderRosetta() {
-    const keys = Object.keys(ROSETTA_MEANINGS).filter(k => data.rosetta && data.rosetta[k]);
-    rosGrid.innerHTML = keys.map(k => {
-      const r = data.rosetta[k];
-      const m = ROSETTA_MEANINGS[k];
-      const snip = (r.snippet || "").split("\n").slice(0, 7).join("\n");
-      return '<div class="ros-card">' +
-        '<div>' +
-          '<div class="ros-top"><span class="ros-sym">' + esc(k) + '</span><span class="ros-tag">' + esc(m.role) + '</span></div>' +
-          '<p class="ros-meaning" style="margin-top:8px;">' + esc(m.meaning) + '</p>' +
+  function renderMain() {
+    var el = document.getElementById("reader");
+    if (!el || !bpData) return;
+
+    if (currentView.type === "overview") {
+      var m = bpData.meta;
+      var matched = (m.by_tier["Verified Spine Anchor"] || 0) + (m.by_tier["Direct Lean Match"] || 0);
+      el.innerHTML =
+        '<div class="crumb">/human-readable / bsd-blueprint</div>' +
+        '<h1 class="doc-h1">Birch and Swinnerton-Dyer<br>Paper-to-Lean Blueprint</h1>' +
+        '<p class="doc-lead">OpenAI published an 896-page manuscript and 13,162 Lean 4 files for the weak BSD rank equality, with zero cross-links between them. This encyclopedia parses every chapter, 597 formal statements, and 349 internal paper citations, bridging them directly to verified Lean 4 code.</p>' +
+        '<div class="emblem-stage">' +
+          '<canvas id="emblem-canvas"></canvas>' +
+          '<div class="emblem-foot"><span>E(ℚ) : y² = x³ - x + c  ·  rank E(ℚ) = ord_{s=1} L(E, s)</span><span>Move cursor across curve</span></div>' +
         '</div>' +
-        '<pre class="ros-code">' + esc(snip) + '</pre>' +
-        '<div class="ros-foot"><span>' + esc(shortMod(r.module)) + ':' + r.line + '</span><a target="_blank" rel="noopener" href="' + esc(r.github_url) + '">GitHub -&gt;</a></div>' +
-      '</div>';
-    }).join("");
-  }
-
-  function renderCrumbs() {
-    crumbsEl.innerHTML = '<span>Trail:</span>' + trail.map((m, i) =>
-      (i > 0 ? '<span>-&gt;</span>' : '') +
-      '<button class="dc-crumb" type="button" data-i="' + i + '">' + esc(shortMod(m)) + '</button>'
-    ).join("");
-    crumbsEl.querySelectorAll(".dc-crumb").forEach(b => {
-      b.addEventListener("click", () => {
-        const i = parseInt(b.getAttribute("data-i"), 10);
-        trail = trail.slice(0, i + 1);
-        selectHub(trail[i], false);
-      });
-    });
-  }
-
-  function renderHubList() {
-    const q = (searchEl.value || "").trim().toLowerCase();
-    const filtered = hubKeys.filter(k => {
-      if (!q) return true;
-      const m = data.hubs[k];
-      if (k.toLowerCase().includes(q)) return true;
-      return m.decls.some(d => (d.name + " " + d.doc + " " + d.sig).toLowerCase().includes(q));
-    });
-    countEl.textContent = filtered.length + " / " + hubKeys.length + " top hubs (" + data.cone_files.toLocaleString() + " total cone files)";
-    modListEl.innerHTML = "";
-    filtered.forEach(k => {
-      const m = data.hubs[k];
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "dc-mod-btn" + (k === currentMod ? " active" : "");
-      b.innerHTML =
-        '<span class="dc-mod-name">' + esc(shortMod(k)) + '</span>' +
-        '<span class="dc-mod-meta"><span>fan-in ' + m.fan_in + ' | ' + m.decls.length + ' decls</span><span>depth ' + m.depth + '</span></span>';
-      b.addEventListener("click", () => selectHub(k, true));
-      modListEl.appendChild(b);
-    });
-  }
-
-  function selectHub(modKey, pushTrail) {
-    if (!data || !data.hubs[modKey]) return;
-    currentMod = modKey;
-    if (pushTrail && trail[trail.length - 1] !== modKey) {
-      trail.push(modKey);
-      if (trail.length > 7) trail = trail.slice(trail.length - 7);
-    }
-    const m = data.hubs[modKey];
-    const q = (searchEl.value || "").trim().toLowerCase();
-
-    insTitleEl.textContent = m.module;
-    insBadgesEl.innerHTML =
-      '<span class="dc-stat-pill">fan-in ' + m.fan_in + '</span>' +
-      '<span class="dc-stat-pill">' + m.lines + ' lines | 0 sorry</span>' +
-      '<a class="dc-gh-link" target="_blank" rel="noopener" href="' + esc(m.github_url) + '">GitHub -&gt;</a>';
-
-    let body = "";
-    if (m.imports.length > 0) {
-      body += '<div><div class="sv-lbl">Upstream Imports (highlighted pills zoom straight into that hub)</div><div class="dc-imp-wrap">';
-      m.imports.slice(0, 32).forEach(imp => {
-        const loaded = Boolean(data.hubs[imp]);
-        body += '<button type="button" class="dc-imp-btn' + (loaded ? ' loaded' : '') + '" data-imp="' + esc(imp) + '">' + esc(shortMod(imp)) + (loaded ? ' -&gt;' : '') + '</button>';
-      });
-      body += '</div></div>';
-    }
-
-    const decls = m.decls.filter(d => !q || (d.name + " " + d.doc + " " + d.sig + " " + m.module).toLowerCase().includes(q));
-    body += '<div><div class="sv-lbl hi">Extracted Lean 4 Declarations (' + decls.length + ')</div></div>';
-    decls.forEach(d => {
-      body += '<div class="dc-decl">' +
-        '<div class="dc-decl-top">' +
-          '<div class="dc-decl-left"><span class="dc-kind">' + esc(d.kind) + '</span><span class="dc-dname">' + esc(d.name) + '</span></div>' +
-          '<a class="dc-line" target="_blank" rel="noopener" href="' + esc(m.github_url + "#L" + d.line) + '">line ' + d.line + ' -&gt;</a>' +
+        '<div class="tel-grid">' +
+          '<div class="tel-cell"><div class="tel-val">13,162</div><div class="tel-lbl">Exact WeakBSD Cone Files (1,818,206 lines)</div></div>' +
+          '<div class="tel-cell"><div class="tel-val">0</div><div class="tel-lbl">Static sorry, custom axiom, or unsafe hits</div></div>' +
+          '<div class="tel-cell"><div class="tel-val">' + matched + ' / ' + m.total_statements + '</div><div class="tel-lbl">Paper Statements Anchored to Lean 4</div></div>' +
+          '<div class="tel-cell"><div class="tel-val crimson">nanoda: false</div><div class="tel-lbl">Disabled in OpenAI BSD.json; 4-kernel binary replay pending</div></div>' +
         '</div>' +
-        (d.doc ? '<p class="dc-doc">' + esc(d.doc) + '</p>' : '') +
-        '<pre class="dc-sig">' + esc(d.sig) + '</pre>' +
-      '</div>';
-    });
+        '<div style="display:flex;gap:12px;flex-wrap:wrap;">' +
+          '<button class="btn-white" id="start-ch1">Start Reading Chapter 1 -&gt;</button>' +
+          '<button class="pill" id="jump-main-thm">Jump to Main Theorem (thm:main)</button>' +
+          '<button class="pill" id="jump-rosetta">Open Rosetta Stone</button>' +
+        '</div>';
+      mountEmblemCanvas();
+      document.getElementById("start-ch1").addEventListener("click", function() { go({ type: "chapter", num: 1 }); });
+      document.getElementById("jump-main-thm").addEventListener("click", function() { go({ type: "stmt", id: "thm:main" }); });
+      document.getElementById("jump-rosetta").addEventListener("click", function() { go({ type: "rosetta" }); });
+      return;
+    }
 
-    insBodyEl.innerHTML = body;
-    insBodyEl.querySelectorAll(".dc-imp-btn.loaded").forEach(btn => {
-      btn.addEventListener("click", () => selectHub(btn.getAttribute("data-imp"), true));
-    });
-    renderCrumbs();
-    renderHubList();
+    if (currentView.type === "target") {
+      el.innerHTML =
+        '<div class="crumb">/human-readable / bsd-blueprint / target-statement</div>' +
+        '<h1 class="doc-h1">Exact Target Statement (WeakBSD)</h1>' +
+        '<p class="doc-lead">Every symbol in the challenge statement comes directly from standard Mathlib with zero custom specification definitions. That eliminates specification gaming at the theorem boundary.</p>' +
+        '<div class="lean-block">' +
+          '<div class="lean-block-head"><span class="lean-mod">ComparatorChallenges/BSD.lean · WeierstrassCurve.Affine.Rat.weakBSD</span><a class="lean-gh" href="https://github.com/openai/math/blob/main/lean/ComparatorChallenges/BSD.lean" target="_blank" rel="noopener">Open on GitHub</a></div>' +
+          '<pre class="lean-code">def HasMeromorphicContinuation (E : WeierstrassCurve K) (L : ℂ → ℂ) : Prop :=\n  Meromorphic L ∧ ∀ s : ℂ, 3 / 2 < s.re → L s = E.LSeries s\n\ndef WeakBSD : Prop :=\n  ∃ L : ℂ → ℂ,\n    HasMeromorphicContinuation E L ∧\n    meromorphicOrderAt L 1 = Module.finrank ℤ E.Point\n\ntheorem weakBSD (E : Affine ℚ) [E.IsElliptic] : E.WeakBSD</pre>' +
+        '</div>' +
+        '<div class="sec-h2">Honest Verification Status</div>' +
+        '<div class="tel-grid" style="grid-template-columns:repeat(2,1fr);">' +
+          '<div class="tel-cell"><div class="tel-val">Static Audit: Clean</div><div class="tel-lbl">0 static sorry, 0 custom axiom, 0 native_decide, 0 unsafe across all 13,162 cone files.</div></div>' +
+          '<div class="tel-cell"><div class="tel-val crimson">Binary Replay: Pending</div><div class="tel-lbl">OpenAI BSD.json set enable_nanoda: false and shipped no prebuilt .olean cache. Full 4-kernel binary replay requires compiling all 13,162 files on a high-RAM server.</div></div>' +
+        '</div>';
+      return;
+    }
+
+    if (currentView.type === "chapter") {
+      var ch = bpData.chapters.find(function(c) { return c.num === currentView.num; });
+      if (!ch) return;
+      var stmts = bpData.statements.filter(function(s) {
+        if (s.chapter !== ch.num) return false;
+        if (activeChapterFilter === "major") return ["Theorem", "Proposition", "Conjecture", "Assumption"].indexOf(s.kind) !== -1;
+        if (activeChapterFilter === "lemmas") return ["Lemma", "Corollary"].indexOf(s.kind) !== -1;
+        if (activeChapterFilter === "defs") return s.kind === "Definition";
+        return true;
+      });
+      if (activeChapterFilter === "cited") {
+        stmts = bpData.statements.filter(function(s) { return s.chapter === ch.num; });
+        stmts.sort(function(a, b) { return b.used_by.length - a.used_by.length; });
+      }
+
+      var leanInfo = ch.lean_files > 0 ? (ch.lean_files.toLocaleString() + " Lean files in WeakBSD cone") : "Outside WeakBSD transitive cone (applications)";
+      var html =
+        '<div class="crumb"><button id="c-home">/human-readable</button> / <span>chapter-' + String(ch.num).padStart(2, "0") + '</span></div>' +
+        '<h1 class="doc-h1">Chapter ' + ch.num + '. ' + esc(ch.title) + '</h1>' +
+        '<p class="doc-lead">' + esc(ch.part) + ' · ' + ch.statement_count + ' formal statements starting at main.tex L' + ch.start_line + ' · ' + esc(leanInfo) + '.</p>' +
+        '<div class="pill-row" id="ch-pills">' +
+          '<button class="pill ' + (activeChapterFilter === "major" ? "active" : "") + '" data-f="major">Theorems &amp; Propositions</button>' +
+          '<button class="pill ' + (activeChapterFilter === "lemmas" ? "active" : "") + '" data-f="lemmas">Lemmas &amp; Corollaries</button>' +
+          '<button class="pill ' + (activeChapterFilter === "defs" ? "active" : "") + '" data-f="defs">Definitions</button>' +
+          '<button class="pill ' + (activeChapterFilter === "cited" ? "active" : "") + '" data-f="cited">Most Cited</button>' +
+          '<button class="pill ' + (activeChapterFilter === "all" ? "active" : "") + '" data-f="all">All (' + ch.statement_count + ')</button>' +
+        '</div>' +
+        '<div class="stmt-list">';
+
+      if (!stmts.length) {
+        html += '<div style="padding:24px 0;color:var(--muted);">No statements match this filter in Chapter ' + ch.num + '. Switch to All to see every statement.</div>';
+      } else {
+        stmts.forEach(function(s) {
+          var tc = tierCls(s.lean_tier);
+          var rightTxt = s.used_by.length ? ("cited " + s.used_by.length + "x") : ("L" + s.tex_line);
+          html += '<button class="stmt-row" data-sid="' + esc(s.id) + '">' +
+            '<div class="sr-kind"><span class="dot ' + tc + '"></span>' + esc(s.kind + ' ' + s.num) + '</div>' +
+            '<div><div class="sr-title">' + esc(s.title || s.id) + '</div><div class="sr-sub">' + esc(s.lean_tier) + (s.has_proof ? (' · Proof: ' + s.proof_lines + ' lines') : '') + '</div></div>' +
+            '<div class="sr-right">' + esc(rightTxt) + ' -&gt;</div>' +
+            '</button>';
+        });
+      }
+      html += '</div>';
+      el.innerHTML = html;
+
+      document.getElementById("c-home").addEventListener("click", function() { go({ type: "overview" }); });
+      el.querySelectorAll("#ch-pills .pill").forEach(function(p) {
+        p.addEventListener("click", function() { activeChapterFilter = p.getAttribute("data-f"); renderMain(); });
+      });
+      el.querySelectorAll(".stmt-row").forEach(function(r) {
+        r.addEventListener("click", function() { go({ type: "stmt", id: r.getAttribute("data-sid") }); });
+      });
+      return;
+    }
+
+    if (currentView.type === "stmt") {
+      var s = stmtById[currentView.id];
+      if (!s) return;
+      var ch2 = bpData.chapters.find(function(c) { return c.num === s.chapter; });
+      var tc2 = tierCls(s.lean_tier);
+
+      var html2 =
+        '<div class="crumb"><button id="c-home">/human-readable</button> / <button id="c-ch">chapter-' + String(s.chapter).padStart(2, "0") + '</button> / <span>' + esc(s.id) + '</span></div>' +
+        '<div class="tag-row">' +
+          '<span class="tag ' + tc2 + '">' + esc(s.lean_tier) + '</span>' +
+          '<span class="tag">Chapter ' + s.chapter + ': ' + esc(ch2 ? ch2.title : '') + '</span>' +
+          '<span class="tag">main.tex L' + s.tex_line + '</span>' +
+          (s.has_proof ? '<span class="tag">Proof: ' + s.proof_lines + ' lines</span>' : '') +
+        '</div>' +
+        '<h1 class="doc-h1">' + esc(s.kind + ' ' + s.num) + (s.title ? (': ' + esc(s.title)) : '') + '</h1>' +
+        '<div class="math-card" id="stmt-math">' + esc(s.latex) + '</div>';
+
+      html2 += '<div class="sec-h2">Paper Dependency Graph (Click to Jump)</div>';
+      if (s.uses.length) {
+        html2 += '<div style="font-size:0.84rem;color:var(--muted);margin-bottom:8px;">Uses (' + s.uses.length + ' upstream statements):</div><div class="dep-chips">';
+        s.uses.forEach(function(uid) {
+          var u = stmtById[uid];
+          if (!u) return;
+          html2 += '<button class="dep-chip" data-jump="' + esc(uid) + '">' + esc(u.kind + ' ' + u.num + (u.title ? (': ' + u.title) : '')) + '</button>';
+        });
+        html2 += '</div>';
+      }
+      if (s.used_by.length) {
+        html2 += '<div style="font-size:0.84rem;color:var(--muted);margin-bottom:8px;">Used By (' + s.used_by.length + ' downstream statements):</div><div class="dep-chips">';
+        s.used_by.forEach(function(did) {
+          var d = stmtById[did];
+          if (!d) return;
+          html2 += '<button class="dep-chip" data-jump="' + esc(did) + '">' + esc(d.kind + ' ' + d.num + (d.title ? (': ' + d.title) : '')) + '</button>';
+        });
+        html2 += '</div>';
+      }
+      if (!s.uses.length && !s.used_by.length) {
+        html2 += '<div style="font-size:0.88rem;color:var(--dim);margin-bottom:12px;">No direct \\ref/\\cref edges to other numbered statements recorded in this block.</div>';
+      }
+
+      html2 += '<div class="sec-h2">Lean 4 Formalization Bridge</div>';
+      html2 += '<p style="font-size:0.92rem;color:#a1a1aa;margin:0 0 16px;line-height:1.55;">' + esc(s.lean_note) + '</p>';
+
+      if (s.lean_anchors && s.lean_anchors.length) {
+        s.lean_anchors.forEach(function(a) {
+          var terms = (a.matched_terms && a.matched_terms.length) ? ('Matched terms: ' + a.matched_terms.join(", ")) : "";
+          html2 += '<div class="lean-block">' +
+            '<div class="lean-block-head"><span class="lean-mod">' + esc(a.mod) + ' : L' + a.line + '</span>' +
+            '<a class="lean-gh" href="' + esc(a.url) + '" target="_blank" rel="noopener">Open on GitHub</a></div>' +
+            '<pre class="lean-code">' + esc(a.sig || a.decl) + (terms ? ('\n-- ' + terms) : '') + '</pre>' +
+            '</div>';
+        });
+      }
+
+      el.innerHTML = html2;
+      renderMath(document.getElementById("stmt-math"));
+      document.getElementById("c-home").addEventListener("click", function() { go({ type: "overview" }); });
+      document.getElementById("c-ch").addEventListener("click", function() { go({ type: "chapter", num: s.chapter }); });
+      el.querySelectorAll(".dep-chip").forEach(function(chp) {
+        chp.addEventListener("click", function() { go({ type: "stmt", id: chp.getAttribute("data-jump") }); });
+      });
+      return;
+    }
+
+    if (currentView.type === "top_cited") {
+      var list = bpData.meta.top_paper_hubs || [];
+      var h = '<div class="crumb">/human-readable / most-cited-spine</div>' +
+        '<h1 class="doc-h1">Most-Cited Load-Bearing Theorems</h1>' +
+        '<p class="doc-lead">Ranked by how many later proofs in the 896-page manuscript explicitly cite them via \\ref or \\cref. Click any theorem to read its statement and Lean 4 anchor.</p>' +
+        '<div class="stmt-list">';
+      list.forEach(function(item) {
+        var s = stmtById[item.id];
+        var tc = s ? tierCls(s.lean_tier) : "subtree";
+        h += '<button class="stmt-row" data-sid="' + esc(item.id) + '">' +
+          '<div class="sr-kind"><span class="dot ' + tc + '"></span>' + esc(item.kind + ' ' + item.num) + '</div>' +
+          '<div><div class="sr-title">' + esc(item.title || item.id) + '</div><div class="sr-sub">Chapter ' + item.chapter + ' · ' + esc(s ? s.lean_tier : '') + '</div></div>' +
+          '<div class="sr-right">cited ' + item.used_by_count + 'x -&gt;</div>' +
+          '</button>';
+      });
+      h += '</div>';
+      el.innerHTML = h;
+      el.querySelectorAll(".stmt-row").forEach(function(r) {
+        r.addEventListener("click", function() { go({ type: "stmt", id: r.getAttribute("data-sid") }); });
+      });
+      return;
+    }
+
+    if (currentView.type === "rosetta") {
+      var rlist = (fullData && fullData.rosetta) ? fullData.rosetta : [];
+      var h2 = '<div class="crumb">/human-readable / rosetta-stone</div>' +
+        '<h1 class="doc-h1">Rosetta Stone: Decoding OpenAI\'s Internal Lean Names</h1>' +
+        '<p class="doc-lead">AI-generated Lean 4 proofs introduce compact internal abstractions like CalBase, PadSupply, Rig, and IsoSatService. Each entry below pairs the raw Lean definition directly from openai/math with its exact file location.</p>';
+      rlist.forEach(function(item) {
+        var name = item.name || item.symbol || "Symbol";
+        var mod = item.module || item.mod || "";
+        var line = item.line || 1;
+        var snip = item.snippet || item.code || item.sig || "";
+        var gh = "https://github.com/openai/math/blob/main/lean/" + mod.replace(/\./g, "/") + ".lean#L" + line;
+        h2 += '<div class="rosetta-card">' +
+          '<div class="rosetta-head"><span class="rosetta-name">' + esc(name) + '</span><span class="rosetta-role">' + esc(item.kind || "definition") + '</span></div>' +
+          (item.plain ? '<p class="rosetta-desc">' + esc(item.plain) + '</p>' : '') +
+          '<div class="lean-block"><div class="lean-block-head"><span class="lean-mod">' + esc(mod) + ' : L' + line + '</span><a class="lean-gh" href="' + esc(gh) + '" target="_blank" rel="noopener">Open on GitHub</a></div>' +
+          '<pre class="lean-code">' + esc(snip) + '</pre></div></div>';
+      });
+      el.innerHTML = h2;
+      return;
+    }
+
+    if (currentView.type === "hubs") {
+      var hubs = (fullData && fullData.hubs) ? fullData.hubs : [];
+      var h3 = '<div class="crumb">/human-readable / top-hubs</div>' +
+        '<h1 class="doc-h1">Top 110 Load-Bearing Lean Modules</h1>' +
+        '<p class="doc-lead">Ranked by fan-in (how many other modules inside the 13,162-file WeakBSD cone directly import them). If you want to audit the proof infrastructure, start here.</p>' +
+        '<table class="cone-tbl"><thead><tr><th>Module</th><th>Fan-In</th><th>Depth</th><th>Lines</th><th>Source</th></tr></thead><tbody>';
+      hubs.slice(0, 110).forEach(function(hb) {
+        var mod = hb.module || hb.mod || "";
+        var fullMod = mod.indexOf("OAI.") === 0 ? mod : ("OAI.NumberTheory." + mod);
+        var gh = "https://github.com/openai/math/blob/main/lean/" + fullMod.replace(/\./g, "/") + ".lean";
+        h3 += '<tr><td>' + esc(mod) + '</td><td>' + (hb.fan_in || 0) + '</td><td>' + (hb.depth || 0) + '</td><td>' + (hb.lines || 0) + '</td><td><a href="' + esc(gh) + '" target="_blank" rel="noopener">GitHub -&gt;</a></td></tr>';
+      });
+      h3 += '</tbody></table>';
+      el.innerHTML = h3;
+      return;
+    }
+
+    if (currentView.type === "cone") {
+      var cone = (fullData && fullData.all_cone) ? fullData.all_cone : [];
+      el.innerHTML =
+        '<div class="crumb">/human-readable / all-13162-cone-files</div>' +
+        '<h1 class="doc-h1">Search All 13,162 WeakBSD Cone Files</h1>' +
+        '<p class="doc-lead">Every Lean 4 file transitively imported by WeierstrassCurve.Affine.Rat.weakBSD. Zero static sorry, zero custom axioms, zero unsafe declarations.</p>' +
+        '<input type="text" id="cone-q" class="sb-search" style="max-width:460px;margin-bottom:20px;" placeholder="Filter by module, chapter (C12), or theorem name...">' +
+        '<div id="cone-count" style="font-family:var(--mono);font-size:0.76rem;color:var(--muted);margin-bottom:12px;"></div>' +
+        '<table class="cone-tbl"><thead><tr><th>Module</th><th>Depth</th><th>Fan-In</th><th>Lines</th><th>Key Declarations</th></tr></thead><tbody id="cone-tbody"></tbody></table>';
+
+      function drawCone() {
+        var q = (document.getElementById("cone-q").value || "").trim().toLowerCase();
+        var filtered = cone.filter(function(r) {
+          if (!q) return true;
+          return (String(r[0]) + " " + String(r[4] || "")).toLowerCase().indexOf(q) !== -1;
+        });
+        document.getElementById("cone-count").textContent = "Showing first " + Math.min(80, filtered.length) + " of " + filtered.length.toLocaleString() + " matching files";
+        var tb = document.getElementById("cone-tbody");
+        var out = "";
+        filtered.slice(0, 80).forEach(function(r) {
+          var mod = String(r[0]);
+          var fullMod = mod.indexOf("OAI.") === 0 ? mod : ("OAI.NumberTheory." + mod);
+          var gh = "https://github.com/openai/math/blob/main/lean/" + fullMod.replace(/\./g, "/") + ".lean";
+          out += '<tr><td><a href="' + esc(gh) + '" target="_blank" rel="noopener">' + esc(mod) + '</a></td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td><td style="color:var(--muted);">' + esc(String(r[4] || "").slice(0, 64)) + '</td></tr>';
+        });
+        tb.innerHTML = out;
+      }
+      document.getElementById("cone-q").addEventListener("input", drawCone);
+      drawCone();
+      return;
+    }
+
+    if (currentView.type === "search") {
+      var q = (currentView.q || "").trim().toLowerCase();
+      var hits = bpData.statements.filter(function(s) {
+        return (s.id + " " + s.num + " " + s.kind + " " + s.title + " " + s.latex).toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 60);
+      var hs = '<div class="crumb">/human-readable / search</div>' +
+        '<h1 class="doc-h1">Search Results: "' + esc(currentView.q) + '"</h1>' +
+        '<p class="doc-lead">Showing ' + hits.length + ' matching statements across all 16 chapters.</p>' +
+        '<div class="stmt-list">';
+      hits.forEach(function(s) {
+        hs += '<button class="stmt-row" data-sid="' + esc(s.id) + '">' +
+          '<div class="sr-kind"><span class="dot ' + tierCls(s.lean_tier) + '"></span>' + esc(s.kind + ' ' + s.num) + '</div>' +
+          '<div><div class="sr-title">' + esc(s.title || s.id) + '</div><div class="sr-sub">Chapter ' + s.chapter + ' · ' + esc(s.lean_tier) + '</div></div>' +
+          '<div class="sr-right">Open -&gt;</div></button>';
+      });
+      hs += '</div>';
+      el.innerHTML = hs;
+      el.querySelectorAll(".stmt-row").forEach(function(r) {
+        r.addEventListener("click", function() { go({ type: "stmt", id: r.getAttribute("data-sid") }); });
+      });
+    }
   }
 
-  function renderAllTable() {
-    if (!data) return;
-    const q = (searchEl.value || "").trim().toLowerCase();
-    const rows = data.all_cone.filter(r => !q || r[0].toLowerCase().includes(q) || r[4].toLowerCase().includes(q));
-    const slice = rows.slice(0, allLimit);
-    countEl.textContent = rows.length.toLocaleString() + " matching files out of " + data.cone_files.toLocaleString();
-    allStatus.textContent = "Showing " + slice.length + " of " + rows.length.toLocaleString() + " matching modules";
-    allMore.style.display = slice.length < rows.length ? "inline-block" : "none";
-
-    allBody.innerHTML = slice.map(r => {
-      const fullMod = "OAI.NumberTheory." + r[0];
-      const gh = "https://github.com/openai/math/blob/main/lean/" + fullMod.replace(/\./g, "/") + ".lean";
-      return '<tr>' +
-        '<td class="mono">' + esc(r[0]) + '</td>' +
-        '<td>' + r[2] + '</td>' +
-        '<td>' + r[3] + '</td>' +
-        '<td>' + esc(r[4] || "-") + '</td>' +
-        '<td><a class="dc-line" target="_blank" rel="noopener" href="' + esc(gh) + '">Lean -&gt;</a></td>' +
-      '</tr>';
-    }).join("");
-  }
-
-  tabHubs.addEventListener("click", () => {
-    mode = "hubs";
-    tabHubs.classList.add("active");
-    tabAll.classList.remove("active");
-    hubsPanel.style.display = "block";
-    allPanel.classList.remove("open");
-    renderHubList();
-  });
-  tabAll.addEventListener("click", () => {
-    mode = "all";
-    tabAll.classList.add("active");
-    tabHubs.classList.remove("active");
-    hubsPanel.style.display = "none";
-    allPanel.classList.add("open");
-    allLimit = 50;
-    renderAllTable();
-  });
-  allMore.addEventListener("click", () => { allLimit += 50; renderAllTable(); });
-  searchEl.addEventListener("input", () => {
-    allLimit = 50;
-    if (mode === "hubs") { renderHubList(); selectHub(currentMod, false); }
-    else { renderAllTable(); }
+  document.getElementById("sb-search").addEventListener("input", function() {
+    var val = this.value.trim();
+    if (val.length >= 2) {
+      go({ type: "search", q: val }, true);
+    } else if (currentView.type === "search") {
+      go({ type: "overview" }, true);
+    }
   });
 
-  fetch("data/bsd_full_graph.json")
-    .then(r => r.ok ? r.json() : null)
-    .then(d => {
-      if (!d || !d.hubs) { insTitleEl.textContent = "Could not load bsd_full_graph.json"; return; }
-      data = d;
-      hubKeys = Object.keys(d.hubs).sort((a, b) => (d.hubs[b].fan_in - d.hubs[a].fan_in) || (d.hubs[a].depth - d.hubs[b].depth));
-      renderRosetta();
-      selectHub(d.hubs[currentMod] ? currentMod : hubKeys[0], false);
-    })
-    .catch(() => { insTitleEl.textContent = "Error loading bsd_full_graph.json"; });
+  Promise.all([
+    fetchJson("data/bsd_blueprint.json", "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/docs/data/bsd_blueprint.json"),
+    fetchJson("data/bsd_full_graph.json", "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/docs/data/bsd_full_graph.json")
+  ]).then(function(res) {
+    bpData = res[0];
+    fullData = res[1];
+    bpData.statements.forEach(function(s) { stmtById[s.id] = s; });
+    renderSidebar();
+    renderMain();
+  }).catch(function(err) {
+    document.getElementById("reader").textContent = "Failed to load blueprint data: " + err;
+  });
 })();
-// TARSKI_DECOMP_JS_END
-
 </script>
 </body>
 </html>
