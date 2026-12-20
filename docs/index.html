@@ -912,7 +912,66 @@ footer {
   .stage-3d, .canon-grid, .pillars-grid, .metrics-strip, .sound-grid, .modal-kernels, .modal-meta { grid-template-columns: 1fr; }
   .nav-links { display: none; }
 }
+/* Global Ctrl+K Command Palette */
+.nav-right { display: flex; align-items: center; gap: 8px; }
+.nav-cmdk {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.035);
+  color: #a1a1aa; font-family: var(--mono); font-size: 0.74rem;
+  cursor: pointer; transition: all 0.15s ease;
+}
+.nav-cmdk:hover { color: #ffffff; border-color: rgba(255,255,255,0.32); background: rgba(255,255,255,0.07); }
+.cmdk-backdrop {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(0,0,0,0.78); backdrop-filter: blur(18px);
+  display: none; align-items: flex-start; justify-content: center;
+  padding: 11vh 20px 20px;
+}
+.cmdk-backdrop.open { display: flex; }
+.cmdk-box {
+  width: 100%; max-width: 660px; border-radius: 16px;
+  background: rgba(9,9,13,0.96);
+  border: 1px solid rgba(255,255,255,0.16);
+  box-shadow: 0 32px 90px rgba(0,0,0,0.92), 0 0 0 1px rgba(255,30,60,0.15);
+  overflow: hidden;
+}
+.cmdk-top {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px; border-bottom: 1px solid var(--line);
+}
+.cmdk-input {
+  flex: 1; background: transparent; border: 0; outline: none;
+  color: #ffffff; font-family: var(--sans); font-size: 0.98rem;
+}
+.cmdk-esc {
+  font-family: var(--mono); font-size: 0.68rem; color: var(--dim);
+  border: 1px solid var(--line-strong); padding: 3px 7px; border-radius: 5px;
+}
+.cmdk-list { max-height: 410px; overflow-y: auto; padding: 8px; }
+.cmdk-item {
+  width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 11px 14px; border-radius: 9px; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  color: #d4d4d8; transition: background 0.1s ease;
+}
+.cmdk-item:hover, .cmdk-item.sel { background: rgba(200,8,21,0.18); color: #ffffff; }
+.cmdk-it-title { font-size: 0.9rem; font-weight: 500; color: #ffffff; }
+.cmdk-it-sub { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+.cmdk-it-tag {
+  font-family: var(--mono); font-size: 0.67rem; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-strong);
+  color: #a1a1aa; white-space: nowrap;
+}
+.cmdk-foot {
+  padding: 10px 16px; border-top: 1px solid var(--line);
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 0.7rem; color: var(--dim);
+}
+
 </style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 </head>
 <body>
 
@@ -936,7 +995,7 @@ footer {
       <a href="#soundness">Soundness</a>
       <a href="proofs.html" class="nav-blueprint">Human-Readable</a>
     </div>
-    <a class="nav-gh" href="https://github.com/Maxirex2609/Tarski" target="_blank" rel="noopener">GitHub</a>
+    <div class="nav-right"><button class="nav-cmdk" id="open-cmdk" title="Search everything">Search <span>Ctrl K</span></button><a class="nav-gh" href="https://github.com/Maxirex2609/Tarski" target="_blank" rel="noopener">GitHub</a></div>
   </nav>
 </header>
 
@@ -1343,90 +1402,72 @@ footer {
 })();
 
 /* =========================================================================
-   2. FOUR BORDERLESS LUMINOUS VOLUMETRIC 3D VOXEL CRYSTALS (Directional Light + Bloom)
+   2. FOUR HARDWARE-ACCELERATED WEBGL THREE.JS VOLUMETRIC VOXEL SCULPTURES
    ========================================================================= */
 (function() {
-  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (typeof THREE === "undefined") return;
 
-  // Pre-render soft radial bloom sprites for blazing 60fps volumetric glow
-  function makeGlowSprite(inner, mid, outer) {
-    var c = document.createElement("canvas");
-    c.width = 48; c.height = 48;
-    var g = c.getContext("2d");
-    var grad = g.createRadialGradient(24, 24, 1, 24, 24, 24);
-    grad.addColorStop(0, inner);
-    grad.addColorStop(0.28, mid);
-    grad.addColorStop(0.62, outer);
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 48, 48);
-    return c;
-  }
-
-  var spriteHot = makeGlowSprite("rgba(255,245,247,1)", "rgba(255,60,90,0.88)", "rgba(200,8,21,0.22)");
-  var spriteMid = makeGlowSprite("rgba(255,170,185,0.95)", "rgba(230,22,52,0.75)", "rgba(150,4,18,0.14)");
-  var spriteDim = makeGlowSprite("rgba(230,230,245,0.8)", "rgba(170,40,65,0.35)", "rgba(80,8,20,0.06)");
-
-  function buildPoints(kind) {
-    var pts = [];
+  function buildVoxelData(kind) {
+    var voxels = [];
     if (kind === "slicer") {
-      // Dense volumetric hollow cube frame + blazing ruby core crystal
-      var n = 10, step = 0.21, half = (n - 1) * step / 2;
+      // 9x9x9 hollow architectural voxel frame + blazing inner ruby core
+      var n = 9, step = 0.23, half = (n - 1) * step / 2;
       for (var x = 0; x < n; x++) {
         for (var y = 0; y < n; y++) {
           for (var z = 0; z < n; z++) {
             var e = (x <= 1 || x >= n - 2 ? 1 : 0) + (y <= 1 || y >= n - 2 ? 1 : 0) + (z <= 1 || z >= n - 2 ? 1 : 0);
-            var core = (x >= 3 && x <= 6 && y >= 3 && y <= 6 && z >= 3 && z <= 6);
+            var core = (x >= 3 && x <= 5 && y >= 3 && y <= 5 && z >= 3 && z <= 5);
             if (e >= 2 || core) {
-              pts.push({
+              voxels.push({
                 x: x * step - half, y: y * step - half, z: z * step - half,
-                nx: (x - 4.5) / 5, ny: (y - 4.5) / 5, nz: (z - 4.5) / 5,
-                core: core, size: core ? 13 : 10.5, phase: x * 0.5 + y * 0.7 + z * 0.4
+                scale: core ? 0.18 : 0.145,
+                core: core,
+                phase: x * 0.6 + y * 0.8 + z * 0.5
               });
             }
           }
         }
       }
     } else if (kind === "gauntlet") {
-      // 4 rich luminous stacked compute slabs (Modal-style stacked voxel plates, glowing ruby)
+      // 4 stacked volumetric voxel compute slabs (4 independent kernels)
       var layers = [-0.72, -0.24, 0.24, 0.72];
-      var g = 11, sp = 0.175, h = (g - 1) * sp / 2;
+      var g = 9, sp = 0.21, h = (g - 1) * sp / 2;
       for (var li = 0; li < layers.length; li++) {
         for (var gx = 0; gx < g; gx++) {
           for (var gz = 0; gz < g; gz++) {
             if ((gx + gz) % 2 === 0 || gx === 0 || gx === g - 1 || gz === 0 || gz === g - 1) {
-              var edge = (gx === 0 || gx === g - 1 || gz === 0 || gz === g - 1);
-              pts.push({
+              var rim = (gx === 0 || gx === g - 1 || gz === 0 || gz === g - 1);
+              voxels.push({
                 x: gx * sp - h, y: layers[li], z: gz * sp - h,
-                nx: (gx - 5) / 6, ny: 0.85, nz: (gz - 5) / 6,
-                core: edge || li === 3, size: edge ? 12.5 : 10, phase: li * 1.3 + gx * 0.25 + gz * 0.25
+                scale: rim ? 0.15 : 0.135,
+                core: rim || li === 3,
+                layer: li,
+                phase: li * 1.4 + gx * 0.3 + gz * 0.3
               });
             }
           }
         }
       }
     } else if (kind === "manifold") {
-      // Dense volumetric elliptic torus with bright specular ridges
-      var R = 0.82, r = 0.36;
-      for (var u = 0; u < 48; u++) {
-        var phi = (u / 48) * Math.PI * 2;
-        for (var v = 0; v < 20; v++) {
-          var theta = (v / 20) * Math.PI * 2;
-          var x = (R + r * Math.cos(theta)) * Math.cos(phi);
-          var y = r * Math.sin(theta);
-          var z = (R + r * Math.cos(theta)) * Math.sin(phi);
-          var nx = Math.cos(theta) * Math.cos(phi);
-          var ny = Math.sin(theta);
-          var nz = Math.cos(theta) * Math.sin(phi);
-          pts.push({
-            x: x, y: y, z: z, nx: nx, ny: ny, nz: nz,
-            core: (v % 5 === 0) || (u % 8 === 0), size: (v % 5 === 0) ? 12.5 : 9.5, phase: phi * 2 + theta
+      // High-density 3D parametric elliptic torus (y^2 = x^3 + ax + b over C)
+      var R = 0.86, r = 0.36;
+      for (var u = 0; u < 38; u++) {
+        var phi = (u / 38) * Math.PI * 2;
+        for (var v = 0; v < 16; v++) {
+          var theta = (v / 16) * Math.PI * 2;
+          voxels.push({
+            x: (R + r * Math.cos(theta)) * Math.cos(phi),
+            y: r * Math.sin(theta),
+            z: (R + r * Math.cos(theta)) * Math.sin(phi),
+            scale: (v % 4 === 0) ? 0.125 : 0.095,
+            core: (v % 4 === 0) || (u % 8 === 0),
+            phase: phi * 2 + theta
           });
         }
       }
     } else if (kind === "seal") {
-      // Volumetric stepped pyramid / cryptographic voxel prism (inspired by Modal's glowing prism!)
-      var levels = 9, sp2 = 0.17;
+      // Stepped volumetric voxel prism / cryptographic ziggurat (Modal-beating ruby shine)
+      var levels = 9, sp2 = 0.19;
       for (var ly = 0; ly < levels; ly++) {
         var span = levels - ly;
         var off = (span - 1) * sp2 / 2;
@@ -1435,39 +1476,101 @@ footer {
           for (var iz = 0; iz < span; iz++) {
             var shell = (ix === 0 || ix === span - 1 || iz === 0 || iz === span - 1 || ly === 0 || ly === levels - 1);
             if (shell) {
-              pts.push({
+              voxels.push({
                 x: ix * sp2 - off, y: -yy, z: iz * sp2 - off,
-                nx: (ix - span / 2) / 5, ny: -0.6, nz: (iz - span / 2) / 5,
-                core: (ix === span - 1 || iz === span - 1), size: 13.5, phase: ly * 0.6 + ix * 0.3 + iz * 0.3
+                scale: 0.155,
+                core: (ix === span - 1 || iz === span - 1 || ly >= levels - 2),
+                phase: ly * 0.55 + ix * 0.25 + iz * 0.25
               });
             }
           }
         }
       }
     }
-    return pts;
+    return voxels;
   }
 
-  function mountSculpture(canvasId, kind) {
+  function mountWebGLSculpture(canvasId, kind) {
     var canvas = document.getElementById(canvasId);
     if (!canvas) return;
-    var ctx = canvas.getContext("2d");
     var slot = canvas.parentElement;
-    var pts = buildPoints(kind);
 
-    var rx = 0.48, ry = 0.65;
-    var vx = 0, vy = 0.0055;
-    var dragging = false, lx = 0, ly = 0, hovered = false;
+    var renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch (e) {
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.35;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
+    camera.position.set(0, 0.2, 5.1);
+
+    // Dramatic 3-point physical studio lighting for intense ruby/white-hot specular shine
+    var amb = new THREE.AmbientLight(0x28050b, 1.2);
+    scene.add(amb);
+
+    var keyLight = new THREE.DirectionalLight(0xfff1f3, 3.6);
+    keyLight.position.set(3.2, 4.0, 3.8);
+    scene.add(keyLight);
+
+    var crimsonCore = new THREE.PointLight(0xff1e3c, 9.5, 10, 1.6);
+    crimsonCore.position.set(-1.6, 1.2, 2.2);
+    scene.add(crimsonCore);
+
+    var rimLight = new THREE.DirectionalLight(0xdbe8ff, 1.8);
+    rimLight.position.set(-3.5, -2.5, -2.5);
+    scene.add(rimLight);
+
+    var voxels = buildVoxelData(kind);
+    var geom = new THREE.BoxGeometry(1, 1, 1);
+    var mat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0.38,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.1,
+      emissive: 0x3a030c,
+      emissiveIntensity: 0.72
+    });
+
+    var mesh = new THREE.InstancedMesh(geom, mat, voxels.length);
+    var dummy = new THREE.Object3D();
+    var colHot = new THREE.Color(0xff4d6d);
+    var colRuby = new THREE.Color(0xd90429);
+    var colSilver = new THREE.Color(0xd4d4dc);
+
+    for (var i = 0; i < voxels.length; i++) {
+      var v = voxels[i];
+      dummy.position.set(v.x, v.y, v.z);
+      dummy.scale.setScalar(v.scale);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, v.core ? (i % 3 === 0 ? colHot : colRuby) : colSilver);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+    var group = new THREE.Group();
+    group.add(mesh);
+    group.rotation.set(0.42, 0.62, 0);
+    scene.add(group);
 
     function resize() {
-      var rect = canvas.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var r = canvas.getBoundingClientRect();
+      var w = Math.max(1, r.width), h = Math.max(1, r.height);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
     }
     resize();
     window.addEventListener("resize", resize);
 
+    var hovered = false, dragging = false, lx = 0, ly = 0;
+    var vx = 0, vy = 0.006;
     slot.addEventListener("mouseenter", function() { hovered = true; });
     slot.addEventListener("mouseleave", function() { hovered = false; dragging = false; });
     slot.addEventListener("mousedown", function(e) { dragging = true; lx = e.clientX; ly = e.clientY; });
@@ -1475,85 +1578,54 @@ footer {
       if (!dragging) return;
       var dx = e.clientX - lx, dy = e.clientY - ly;
       lx = e.clientX; ly = e.clientY;
-      ry += dx * 0.012;
-      rx += dy * 0.012;
-      vx = dy * 0.002;
-      vy = dx * 0.002;
+      group.rotation.y += dx * 0.012;
+      group.rotation.x += dy * 0.012;
+      vx = dy * 0.002; vy = dx * 0.002;
     });
     window.addEventListener("mouseup", function() { dragging = false; });
 
-    // Directional key light from front-top-right
-    var lightX = 0.55, lightY = -0.55, lightZ = 0.63;
-
-    var t = Math.random() * 10;
-    function frame() {
-      t += 0.028;
+    var t = Math.random() * 8;
+    var targetScale = 1.0;
+    function animate() {
+      t += 0.025;
       if (!dragging) {
-        ry += vy;
-        rx += vx;
-        vx *= 0.94;
-        vy = vy * 0.96 + (hovered ? 0.0085 : 0.0048) * 0.04;
+        group.rotation.y += vy;
+        group.rotation.x += vx;
+        vx *= 0.93;
+        vy = vy * 0.95 + (hovered ? 0.011 : 0.0055) * 0.05;
+      }
+      var desired = hovered ? 1.09 : 1.0;
+      targetScale += (desired - targetScale) * 0.1;
+      group.scale.setScalar(targetScale);
+
+      // Orbit the crimson highlight light smoothly for living metallic shine
+      crimsonCore.position.x = Math.cos(t * 0.9) * 2.4;
+      crimsonCore.position.y = Math.sin(t * 0.7) * 1.8;
+      crimsonCore.intensity = hovered ? 13.5 : 9.5;
+
+      // Subtle living voxel wave on gauntlet & slicer
+      if (kind === "gauntlet" || kind === "slicer") {
+        for (var j = 0; j < voxels.length; j++) {
+          var v2 = voxels[j];
+          var pulse = 1 + 0.14 * Math.sin(t * 2.4 + v2.phase);
+          dummy.position.set(v2.x, v2.y + (kind === "gauntlet" ? Math.sin(t * 1.8 + v2.phase) * 0.025 : 0), v2.z);
+          dummy.scale.setScalar(v2.scale * (v2.core ? pulse : 1));
+          dummy.updateMatrix();
+          mesh.setMatrixAt(j, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
       }
 
-      var w = canvas.width / dpr, h = canvas.height / dpr;
-      ctx.globalCompositeOperation = "source-over";
-      ctx.clearRect(0, 0, w, h);
-      ctx.globalCompositeOperation = "lighter";
-
-      var cx = w / 2, cy = h / 2;
-      var scale = Math.min(w, h) * (hovered ? 0.43 : 0.40);
-      var cosX = Math.cos(rx), sinX = Math.sin(rx);
-      var cosY = Math.cos(ry), sinY = Math.sin(ry);
-
-      var proj = new Array(pts.length);
-      for (var i = 0; i < pts.length; i++) {
-        var p = pts[i];
-        var x1 = p.x * cosY - p.z * sinY;
-        var z1 = p.x * sinY + p.z * cosY;
-        var y2 = p.y * cosX - z1 * sinX;
-        var z2 = p.y * sinX + z1 * cosX;
-
-        var nx1 = p.nx * cosY - p.nz * sinY;
-        var nz1 = p.nx * sinY + p.nz * cosY;
-        var ny2 = p.ny * cosX - nz1 * sinX;
-        var nz2 = p.ny * sinX + nz1 * cosX;
-        var ndotl = Math.max(0.12, nx1 * lightX + ny2 * lightY + nz2 * lightZ);
-
-        var persp = 3.4 / (3.4 - z2);
-        proj[i] = {
-          sx: cx + x1 * scale * persp,
-          sy: cy + y2 * scale * persp,
-          z: z2,
-          persp: persp,
-          lit: ndotl,
-          core: p.core,
-          size: p.size,
-          phase: p.phase
-        };
-      }
-      proj.sort(function(a, b) { return a.z - b.z; });
-
-      for (var j = 0; j < proj.length; j++) {
-        var q = proj[j];
-        var depth = Math.max(0.18, Math.min(1, (q.z + 1.35) / 2.5));
-        var shimmer = 0.8 + 0.2 * Math.sin(t * 2.0 + q.phase);
-        var energy = Math.min(1, depth * (0.45 + 0.85 * q.lit) * shimmer * (hovered ? 1.18 : 1.0));
-        var sz = q.size * q.persp * (0.72 + 0.35 * depth);
-        var spr = energy > 0.68 ? spriteHot : (q.core || energy > 0.4 ? spriteMid : spriteDim);
-        ctx.globalAlpha = Math.min(0.95, energy * 0.85);
-        ctx.drawImage(spr, q.sx - sz * 0.5, q.sy - sz * 0.5, sz, sz);
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = "source-over";
-      requestAnimationFrame(frame);
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
     }
-    frame();
+    animate();
   }
 
-  mountSculpture("c3d-slicer", "slicer");
-  mountSculpture("c3d-gauntlet", "gauntlet");
-  mountSculpture("c3d-manifold", "manifold");
-  mountSculpture("c3d-seal", "seal");
+  mountWebGLSculpture("c3d-slicer", "slicer");
+  mountWebGLSculpture("c3d-gauntlet", "gauntlet");
+  mountWebGLSculpture("c3d-manifold", "manifold");
+  mountWebGLSculpture("c3d-seal", "seal");
 })();
 
 /* =========================================================================
@@ -1855,7 +1927,135 @@ footer {
         '</table>' +
         '<details><summary>Inspect Raw Signed JSON Receipt</summary><pre>' + esc(JSON.stringify(receiptObj, null, 2)) + '</pre></details>' +
         '<div class="bar"><button class="btn" onclick="window.print()">Print / Save Official PDF</button></div>' +
-        '</div></body></html>'
+        '</div><!-- TARSKI_CMDK_START -->
+<div class="cmdk-backdrop" id="cmdk-modal">
+  <div class="cmdk-box">
+    <div class="cmdk-top">
+      <input type="text" class="cmdk-input" id="cmdk-input" placeholder="Search 25 Canon theorems, 1,000 proofs, 597 BSD statements..." autocomplete="off">
+      <span class="cmdk-esc">ESC</span>
+    </div>
+    <div class="cmdk-list" id="cmdk-list"></div>
+    <div class="cmdk-foot">
+      <span>Up/Down to navigate · Enter to open</span>
+      <span>TARSKI Global Index</span>
+    </div>
+  </div>
+</div>
+<script>
+(function() {
+  var modal = document.getElementById("cmdk-modal");
+  var input = document.getElementById("cmdk-input");
+  var listEl = document.getElementById("cmdk-list");
+  var openBtn = document.getElementById("open-cmdk");
+  var items = [];
+  var loaded = false;
+  var selIdx = 0;
+  var currentMatches = [];
+
+  function esc(s) {
+    return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  function loadIndex() {
+    if (loaded) return;
+    loaded = true;
+    items = [
+      { title: "Open Human-Readable BSD Blueprint Encyclopedia", sub: "597 KaTeX statements · 13,162 Lean cone files", tag: "PAGE", action: function() { window.location.href = "proofs.html"; } },
+      { title: "Jump to C17 Engine Architecture", sub: "decompiler/cone_slice.c · gauntlet/runner.c", tag: "SECTION", action: function() { close(); window.location.hash = "#engine"; } },
+      { title: "Jump to 25 / 25 Hall of Fame", sub: "Landmark theorems verified 4/4", tag: "SECTION", action: function() { close(); window.location.hash = "#canon"; } },
+      { title: "Jump to 1,000 Audited Proofs Ledger", sub: "Complete multi-kernel verification feed", tag: "SECTION", action: function() { close(); window.location.hash = "#ledger"; } }
+    ];
+
+    function fJson(a, b) { return fetch(a).then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return fetch(b).then(function(r){ return r.json(); }); }); }
+
+    fJson("../benchmarks/hall_of_fame_results.json", "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/benchmarks/hall_of_fame_results.json").then(function(d) {
+      var arr = Array.isArray(d) ? d : (d.results || d.theorems || d.items || []);
+      arr.forEach(function(x) {
+        items.push({
+          title: x.title || x.name || x.slug,
+          sub: (x.author || "") + " · " + (x.target || x.module || ""),
+          tag: "CANON 4/4",
+          action: function() { close(); window.location.hash = "#canon"; var s = document.getElementById("canon-search"); if(s){ s.value = x.title || ""; s.dispatchEvent(new Event("input")); } }
+        });
+      });
+      render();
+    }).catch(function(){});
+
+    fJson("../benchmarks/live_feed.json", "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/benchmarks/live_feed.json").then(function(d) {
+      var arr = Array.isArray(d) ? d : (d.proofs || d.results || d.items || []);
+      arr.forEach(function(x) {
+        items.push({
+          title: x.title || x.slug,
+          sub: x.module || x.target || "",
+          tag: "LEDGER 4/4",
+          action: function() { close(); window.location.hash = "#ledger"; var s = document.getElementById("ledger-search"); if(s){ s.value = x.title || x.slug || ""; s.dispatchEvent(new Event("input")); } }
+        });
+      });
+      render();
+    }).catch(function(){});
+
+    fJson("data/bsd_blueprint.json", "https://raw.githubusercontent.com/Maxirex2609/Tarski/main/docs/data/bsd_blueprint.json").then(function(d) {
+      (d.statements || []).forEach(function(st) {
+        items.push({
+          title: st.kind + " " + st.num + (st.title ? (": " + st.title) : ""),
+          sub: "BSD Ch." + st.chapter + " · " + st.id + " · " + st.lean_tier,
+          tag: "BSD PAPER",
+          action: function() { window.location.href = "proofs.html#stmt=" + encodeURIComponent(st.id); }
+        });
+      });
+      render();
+    }).catch(function(){});
+  }
+
+  function render() {
+    var q = (input.value || "").trim().toLowerCase();
+    currentMatches = items.filter(function(it) {
+      if (!q) return true;
+      return (it.title + " " + it.sub + " " + it.tag).toLowerCase().indexOf(q) !== -1;
+    }).slice(0, 18);
+    if (selIdx >= currentMatches.length) selIdx = 0;
+    listEl.innerHTML = currentMatches.map(function(it, i) {
+      return '<button class="cmdk-item ' + (i === selIdx ? 'sel' : '') + '" data-i="' + i + '">' +
+        '<div><div class="cmdk-it-title">' + esc(it.title) + '</div><div class="cmdk-it-sub">' + esc(it.sub) + '</div></div>' +
+        '<span class="cmdk-it-tag">' + esc(it.tag) + '</span></button>';
+    }).join("") || '<div style="padding:20px;color:#71717a;font-size:0.85rem;">No matching theorems, proofs, or statements.</div>';
+
+    listEl.querySelectorAll(".cmdk-item").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        var idx = parseInt(btn.getAttribute("data-i"), 10);
+        if (currentMatches[idx]) currentMatches[idx].action();
+      });
+    });
+  }
+
+  function open() {
+    loadIndex();
+    modal.classList.add("open");
+    input.value = "";
+    selIdx = 0;
+    render();
+    setTimeout(function() { input.focus(); }, 20);
+  }
+  function close() { modal.classList.remove("open"); }
+
+  if (openBtn) openBtn.addEventListener("click", open);
+  modal.addEventListener("click", function(e) { if (e.target === modal) close(); });
+  input.addEventListener("input", function() { selIdx = 0; render(); });
+  window.addEventListener("keydown", function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (modal.classList.contains("open")) close(); else open();
+    } else if (modal.classList.contains("open")) {
+      if (e.key === "Escape") close();
+      else if (e.key === "ArrowDown") { e.preventDefault(); selIdx = (selIdx + 1) % Math.max(1, currentMatches.length); render(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); selIdx = (selIdx - 1 + Math.max(1, currentMatches.length)) % Math.max(1, currentMatches.length); render(); }
+      else if (e.key === "Enter" && currentMatches[selIdx]) { e.preventDefault(); currentMatches[selIdx].action(); }
+    }
+  });
+})();
+</script>
+<!-- TARSKI_CMDK_END -->
+</body></html>'
       );
       w.document.close();
     });
